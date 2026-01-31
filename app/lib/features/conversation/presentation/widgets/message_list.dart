@@ -78,7 +78,6 @@ class _MessageListState extends State<MessageList> {
               role: MessageRole.assistant,
               content: widget.streamingText!,
               timestamp: DateTime.now(),
-              safetyFlags: null,
             ),
             isStreaming: true,
           );

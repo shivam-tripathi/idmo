@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../injection_container.dart';
+import '../../domain/entities/message.dart';
 import '../bloc/conversation_bloc.dart';
 import '../bloc/conversation_event.dart';
 import '../bloc/conversation_state.dart';
@@ -152,7 +153,7 @@ class ChatPage extends StatelessWidget {
 
   Widget _buildChatView(
     BuildContext context, {
-    required List messages,
+    required List<Message> messages,
     required bool isLoading,
     required String? streamingText,
     double? energyLevel,

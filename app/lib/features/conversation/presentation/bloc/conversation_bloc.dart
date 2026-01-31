@@ -74,7 +74,6 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       role: MessageRole.user,
       content: event.message,
       timestamp: DateTime.now(),
-      safetyFlags: null,
     );
     _currentMessages = [..._currentMessages, userMessage];
 
@@ -113,8 +112,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
           },
           (agentResponse) {
             // Update streaming text
-            streamingText = agentResponse.text;
-            lastEnergyLevel = agentResponse.energyLevel;
+            streamingText = agentResponse.responseText;
+            lastEnergyLevel = agentResponse.energyLevel.toDouble();
 
             if (!emit.isDone) {
               emit(ConversationState.streaming(
@@ -137,7 +136,10 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
             role: MessageRole.assistant,
             content: streamingText,
             timestamp: DateTime.now(),
-            safetyFlags: null,
+            metadata: MessageMetadata(
+              energyLevel: lastEnergyLevel?.toInt(),
+              activeSkills: [],
+            ),
           );
           _currentMessages = [..._currentMessages, assistantMessage];
 
@@ -239,7 +241,6 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         role: MessageRole.user,
         content: '',
         timestamp: DateTime.now(),
-        safetyFlags: null,
       ),
     );
 
