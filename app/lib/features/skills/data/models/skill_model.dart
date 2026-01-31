@@ -9,18 +9,18 @@ class MicroSkillModel {
   final String name;
   final String description;
   final String category;
-  @JsonKey(name: 'target_age')
-  final String targetAge;
-  @JsonKey(name: 'difficulty_level')
-  final int difficultyLevel;
+  final int difficulty;
+  final List<String> prerequisites;
+  final List<String> examples;
 
   const MicroSkillModel({
     required this.id,
     required this.name,
     required this.description,
     required this.category,
-    required this.targetAge,
-    required this.difficultyLevel,
+    required this.difficulty,
+    required this.prerequisites,
+    required this.examples,
   });
 
   factory MicroSkillModel.fromJson(Map<String, dynamic> json) =>
@@ -34,8 +34,9 @@ class MicroSkillModel {
       name: name,
       description: description,
       category: _parseCategory(category),
-      targetAge: targetAge,
-      difficultyLevel: difficultyLevel,
+      difficulty: difficulty,
+      prerequisites: prerequisites,
+      examples: examples,
     );
   }
 
@@ -45,8 +46,9 @@ class MicroSkillModel {
       name: skill.name,
       description: skill.description,
       category: skill.category.toString().split('.').last,
-      targetAge: skill.targetAge,
-      difficultyLevel: skill.difficultyLevel,
+      difficulty: skill.difficulty,
+      prerequisites: skill.prerequisites,
+      examples: skill.examples,
     );
   }
 

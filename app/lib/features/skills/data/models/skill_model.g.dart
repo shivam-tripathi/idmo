@@ -12,8 +12,12 @@ MicroSkillModel _$MicroSkillModelFromJson(Map<String, dynamic> json) =>
       name: json['name'] as String,
       description: json['description'] as String,
       category: json['category'] as String,
-      targetAge: json['target_age'] as String,
-      difficultyLevel: (json['difficulty_level'] as num).toInt(),
+      difficulty: (json['difficulty'] as num).toInt(),
+      prerequisites: (json['prerequisites'] as List<dynamic>)
+          .map((e) => e as String)
+          .toList(),
+      examples:
+          (json['examples'] as List<dynamic>).map((e) => e as String).toList(),
     );
 
 Map<String, dynamic> _$MicroSkillModelToJson(MicroSkillModel instance) =>
@@ -22,8 +26,9 @@ Map<String, dynamic> _$MicroSkillModelToJson(MicroSkillModel instance) =>
       'name': instance.name,
       'description': instance.description,
       'category': instance.category,
-      'target_age': instance.targetAge,
-      'difficulty_level': instance.difficultyLevel,
+      'difficulty': instance.difficulty,
+      'prerequisites': instance.prerequisites,
+      'examples': instance.examples,
     };
 
 SkillAttemptRecordModel _$SkillAttemptRecordModelFromJson(
