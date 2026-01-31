@@ -1,0 +1,57 @@
+# Backend Python
+backend/__pycache__/
+backend/*.pyc
+backend/*.pyo
+backend/*.pyd
+backend/.pytest_cache/
+backend/.coverage
+backend/htmlcov/
+backend/dist/
+backend/build/
+backend/*.egg-info/
+backend/venv/
+backend/.env
+
+# Flutter/Dart
+app/.dart_tool/
+app/.packages
+app/build/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/pubspec.lock
+
+# iOS
+app/ios/Pods/
+app/ios/.symlinks/
+app/ios/Flutter/Flutter.framework
+app/ios/Flutter/Flutter.podspec
+app/ios/Runner.xcworkspace/
+app/ios/.generated/
+
+# Android
+app/android/.gradle/
+app/android/captures/
+app/android/local.properties
+app/android/.idea/
+app/android/app/debug/
+app/android/app/profile/
+app/android/app/release/
+
+# macOS
+app/macos/Flutter/ephemeral/
+app/macos/Pods/
+
+# Swift Package Manager
+app/ios/.swiftpm/
+app/macos/.swiftpm/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Misc
+.DS_Store
+*.log
