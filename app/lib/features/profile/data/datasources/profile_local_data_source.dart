@@ -14,7 +14,7 @@ abstract class ProfileLocalDataSource {
   Future<void> clearProfile(String childId);
 
   /// Cache interests
-  Future<void> cacheInterests(String childId, List<InterestModel> interests);
+  Future<void> cacheInterests(String childId, List<String> interests);
 
   /// Get last profile update timestamp
   Future<DateTime?> getLastProfileUpdate(String childId);
@@ -77,14 +77,14 @@ class ProfileLocalDataSourceImpl implements ProfileLocalDataSource {
   }
 
   @override
+  @override
   Future<void> cacheInterests(
     String childId,
-    List<InterestModel> interests,
+    List<String> interests,
   ) async {
     try {
       final key = _interestsPrefix + childId;
-      final jsonList = interests.map((i) => i.toJson()).toList();
-      final jsonString = jsonEncode(jsonList);
+      final jsonString = jsonEncode(interests);
       await sharedPreferences.setString(key, jsonString);
     } catch (e) {
       throw CacheException('Failed to cache interests: $e');

@@ -17,7 +17,7 @@ abstract class ProfileRemoteDataSource {
   Future<void> deleteProfile(String childId);
 
   /// Update interests
-  Future<void> updateInterests(String childId, List<InterestModel> interests);
+  Future<void> updateInterests(String childId, List<String> interests);
 
   /// Update skill ledger entry
   Future<void> updateSkillLedger(String childId, SkillLedgerEntryModel entry);
@@ -103,15 +103,16 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
   }
 
   @override
+  @override
   Future<void> updateInterests(
     String childId,
-    List<InterestModel> interests,
+    List<String> interests,
   ) async {
     try {
       final response = await apiClient.put(
         ApiConstants.profileInterests(childId),
         data: {
-          'interests': interests.map((i) => i.toJson()).toList(),
+          'interests': interests,
         },
       );
 
