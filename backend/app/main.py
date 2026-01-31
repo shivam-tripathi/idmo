@@ -40,7 +40,10 @@ async def startup_event():
     global ws_handler
     
     print(f"Starting IDMO Backend on {settings.api_host}:{settings.api_port}")
-    print(f"Using Claude model: {settings.claude_model}")
+    if settings.use_ollama:
+        print(f"🦙 Using Ollama at {settings.ollama_base_url} with model {settings.ollama_model}")
+    else:
+        print(f"🤖 Using Anthropic API with model {settings.anthropic_model}")
     
     # Initialize services
     safety_service = SafetyService()

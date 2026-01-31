@@ -97,14 +97,10 @@ class ClaudeService:
                         "accumulated": accumulated_text
                     })
                 
-                # Get final message
-                final_message = await stream.get_final_message()
-                full_response = final_message.content[0].text
-                
-                # Parse structured output
+                # Parse structured output from accumulated text
                 try:
                     agent_response = self._parse_structured_response(
-                        full_response,
+                        accumulated_text,
                         child_profile
                     )
                     
@@ -131,7 +127,7 @@ class ClaudeService:
                         "type": "parse_error",
                         "message": "Failed to parse structured output",
                         "error": str(e),
-                        "raw_response": full_response
+                        "raw_response": accumulated_text
                     })
                 
         except anthropic.APIError as e:
