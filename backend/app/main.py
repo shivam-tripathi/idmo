@@ -1,0 +1,85 @@
+"""
+FastAPI Application Entry Point
+"""
+from fastapi import FastAPI, WebSocket
+from fastapi.middleware.cors import CORSMiddleware
+from app.config import settings
+from app.api.routes import health, conversation, profile
+from app.api.websocket import ConnectionManager, ConversationWebSocketHandler
+from app.services.claude_service import ClaudeService
+from app.services.safety_service import SafetyService
+
+app = FastAPI(
+    title="IDMO Backend API",
+    description="Interest-Driven Microskill Orchestration Engine",
+    version="1.0.0",
+)
+
+# CORS configuration
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Configure for production
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include routers
+app.include_router(health.router)
+app.include_router(conversation.router)
+app.include_router(profile.router)
+
+# WebSocket connection manager
+connection_manager = ConnectionManager()
+ws_handler = None
+
+
+@app.on_event("startup")
+async def startup_event():
+    """Initialize services on startup"""
+    global ws_handler
+    
+    print(f"Starting IDMO Backend on {settings.api_host}:{settings.api_port}")
+    print(f"Using Claude model: {settings.claude_model}")
+    
+    # Initialize services
+    safety_service = SafetyService()
+    claude_service = ClaudeService(settings, safety_service)
+    
+    # Initialize WebSocket handler
+    ws_handler = ConversationWebSocketHandler(
+        claude_service=claude_service,
+        safety_service=safety_service,
+        connection_manager=connection_manager
+    )
+    
+    print("[STARTUP] Services initialized")
+
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Cleanup on shutdown"""
+    print("Shutting down IDMO Backend")
+
+
+@app.websocket("/ws/conversation/{session_id}")
+async def websocket_conversation(websocket: WebSocket, session_id: str, child_id: str):
+    """WebSocket endpoint for streaming conversations.
+    
+    Usage: ws://localhost:8000/ws/conversation/{session_id}?child_id={child_id}
+    """
+    if ws_handler is None:
+        await websocket.close(code=1011, reason="Service not initialized")
+        return
+    
+    await ws_handler.handle_connection(websocket, session_id, child_id)
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(
+        "app.main:app",
+        host=settings.api_host,
+        port=settings.api_port,
+        reload=True,
+    )
