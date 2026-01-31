@@ -194,4 +194,15 @@ class SafetyFlagsModel {
       severity: flags.severity,
     );
   }
+
+  /// Create empty/default safety flags
+  factory SafetyFlagsModel.empty() {
+    return const SafetyFlagsModel(
+      containsPii: false,
+      requiresParentNotification: false,
+      inappropriateContent: false,
+      redirectNeeded: false,
+      severity: 'none',
+    );
+  }
 }

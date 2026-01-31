@@ -115,9 +115,35 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
         final type = data['type'] as String?;
 
         if (type == 'content_delta') {
-          // Streaming chunk - could yield partial data if needed
-          // For now, we'll wait for complete response
-          continue;
+          // Streaming chunk - yield partial response with accumulated text
+          final accumulated = data['accumulated'] as String? ?? '';
+          // Try to extract response_text from the accumulated JSON if possible
+          String displayText = '';
+          try {
+            // Look for the response_text value in the accumulated JSON
+            final match = RegExp(r'"response_text"\s*:\s*"([^"]*)"').firstMatch(accumulated);
+            if (match != null) {
+              displayText = match.group(1) ?? '';
+              // Unescape common JSON escapes
+              displayText = displayText
+                  .replaceAll(r'\"', '"')
+                  .replaceAll(r'\n', '\n')
+                  .replaceAll(r'\\', r'\');
+            }
+          } catch (_) {
+            // Ignore parse errors, just show what we have
+          }
+          if (displayText.isNotEmpty) {
+            yield AgentResponseModel(
+              responseText: displayText,
+              energyLevel: 5,
+              shouldAssess: false,
+              safetyFlags: SafetyFlagsModel.empty(),
+              mode: 'free_conversation',
+              confidence: 0.5,
+              activeSkills: const [],
+            );
+          }
         } else if (type == 'complete') {
           // Complete response
           final responseData = data['response'] as Map<String, dynamic>;
