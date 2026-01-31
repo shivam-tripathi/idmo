@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import '../../../core/entities/safety_flags.dart';
 
 /// Structured response from the agent (matches backend AgentResponse schema)
 class AgentResponse extends Equatable {
@@ -57,43 +58,3 @@ class SkillAttempt extends Equatable {
 }
 
 /// Safety flags from safety monitor (reused from message.dart)
-class SafetyFlags extends Equatable {
-  final bool containsPii;
-  final bool requiresParentNotification;
-  final bool inappropriateContent;
-  final bool redirectNeeded;
-  final String severity;
-  final String? redirectSuggestion;
-
-  const SafetyFlags({
-    required this.containsPii,
-    required this.requiresParentNotification,
-    required this.inappropriateContent,
-    required this.redirectNeeded,
-    required this.severity,
-    this.redirectSuggestion,
-  });
-
-  factory SafetyFlags.safe() {
-    return const SafetyFlags(
-      containsPii: false,
-      requiresParentNotification: false,
-      inappropriateContent: false,
-      redirectNeeded: false,
-      severity: 'none',
-    );
-  }
-
-  bool get isSafe =>
-      !inappropriateContent && !redirectNeeded && severity == 'none';
-
-  @override
-  List<Object?> get props => [
-        containsPii,
-        requiresParentNotification,
-        inappropriateContent,
-        redirectNeeded,
-        severity,
-        redirectSuggestion,
-      ];
-}

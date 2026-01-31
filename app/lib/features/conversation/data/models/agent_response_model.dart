@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 import '../../domain/entities/agent_response.dart' as domain;
+import '../../../../core/entities/safety_flags.dart';
 import 'message_model.dart';
 
 part 'agent_response_model.g.dart';

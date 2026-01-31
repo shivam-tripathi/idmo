@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 import '../../domain/entities/message.dart';
+import '../../../../core/entities/safety_flags.dart';
 
 part 'message_model.g.dart';
 
