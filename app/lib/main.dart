@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'injection_container.dart';
+import 'features/conversation/presentation/pages/chat_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,34 +42,32 @@ class HomePage extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            const Text(
-              'Welcome to IDMO Engine',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
+            const Icon(Icons.chat, size: 80, color: Colors.deepPurple),
+            const SizedBox(height: 24),
             const Text(
               'Interest-Driven Microskill Orchestration',
-              style: TextStyle(fontSize: 16),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 40),
+            const SizedBox(height: 48),
             ElevatedButton.icon(
               onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Chat feature coming soon!')),
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const ChatPage(childId: 'demo_child_001'),
+                  ),
                 );
               },
-              icon: const Icon(Icons.chat),
-              label: const Text('Start Conversation'),
+              icon: const Icon(Icons.chat_bubble),
+              label: const Text('Start Chat'),
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+              ),
             ),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Profile feature coming soon!')),
-                );
-              },
-              icon: const Icon(Icons.person),
-              label: const Text('View Profile'),
+            const SizedBox(height: 16),
+            Text(
+              'Demo Child ID: demo_child_001',
+              style: TextStyle(color: Colors.grey[600], fontSize: 12),
             ),
           ],
         ),
