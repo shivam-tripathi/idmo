@@ -8,7 +8,7 @@ import anthropic
 from pydantic import ValidationError
 
 from app.config import Settings
-from app.schemas import AgentResponse, ChildProfile
+from app.schemas import AgentResponse, ChildProfile, SafetyFlags
 from app.services.safety_service import SafetyService
 
 
@@ -220,6 +220,7 @@ You MUST respond with JSON in this exact format:
             response_text=response_text,
             energy_level=5,
             should_assess=False,
+            safety_flags=SafetyFlags(),
             mode="free_conversation",
             confidence=0.5,
             active_skills=child_profile.active_skills if child_profile else []
