@@ -23,7 +23,6 @@ import 'features/profile/data/datasources/profile_remote_data_source.dart';
 import 'features/profile/data/repositories/profile_repository_impl.dart';
 import 'features/profile/domain/repositories/profile_repository.dart';
 import 'features/profile/domain/usecases/load_profile.dart';
-import 'features/profile/domain/usecases/update_skill_ledger.dart';
 
 // Skills
 import 'features/skills/data/datasources/skill_local_data_source.dart';
@@ -80,7 +79,6 @@ Future<void> initDependencies() async {
     ),
   );
   sl.registerLazySingleton(() => LoadProfileUseCase(sl()));
-  sl.registerLazySingleton(() => UpdateSkillLedgerUseCase(sl()));
 
   // Skills Feature
   sl.registerLazySingleton<SkillRemoteDataSource>(

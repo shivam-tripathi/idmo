@@ -20,7 +20,7 @@ class SkillRepositoryImpl implements SkillRepository {
   });
 
   @override
-  Future<Either<Failure, List<MicroSkill>>> getSkillLibrary() async {
+  Future<Either<Failure, List<MicroSkill>>> getAllSkills() async {
     try {
       final cachedSkills = await localDataSource.getCachedSkillLibrary();
       if (cachedSkills.isNotEmpty) {
@@ -44,7 +44,7 @@ class SkillRepositoryImpl implements SkillRepository {
   }
 
   @override
-  Future<Either<Failure, MicroSkill>> getSkillById(String skillId) async {
+  Future<Either<Failure, MicroSkill>> getSkill(String skillId) async {
     try {
       try {
         final cachedSkills = await localDataSource.getCachedSkillLibrary();
@@ -64,7 +64,45 @@ class SkillRepositoryImpl implements SkillRepository {
   }
 
   @override
-  Future<Either<Failure, Unit>> logSkillAttempt(String childId, SkillAttemptRecord attempt) async {
+  Future<Either<Failure, List<MicroSkill>>> getSkillsByCategory(
+    SkillCategory category,
+  ) async {
+    final allSkillsResult = await getAllSkills();
+    return allSkillsResult.fold(
+      (failure) => Left(failure),
+      (skills) => Right(skills.where((s) => s.category == category).toList()),
+    );
+  }
+
+  @override
+  Future<Either<Failure, SkillAttemptRecord>> recordAttempt({
+    required String childId,
+    required String skillId,
+    required AssessmentCategory category,
+    required double confidence,
+    required String evidence,
+  }) async {
+    // Get skill name
+    String skillName = 'Unknown';
+    final skillResult = await getSkill(skillId);
+    skillResult.fold(
+      (_) {},
+      (skill) => skillName = skill.name,
+    );
+
+    final attempt = SkillAttemptRecord(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      skillId: skillId,
+      skillName: skillName,
+      childId: childId,
+      timestamp: DateTime.now(),
+      category: category,
+      score: _categoryToScore(category),
+      confidence: confidence,
+      evidence: evidence,
+      shouldUpdateLedger: confidence >= 0.7,
+    );
+
     final attemptModel = SkillAttemptRecordModel.fromDomain(attempt);
     
     try {
@@ -81,30 +119,58 @@ class SkillRepositoryImpl implements SkillRepository {
       }
     }
     
-    return const Right(unit);
+    return Right(attempt);
+  }
+
+  double _categoryToScore(AssessmentCategory category) {
+    switch (category) {
+      case AssessmentCategory.refusal:
+        return 0.0;
+      case AssessmentCategory.scaffolded:
+        return 0.4;
+      case AssessmentCategory.independent:
+        return 0.7;
+      case AssessmentCategory.spontaneous:
+        return 1.0;
+      case AssessmentCategory.uncertain:
+        return 0.3;
+    }
   }
 
   @override
-  Future<Either<Failure, List<SkillAttemptRecord>>> getAttemptHistory(String childId, String skillId) async {
+  Future<Either<Failure, List<SkillAttemptRecord>>> getAttemptHistory({
+    required String childId,
+    String? skillId,
+    int? limit,
+  }) async {
     if (await networkInfo.isConnected) {
       try {
-        final remoteAttempts = await remoteDataSource.getAttemptHistory(childId, skillId);
-        return Right(remoteAttempts.map((a) => a.toDomain()).toList());
+        final remoteAttempts = await remoteDataSource.getAttemptHistory(
+          childId,
+          skillId ?? '',
+        );
+        var attempts = remoteAttempts.map((a) => a.toDomain()).toList();
+        if (limit != null && attempts.length > limit) {
+          attempts = attempts.take(limit).toList();
+        }
+        return Right(attempts);
       } on ServerException {
         // Fall back to cache
       }
     }
 
     try {
-      final cachedAttempts = await localDataSource.getCachedAttempts(childId, skillId);
-      return Right(cachedAttempts.map((a) => a.toDomain()).toList());
+      final cachedAttempts = await localDataSource.getCachedAttempts(
+        childId, 
+        skillId ?? '',
+      );
+      var attempts = cachedAttempts.map((a) => a.toDomain()).toList();
+      if (limit != null && attempts.length > limit) {
+        attempts = attempts.take(limit).toList();
+      }
+      return Right(attempts);
     } on CacheException catch (e) {
       return Left(SkillFailure(e.message));
     }
-  }
-
-  @override
-  Future<Either<Failure, List<MicroSkill>>> getActiveSkills(String childId) async {
-    return const Right([]);
   }
 }

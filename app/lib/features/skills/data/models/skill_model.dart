@@ -57,26 +57,24 @@ class MicroSkillModel {
       case 'causal_reasoning':
       case 'causalreasoning':
         return SkillCategory.causalReasoning;
-      case 'analogical_thinking':
-      case 'analogicalthinking':
-        return SkillCategory.analogicalThinking;
-      case 'hypothesis_formation':
-      case 'hypothesisformation':
-        return SkillCategory.hypothesisFormation;
-      case 'creative_ideation':
-      case 'creativeideation':
-        return SkillCategory.creativeIdeation;
-      case 'perspective_taking':
-      case 'perspectivetaking':
-        return SkillCategory.perspectiveTaking;
-      case 'metacognition':
-        return SkillCategory.metacognition;
       case 'pattern_recognition':
       case 'patternrecognition':
         return SkillCategory.patternRecognition;
-      case 'problem_decomposition':
-      case 'problemdecomposition':
-        return SkillCategory.problemDecomposition;
+      case 'structural_thinking':
+      case 'structuralthinking':
+        return SkillCategory.structuralThinking;
+      case 'hypothesis_testing':
+      case 'hypothesistesting':
+        return SkillCategory.hypothesisTesting;
+      case 'perspective_taking':
+      case 'perspectivetaking':
+        return SkillCategory.perspectiveTaking;
+      case 'comparison':
+        return SkillCategory.comparison;
+      case 'sequencing':
+        return SkillCategory.sequencing;
+      case 'classification':
+        return SkillCategory.classification;
       default:
         return SkillCategory.causalReasoning;
     }
@@ -88,20 +86,29 @@ class SkillAttemptRecordModel {
   final String id;
   @JsonKey(name: 'skill_id')
   final String skillId;
+  @JsonKey(name: 'skill_name')
+  final String skillName;
+  @JsonKey(name: 'child_id')
+  final String childId;
   final String timestamp;
-  final String assessment;
+  final String category;
   final double score;
   final double confidence;
-  final String context;
+  final String evidence;
+  @JsonKey(name: 'should_update_ledger')
+  final bool shouldUpdateLedger;
 
   const SkillAttemptRecordModel({
     required this.id,
     required this.skillId,
+    required this.skillName,
+    required this.childId,
     required this.timestamp,
-    required this.assessment,
+    required this.category,
     required this.score,
     required this.confidence,
-    required this.context,
+    required this.evidence,
+    required this.shouldUpdateLedger,
   });
 
   factory SkillAttemptRecordModel.fromJson(Map<String, dynamic> json) =>
@@ -113,11 +120,14 @@ class SkillAttemptRecordModel {
     return SkillAttemptRecord(
       id: id,
       skillId: skillId,
+      skillName: skillName,
+      childId: childId,
       timestamp: DateTime.parse(timestamp),
-      assessment: _parseAssessment(assessment),
+      category: _parseCategory(category),
       score: score,
       confidence: confidence,
-      context: context,
+      evidence: evidence,
+      shouldUpdateLedger: shouldUpdateLedger,
     );
   }
 
@@ -125,16 +135,19 @@ class SkillAttemptRecordModel {
     return SkillAttemptRecordModel(
       id: record.id,
       skillId: record.skillId,
+      skillName: record.skillName,
+      childId: record.childId,
       timestamp: record.timestamp.toIso8601String(),
-      assessment: record.assessment.toString().split('.').last,
+      category: record.category.toString().split('.').last,
       score: record.score,
       confidence: record.confidence,
-      context: record.context,
+      evidence: record.evidence,
+      shouldUpdateLedger: record.shouldUpdateLedger,
     );
   }
 
-  static AssessmentCategory _parseAssessment(String assessment) {
-    switch (assessment.toLowerCase()) {
+  static AssessmentCategory _parseCategory(String category) {
+    switch (category.toLowerCase()) {
       case 'refusal':
         return AssessmentCategory.refusal;
       case 'scaffolded':

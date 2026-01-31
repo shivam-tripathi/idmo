@@ -36,11 +36,14 @@ SkillAttemptRecordModel _$SkillAttemptRecordModelFromJson(
     SkillAttemptRecordModel(
       id: json['id'] as String,
       skillId: json['skill_id'] as String,
+      skillName: json['skill_name'] as String,
+      childId: json['child_id'] as String,
       timestamp: json['timestamp'] as String,
-      assessment: json['assessment'] as String,
+      category: json['category'] as String,
       score: (json['score'] as num).toDouble(),
       confidence: (json['confidence'] as num).toDouble(),
-      context: json['context'] as String,
+      evidence: json['evidence'] as String,
+      shouldUpdateLedger: json['should_update_ledger'] as bool,
     );
 
 Map<String, dynamic> _$SkillAttemptRecordModelToJson(
@@ -48,9 +51,12 @@ Map<String, dynamic> _$SkillAttemptRecordModelToJson(
     <String, dynamic>{
       'id': instance.id,
       'skill_id': instance.skillId,
+      'skill_name': instance.skillName,
+      'child_id': instance.childId,
       'timestamp': instance.timestamp,
-      'assessment': instance.assessment,
+      'category': instance.category,
       'score': instance.score,
       'confidence': instance.confidence,
-      'context': instance.context,
+      'evidence': instance.evidence,
+      'should_update_ledger': instance.shouldUpdateLedger,
     };
