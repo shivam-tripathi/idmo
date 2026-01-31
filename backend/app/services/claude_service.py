@@ -18,7 +18,17 @@ class ClaudeService:
     def __init__(self, settings: Settings, safety_service: SafetyService):
         self.settings = settings
         self.safety_service = safety_service
-        self.client = AsyncAnthropic(api_key=settings.anthropic_api_key)
+        
+        # Initialize Anthropic client with Ollama support
+        client_kwargs = {"api_key": settings.client_api_key}
+        
+        if settings.use_ollama:
+            client_kwargs["base_url"] = settings.ollama_base_url
+            print(f"🦙 Using Ollama at {settings.ollama_base_url} with model {settings.ollama_model}")
+        else:
+            print(f"☁️  Using Anthropic API with model {settings.anthropic_model}")
+        
+        self.client = AsyncAnthropic(**client_kwargs)
         self.max_tokens = 1024
         self.temperature = 0.7
         
@@ -70,7 +80,7 @@ class ClaudeService:
         try:
             # Stream from Claude API
             async with self.client.messages.stream(
-                model=self.settings.claude_model,
+                model=self.settings.model_name,
                 max_tokens=self.max_tokens,
                 temperature=self.temperature,
                 system=system_prompt,
