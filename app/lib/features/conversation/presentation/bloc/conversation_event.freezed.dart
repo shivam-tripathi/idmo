@@ -1,0 +1,1161 @@
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'conversation_event.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+T _$identity<T>(T value) => value;
+
+final _privateConstructorUsedError = UnsupportedError(
+    'It seems like you constructed your class using `MyClass._()`. This constructor is only meant to be used by freezed and you are not supposed to need it nor use it.\nPlease check the documentation here for more information: https://github.com/rrousselGit/freezed#adding-getters-and-methods-to-our-models');
+
+/// @nodoc
+mixin _$ConversationEvent {
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function(String childId) createSession,
+    required TResult Function(String message) sendMessage,
+    required TResult Function(int? limit) loadHistory,
+    required TResult Function(String sessionId) resumeSession,
+    required TResult Function() deleteSession,
+    required TResult Function() retry,
+    required TResult Function() clearError,
+  }) =>
+      throw _privateConstructorUsedError;
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function(String childId)? createSession,
+    TResult? Function(String message)? sendMessage,
+    TResult? Function(int? limit)? loadHistory,
+    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function()? deleteSession,
+    TResult? Function()? retry,
+    TResult? Function()? clearError,
+  }) =>
+      throw _privateConstructorUsedError;
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function(String childId)? createSession,
+    TResult Function(String message)? sendMessage,
+    TResult Function(int? limit)? loadHistory,
+    TResult Function(String sessionId)? resumeSession,
+    TResult Function()? deleteSession,
+    TResult Function()? retry,
+    TResult Function()? clearError,
+    required TResult orElse(),
+  }) =>
+      throw _privateConstructorUsedError;
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(CreateSessionEvent value) createSession,
+    required TResult Function(SendMessageEvent value) sendMessage,
+    required TResult Function(LoadHistoryEvent value) loadHistory,
+    required TResult Function(ResumeSessionEvent value) resumeSession,
+    required TResult Function(DeleteSessionEvent value) deleteSession,
+    required TResult Function(RetryEvent value) retry,
+    required TResult Function(ClearErrorEvent value) clearError,
+  }) =>
+      throw _privateConstructorUsedError;
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(CreateSessionEvent value)? createSession,
+    TResult? Function(SendMessageEvent value)? sendMessage,
+    TResult? Function(LoadHistoryEvent value)? loadHistory,
+    TResult? Function(ResumeSessionEvent value)? resumeSession,
+    TResult? Function(DeleteSessionEvent value)? deleteSession,
+    TResult? Function(RetryEvent value)? retry,
+    TResult? Function(ClearErrorEvent value)? clearError,
+  }) =>
+      throw _privateConstructorUsedError;
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(CreateSessionEvent value)? createSession,
+    TResult Function(SendMessageEvent value)? sendMessage,
+    TResult Function(LoadHistoryEvent value)? loadHistory,
+    TResult Function(ResumeSessionEvent value)? resumeSession,
+    TResult Function(DeleteSessionEvent value)? deleteSession,
+    TResult Function(RetryEvent value)? retry,
+    TResult Function(ClearErrorEvent value)? clearError,
+    required TResult orElse(),
+  }) =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $ConversationEventCopyWith<$Res> {
+  factory $ConversationEventCopyWith(
+          ConversationEvent value, $Res Function(ConversationEvent) then) =
+      _$ConversationEventCopyWithImpl<$Res, ConversationEvent>;
+}
+
+/// @nodoc
+class _$ConversationEventCopyWithImpl<$Res, $Val extends ConversationEvent>
+    implements $ConversationEventCopyWith<$Res> {
+  _$ConversationEventCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+}
+
+/// @nodoc
+abstract class _$$CreateSessionEventImplCopyWith<$Res> {
+  factory _$$CreateSessionEventImplCopyWith(_$CreateSessionEventImpl value,
+          $Res Function(_$CreateSessionEventImpl) then) =
+      __$$CreateSessionEventImplCopyWithImpl<$Res>;
+  @useResult
+  $Res call({String childId});
+}
+
+/// @nodoc
+class __$$CreateSessionEventImplCopyWithImpl<$Res>
+    extends _$ConversationEventCopyWithImpl<$Res, _$CreateSessionEventImpl>
+    implements _$$CreateSessionEventImplCopyWith<$Res> {
+  __$$CreateSessionEventImplCopyWithImpl(_$CreateSessionEventImpl _value,
+      $Res Function(_$CreateSessionEventImpl) _then)
+      : super(_value, _then);
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? childId = null,
+  }) {
+    return _then(_$CreateSessionEventImpl(
+      childId: null == childId
+          ? _value.childId
+          : childId // ignore: cast_nullable_to_non_nullable
+              as String,
+    ));
+  }
+}
+
+/// @nodoc
+
+class _$CreateSessionEventImpl implements CreateSessionEvent {
+  const _$CreateSessionEventImpl({required this.childId});
+
+  @override
+  final String childId;
+
+  @override
+  String toString() {
+    return 'ConversationEvent.createSession(childId: $childId)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$CreateSessionEventImpl &&
+            (identical(other.childId, childId) || other.childId == childId));
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, childId);
+
+  @JsonKey(ignore: true)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$CreateSessionEventImplCopyWith<_$CreateSessionEventImpl> get copyWith =>
+      __$$CreateSessionEventImplCopyWithImpl<_$CreateSessionEventImpl>(
+          this, _$identity);
+
+  @override
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function(String childId) createSession,
+    required TResult Function(String message) sendMessage,
+    required TResult Function(int? limit) loadHistory,
+    required TResult Function(String sessionId) resumeSession,
+    required TResult Function() deleteSession,
+    required TResult Function() retry,
+    required TResult Function() clearError,
+  }) {
+    return createSession(childId);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function(String childId)? createSession,
+    TResult? Function(String message)? sendMessage,
+    TResult? Function(int? limit)? loadHistory,
+    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function()? deleteSession,
+    TResult? Function()? retry,
+    TResult? Function()? clearError,
+  }) {
+    return createSession?.call(childId);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function(String childId)? createSession,
+    TResult Function(String message)? sendMessage,
+    TResult Function(int? limit)? loadHistory,
+    TResult Function(String sessionId)? resumeSession,
+    TResult Function()? deleteSession,
+    TResult Function()? retry,
+    TResult Function()? clearError,
+    required TResult orElse(),
+  }) {
+    if (createSession != null) {
+      return createSession(childId);
+    }
+    return orElse();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(CreateSessionEvent value) createSession,
+    required TResult Function(SendMessageEvent value) sendMessage,
+    required TResult Function(LoadHistoryEvent value) loadHistory,
+    required TResult Function(ResumeSessionEvent value) resumeSession,
+    required TResult Function(DeleteSessionEvent value) deleteSession,
+    required TResult Function(RetryEvent value) retry,
+    required TResult Function(ClearErrorEvent value) clearError,
+  }) {
+    return createSession(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(CreateSessionEvent value)? createSession,
+    TResult? Function(SendMessageEvent value)? sendMessage,
+    TResult? Function(LoadHistoryEvent value)? loadHistory,
+    TResult? Function(ResumeSessionEvent value)? resumeSession,
+    TResult? Function(DeleteSessionEvent value)? deleteSession,
+    TResult? Function(RetryEvent value)? retry,
+    TResult? Function(ClearErrorEvent value)? clearError,
+  }) {
+    return createSession?.call(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(CreateSessionEvent value)? createSession,
+    TResult Function(SendMessageEvent value)? sendMessage,
+    TResult Function(LoadHistoryEvent value)? loadHistory,
+    TResult Function(ResumeSessionEvent value)? resumeSession,
+    TResult Function(DeleteSessionEvent value)? deleteSession,
+    TResult Function(RetryEvent value)? retry,
+    TResult Function(ClearErrorEvent value)? clearError,
+    required TResult orElse(),
+  }) {
+    if (createSession != null) {
+      return createSession(this);
+    }
+    return orElse();
+  }
+}
+
+abstract class CreateSessionEvent implements ConversationEvent {
+  const factory CreateSessionEvent({required final String childId}) =
+      _$CreateSessionEventImpl;
+
+  String get childId;
+  @JsonKey(ignore: true)
+  _$$CreateSessionEventImplCopyWith<_$CreateSessionEventImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class _$$SendMessageEventImplCopyWith<$Res> {
+  factory _$$SendMessageEventImplCopyWith(_$SendMessageEventImpl value,
+          $Res Function(_$SendMessageEventImpl) then) =
+      __$$SendMessageEventImplCopyWithImpl<$Res>;
+  @useResult
+  $Res call({String message});
+}
+
+/// @nodoc
+class __$$SendMessageEventImplCopyWithImpl<$Res>
+    extends _$ConversationEventCopyWithImpl<$Res, _$SendMessageEventImpl>
+    implements _$$SendMessageEventImplCopyWith<$Res> {
+  __$$SendMessageEventImplCopyWithImpl(_$SendMessageEventImpl _value,
+      $Res Function(_$SendMessageEventImpl) _then)
+      : super(_value, _then);
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? message = null,
+  }) {
+    return _then(_$SendMessageEventImpl(
+      message: null == message
+          ? _value.message
+          : message // ignore: cast_nullable_to_non_nullable
+              as String,
+    ));
+  }
+}
+
+/// @nodoc
+
+class _$SendMessageEventImpl implements SendMessageEvent {
+  const _$SendMessageEventImpl({required this.message});
+
+  @override
+  final String message;
+
+  @override
+  String toString() {
+    return 'ConversationEvent.sendMessage(message: $message)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$SendMessageEventImpl &&
+            (identical(other.message, message) || other.message == message));
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, message);
+
+  @JsonKey(ignore: true)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$SendMessageEventImplCopyWith<_$SendMessageEventImpl> get copyWith =>
+      __$$SendMessageEventImplCopyWithImpl<_$SendMessageEventImpl>(
+          this, _$identity);
+
+  @override
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function(String childId) createSession,
+    required TResult Function(String message) sendMessage,
+    required TResult Function(int? limit) loadHistory,
+    required TResult Function(String sessionId) resumeSession,
+    required TResult Function() deleteSession,
+    required TResult Function() retry,
+    required TResult Function() clearError,
+  }) {
+    return sendMessage(message);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function(String childId)? createSession,
+    TResult? Function(String message)? sendMessage,
+    TResult? Function(int? limit)? loadHistory,
+    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function()? deleteSession,
+    TResult? Function()? retry,
+    TResult? Function()? clearError,
+  }) {
+    return sendMessage?.call(message);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function(String childId)? createSession,
+    TResult Function(String message)? sendMessage,
+    TResult Function(int? limit)? loadHistory,
+    TResult Function(String sessionId)? resumeSession,
+    TResult Function()? deleteSession,
+    TResult Function()? retry,
+    TResult Function()? clearError,
+    required TResult orElse(),
+  }) {
+    if (sendMessage != null) {
+      return sendMessage(message);
+    }
+    return orElse();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(CreateSessionEvent value) createSession,
+    required TResult Function(SendMessageEvent value) sendMessage,
+    required TResult Function(LoadHistoryEvent value) loadHistory,
+    required TResult Function(ResumeSessionEvent value) resumeSession,
+    required TResult Function(DeleteSessionEvent value) deleteSession,
+    required TResult Function(RetryEvent value) retry,
+    required TResult Function(ClearErrorEvent value) clearError,
+  }) {
+    return sendMessage(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(CreateSessionEvent value)? createSession,
+    TResult? Function(SendMessageEvent value)? sendMessage,
+    TResult? Function(LoadHistoryEvent value)? loadHistory,
+    TResult? Function(ResumeSessionEvent value)? resumeSession,
+    TResult? Function(DeleteSessionEvent value)? deleteSession,
+    TResult? Function(RetryEvent value)? retry,
+    TResult? Function(ClearErrorEvent value)? clearError,
+  }) {
+    return sendMessage?.call(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(CreateSessionEvent value)? createSession,
+    TResult Function(SendMessageEvent value)? sendMessage,
+    TResult Function(LoadHistoryEvent value)? loadHistory,
+    TResult Function(ResumeSessionEvent value)? resumeSession,
+    TResult Function(DeleteSessionEvent value)? deleteSession,
+    TResult Function(RetryEvent value)? retry,
+    TResult Function(ClearErrorEvent value)? clearError,
+    required TResult orElse(),
+  }) {
+    if (sendMessage != null) {
+      return sendMessage(this);
+    }
+    return orElse();
+  }
+}
+
+abstract class SendMessageEvent implements ConversationEvent {
+  const factory SendMessageEvent({required final String message}) =
+      _$SendMessageEventImpl;
+
+  String get message;
+  @JsonKey(ignore: true)
+  _$$SendMessageEventImplCopyWith<_$SendMessageEventImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class _$$LoadHistoryEventImplCopyWith<$Res> {
+  factory _$$LoadHistoryEventImplCopyWith(_$LoadHistoryEventImpl value,
+          $Res Function(_$LoadHistoryEventImpl) then) =
+      __$$LoadHistoryEventImplCopyWithImpl<$Res>;
+  @useResult
+  $Res call({int? limit});
+}
+
+/// @nodoc
+class __$$LoadHistoryEventImplCopyWithImpl<$Res>
+    extends _$ConversationEventCopyWithImpl<$Res, _$LoadHistoryEventImpl>
+    implements _$$LoadHistoryEventImplCopyWith<$Res> {
+  __$$LoadHistoryEventImplCopyWithImpl(_$LoadHistoryEventImpl _value,
+      $Res Function(_$LoadHistoryEventImpl) _then)
+      : super(_value, _then);
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? limit = freezed,
+  }) {
+    return _then(_$LoadHistoryEventImpl(
+      limit: freezed == limit
+          ? _value.limit
+          : limit // ignore: cast_nullable_to_non_nullable
+              as int?,
+    ));
+  }
+}
+
+/// @nodoc
+
+class _$LoadHistoryEventImpl implements LoadHistoryEvent {
+  const _$LoadHistoryEventImpl({this.limit});
+
+  @override
+  final int? limit;
+
+  @override
+  String toString() {
+    return 'ConversationEvent.loadHistory(limit: $limit)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$LoadHistoryEventImpl &&
+            (identical(other.limit, limit) || other.limit == limit));
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, limit);
+
+  @JsonKey(ignore: true)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$LoadHistoryEventImplCopyWith<_$LoadHistoryEventImpl> get copyWith =>
+      __$$LoadHistoryEventImplCopyWithImpl<_$LoadHistoryEventImpl>(
+          this, _$identity);
+
+  @override
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function(String childId) createSession,
+    required TResult Function(String message) sendMessage,
+    required TResult Function(int? limit) loadHistory,
+    required TResult Function(String sessionId) resumeSession,
+    required TResult Function() deleteSession,
+    required TResult Function() retry,
+    required TResult Function() clearError,
+  }) {
+    return loadHistory(limit);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function(String childId)? createSession,
+    TResult? Function(String message)? sendMessage,
+    TResult? Function(int? limit)? loadHistory,
+    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function()? deleteSession,
+    TResult? Function()? retry,
+    TResult? Function()? clearError,
+  }) {
+    return loadHistory?.call(limit);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function(String childId)? createSession,
+    TResult Function(String message)? sendMessage,
+    TResult Function(int? limit)? loadHistory,
+    TResult Function(String sessionId)? resumeSession,
+    TResult Function()? deleteSession,
+    TResult Function()? retry,
+    TResult Function()? clearError,
+    required TResult orElse(),
+  }) {
+    if (loadHistory != null) {
+      return loadHistory(limit);
+    }
+    return orElse();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(CreateSessionEvent value) createSession,
+    required TResult Function(SendMessageEvent value) sendMessage,
+    required TResult Function(LoadHistoryEvent value) loadHistory,
+    required TResult Function(ResumeSessionEvent value) resumeSession,
+    required TResult Function(DeleteSessionEvent value) deleteSession,
+    required TResult Function(RetryEvent value) retry,
+    required TResult Function(ClearErrorEvent value) clearError,
+  }) {
+    return loadHistory(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(CreateSessionEvent value)? createSession,
+    TResult? Function(SendMessageEvent value)? sendMessage,
+    TResult? Function(LoadHistoryEvent value)? loadHistory,
+    TResult? Function(ResumeSessionEvent value)? resumeSession,
+    TResult? Function(DeleteSessionEvent value)? deleteSession,
+    TResult? Function(RetryEvent value)? retry,
+    TResult? Function(ClearErrorEvent value)? clearError,
+  }) {
+    return loadHistory?.call(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(CreateSessionEvent value)? createSession,
+    TResult Function(SendMessageEvent value)? sendMessage,
+    TResult Function(LoadHistoryEvent value)? loadHistory,
+    TResult Function(ResumeSessionEvent value)? resumeSession,
+    TResult Function(DeleteSessionEvent value)? deleteSession,
+    TResult Function(RetryEvent value)? retry,
+    TResult Function(ClearErrorEvent value)? clearError,
+    required TResult orElse(),
+  }) {
+    if (loadHistory != null) {
+      return loadHistory(this);
+    }
+    return orElse();
+  }
+}
+
+abstract class LoadHistoryEvent implements ConversationEvent {
+  const factory LoadHistoryEvent({final int? limit}) = _$LoadHistoryEventImpl;
+
+  int? get limit;
+  @JsonKey(ignore: true)
+  _$$LoadHistoryEventImplCopyWith<_$LoadHistoryEventImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class _$$ResumeSessionEventImplCopyWith<$Res> {
+  factory _$$ResumeSessionEventImplCopyWith(_$ResumeSessionEventImpl value,
+          $Res Function(_$ResumeSessionEventImpl) then) =
+      __$$ResumeSessionEventImplCopyWithImpl<$Res>;
+  @useResult
+  $Res call({String sessionId});
+}
+
+/// @nodoc
+class __$$ResumeSessionEventImplCopyWithImpl<$Res>
+    extends _$ConversationEventCopyWithImpl<$Res, _$ResumeSessionEventImpl>
+    implements _$$ResumeSessionEventImplCopyWith<$Res> {
+  __$$ResumeSessionEventImplCopyWithImpl(_$ResumeSessionEventImpl _value,
+      $Res Function(_$ResumeSessionEventImpl) _then)
+      : super(_value, _then);
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? sessionId = null,
+  }) {
+    return _then(_$ResumeSessionEventImpl(
+      sessionId: null == sessionId
+          ? _value.sessionId
+          : sessionId // ignore: cast_nullable_to_non_nullable
+              as String,
+    ));
+  }
+}
+
+/// @nodoc
+
+class _$ResumeSessionEventImpl implements ResumeSessionEvent {
+  const _$ResumeSessionEventImpl({required this.sessionId});
+
+  @override
+  final String sessionId;
+
+  @override
+  String toString() {
+    return 'ConversationEvent.resumeSession(sessionId: $sessionId)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$ResumeSessionEventImpl &&
+            (identical(other.sessionId, sessionId) ||
+                other.sessionId == sessionId));
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, sessionId);
+
+  @JsonKey(ignore: true)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$ResumeSessionEventImplCopyWith<_$ResumeSessionEventImpl> get copyWith =>
+      __$$ResumeSessionEventImplCopyWithImpl<_$ResumeSessionEventImpl>(
+          this, _$identity);
+
+  @override
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function(String childId) createSession,
+    required TResult Function(String message) sendMessage,
+    required TResult Function(int? limit) loadHistory,
+    required TResult Function(String sessionId) resumeSession,
+    required TResult Function() deleteSession,
+    required TResult Function() retry,
+    required TResult Function() clearError,
+  }) {
+    return resumeSession(sessionId);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function(String childId)? createSession,
+    TResult? Function(String message)? sendMessage,
+    TResult? Function(int? limit)? loadHistory,
+    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function()? deleteSession,
+    TResult? Function()? retry,
+    TResult? Function()? clearError,
+  }) {
+    return resumeSession?.call(sessionId);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function(String childId)? createSession,
+    TResult Function(String message)? sendMessage,
+    TResult Function(int? limit)? loadHistory,
+    TResult Function(String sessionId)? resumeSession,
+    TResult Function()? deleteSession,
+    TResult Function()? retry,
+    TResult Function()? clearError,
+    required TResult orElse(),
+  }) {
+    if (resumeSession != null) {
+      return resumeSession(sessionId);
+    }
+    return orElse();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(CreateSessionEvent value) createSession,
+    required TResult Function(SendMessageEvent value) sendMessage,
+    required TResult Function(LoadHistoryEvent value) loadHistory,
+    required TResult Function(ResumeSessionEvent value) resumeSession,
+    required TResult Function(DeleteSessionEvent value) deleteSession,
+    required TResult Function(RetryEvent value) retry,
+    required TResult Function(ClearErrorEvent value) clearError,
+  }) {
+    return resumeSession(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(CreateSessionEvent value)? createSession,
+    TResult? Function(SendMessageEvent value)? sendMessage,
+    TResult? Function(LoadHistoryEvent value)? loadHistory,
+    TResult? Function(ResumeSessionEvent value)? resumeSession,
+    TResult? Function(DeleteSessionEvent value)? deleteSession,
+    TResult? Function(RetryEvent value)? retry,
+    TResult? Function(ClearErrorEvent value)? clearError,
+  }) {
+    return resumeSession?.call(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(CreateSessionEvent value)? createSession,
+    TResult Function(SendMessageEvent value)? sendMessage,
+    TResult Function(LoadHistoryEvent value)? loadHistory,
+    TResult Function(ResumeSessionEvent value)? resumeSession,
+    TResult Function(DeleteSessionEvent value)? deleteSession,
+    TResult Function(RetryEvent value)? retry,
+    TResult Function(ClearErrorEvent value)? clearError,
+    required TResult orElse(),
+  }) {
+    if (resumeSession != null) {
+      return resumeSession(this);
+    }
+    return orElse();
+  }
+}
+
+abstract class ResumeSessionEvent implements ConversationEvent {
+  const factory ResumeSessionEvent({required final String sessionId}) =
+      _$ResumeSessionEventImpl;
+
+  String get sessionId;
+  @JsonKey(ignore: true)
+  _$$ResumeSessionEventImplCopyWith<_$ResumeSessionEventImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class _$$DeleteSessionEventImplCopyWith<$Res> {
+  factory _$$DeleteSessionEventImplCopyWith(_$DeleteSessionEventImpl value,
+          $Res Function(_$DeleteSessionEventImpl) then) =
+      __$$DeleteSessionEventImplCopyWithImpl<$Res>;
+}
+
+/// @nodoc
+class __$$DeleteSessionEventImplCopyWithImpl<$Res>
+    extends _$ConversationEventCopyWithImpl<$Res, _$DeleteSessionEventImpl>
+    implements _$$DeleteSessionEventImplCopyWith<$Res> {
+  __$$DeleteSessionEventImplCopyWithImpl(_$DeleteSessionEventImpl _value,
+      $Res Function(_$DeleteSessionEventImpl) _then)
+      : super(_value, _then);
+}
+
+/// @nodoc
+
+class _$DeleteSessionEventImpl implements DeleteSessionEvent {
+  const _$DeleteSessionEventImpl();
+
+  @override
+  String toString() {
+    return 'ConversationEvent.deleteSession()';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType && other is _$DeleteSessionEventImpl);
+  }
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function(String childId) createSession,
+    required TResult Function(String message) sendMessage,
+    required TResult Function(int? limit) loadHistory,
+    required TResult Function(String sessionId) resumeSession,
+    required TResult Function() deleteSession,
+    required TResult Function() retry,
+    required TResult Function() clearError,
+  }) {
+    return deleteSession();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function(String childId)? createSession,
+    TResult? Function(String message)? sendMessage,
+    TResult? Function(int? limit)? loadHistory,
+    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function()? deleteSession,
+    TResult? Function()? retry,
+    TResult? Function()? clearError,
+  }) {
+    return deleteSession?.call();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function(String childId)? createSession,
+    TResult Function(String message)? sendMessage,
+    TResult Function(int? limit)? loadHistory,
+    TResult Function(String sessionId)? resumeSession,
+    TResult Function()? deleteSession,
+    TResult Function()? retry,
+    TResult Function()? clearError,
+    required TResult orElse(),
+  }) {
+    if (deleteSession != null) {
+      return deleteSession();
+    }
+    return orElse();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(CreateSessionEvent value) createSession,
+    required TResult Function(SendMessageEvent value) sendMessage,
+    required TResult Function(LoadHistoryEvent value) loadHistory,
+    required TResult Function(ResumeSessionEvent value) resumeSession,
+    required TResult Function(DeleteSessionEvent value) deleteSession,
+    required TResult Function(RetryEvent value) retry,
+    required TResult Function(ClearErrorEvent value) clearError,
+  }) {
+    return deleteSession(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(CreateSessionEvent value)? createSession,
+    TResult? Function(SendMessageEvent value)? sendMessage,
+    TResult? Function(LoadHistoryEvent value)? loadHistory,
+    TResult? Function(ResumeSessionEvent value)? resumeSession,
+    TResult? Function(DeleteSessionEvent value)? deleteSession,
+    TResult? Function(RetryEvent value)? retry,
+    TResult? Function(ClearErrorEvent value)? clearError,
+  }) {
+    return deleteSession?.call(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(CreateSessionEvent value)? createSession,
+    TResult Function(SendMessageEvent value)? sendMessage,
+    TResult Function(LoadHistoryEvent value)? loadHistory,
+    TResult Function(ResumeSessionEvent value)? resumeSession,
+    TResult Function(DeleteSessionEvent value)? deleteSession,
+    TResult Function(RetryEvent value)? retry,
+    TResult Function(ClearErrorEvent value)? clearError,
+    required TResult orElse(),
+  }) {
+    if (deleteSession != null) {
+      return deleteSession(this);
+    }
+    return orElse();
+  }
+}
+
+abstract class DeleteSessionEvent implements ConversationEvent {
+  const factory DeleteSessionEvent() = _$DeleteSessionEventImpl;
+}
+
+/// @nodoc
+abstract class _$$RetryEventImplCopyWith<$Res> {
+  factory _$$RetryEventImplCopyWith(
+          _$RetryEventImpl value, $Res Function(_$RetryEventImpl) then) =
+      __$$RetryEventImplCopyWithImpl<$Res>;
+}
+
+/// @nodoc
+class __$$RetryEventImplCopyWithImpl<$Res>
+    extends _$ConversationEventCopyWithImpl<$Res, _$RetryEventImpl>
+    implements _$$RetryEventImplCopyWith<$Res> {
+  __$$RetryEventImplCopyWithImpl(
+      _$RetryEventImpl _value, $Res Function(_$RetryEventImpl) _then)
+      : super(_value, _then);
+}
+
+/// @nodoc
+
+class _$RetryEventImpl implements RetryEvent {
+  const _$RetryEventImpl();
+
+  @override
+  String toString() {
+    return 'ConversationEvent.retry()';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType && other is _$RetryEventImpl);
+  }
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function(String childId) createSession,
+    required TResult Function(String message) sendMessage,
+    required TResult Function(int? limit) loadHistory,
+    required TResult Function(String sessionId) resumeSession,
+    required TResult Function() deleteSession,
+    required TResult Function() retry,
+    required TResult Function() clearError,
+  }) {
+    return retry();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function(String childId)? createSession,
+    TResult? Function(String message)? sendMessage,
+    TResult? Function(int? limit)? loadHistory,
+    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function()? deleteSession,
+    TResult? Function()? retry,
+    TResult? Function()? clearError,
+  }) {
+    return retry?.call();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function(String childId)? createSession,
+    TResult Function(String message)? sendMessage,
+    TResult Function(int? limit)? loadHistory,
+    TResult Function(String sessionId)? resumeSession,
+    TResult Function()? deleteSession,
+    TResult Function()? retry,
+    TResult Function()? clearError,
+    required TResult orElse(),
+  }) {
+    if (retry != null) {
+      return retry();
+    }
+    return orElse();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(CreateSessionEvent value) createSession,
+    required TResult Function(SendMessageEvent value) sendMessage,
+    required TResult Function(LoadHistoryEvent value) loadHistory,
+    required TResult Function(ResumeSessionEvent value) resumeSession,
+    required TResult Function(DeleteSessionEvent value) deleteSession,
+    required TResult Function(RetryEvent value) retry,
+    required TResult Function(ClearErrorEvent value) clearError,
+  }) {
+    return retry(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(CreateSessionEvent value)? createSession,
+    TResult? Function(SendMessageEvent value)? sendMessage,
+    TResult? Function(LoadHistoryEvent value)? loadHistory,
+    TResult? Function(ResumeSessionEvent value)? resumeSession,
+    TResult? Function(DeleteSessionEvent value)? deleteSession,
+    TResult? Function(RetryEvent value)? retry,
+    TResult? Function(ClearErrorEvent value)? clearError,
+  }) {
+    return retry?.call(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(CreateSessionEvent value)? createSession,
+    TResult Function(SendMessageEvent value)? sendMessage,
+    TResult Function(LoadHistoryEvent value)? loadHistory,
+    TResult Function(ResumeSessionEvent value)? resumeSession,
+    TResult Function(DeleteSessionEvent value)? deleteSession,
+    TResult Function(RetryEvent value)? retry,
+    TResult Function(ClearErrorEvent value)? clearError,
+    required TResult orElse(),
+  }) {
+    if (retry != null) {
+      return retry(this);
+    }
+    return orElse();
+  }
+}
+
+abstract class RetryEvent implements ConversationEvent {
+  const factory RetryEvent() = _$RetryEventImpl;
+}
+
+/// @nodoc
+abstract class _$$ClearErrorEventImplCopyWith<$Res> {
+  factory _$$ClearErrorEventImplCopyWith(_$ClearErrorEventImpl value,
+          $Res Function(_$ClearErrorEventImpl) then) =
+      __$$ClearErrorEventImplCopyWithImpl<$Res>;
+}
+
+/// @nodoc
+class __$$ClearErrorEventImplCopyWithImpl<$Res>
+    extends _$ConversationEventCopyWithImpl<$Res, _$ClearErrorEventImpl>
+    implements _$$ClearErrorEventImplCopyWith<$Res> {
+  __$$ClearErrorEventImplCopyWithImpl(
+      _$ClearErrorEventImpl _value, $Res Function(_$ClearErrorEventImpl) _then)
+      : super(_value, _then);
+}
+
+/// @nodoc
+
+class _$ClearErrorEventImpl implements ClearErrorEvent {
+  const _$ClearErrorEventImpl();
+
+  @override
+  String toString() {
+    return 'ConversationEvent.clearError()';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType && other is _$ClearErrorEventImpl);
+  }
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function(String childId) createSession,
+    required TResult Function(String message) sendMessage,
+    required TResult Function(int? limit) loadHistory,
+    required TResult Function(String sessionId) resumeSession,
+    required TResult Function() deleteSession,
+    required TResult Function() retry,
+    required TResult Function() clearError,
+  }) {
+    return clearError();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function(String childId)? createSession,
+    TResult? Function(String message)? sendMessage,
+    TResult? Function(int? limit)? loadHistory,
+    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function()? deleteSession,
+    TResult? Function()? retry,
+    TResult? Function()? clearError,
+  }) {
+    return clearError?.call();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function(String childId)? createSession,
+    TResult Function(String message)? sendMessage,
+    TResult Function(int? limit)? loadHistory,
+    TResult Function(String sessionId)? resumeSession,
+    TResult Function()? deleteSession,
+    TResult Function()? retry,
+    TResult Function()? clearError,
+    required TResult orElse(),
+  }) {
+    if (clearError != null) {
+      return clearError();
+    }
+    return orElse();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(CreateSessionEvent value) createSession,
+    required TResult Function(SendMessageEvent value) sendMessage,
+    required TResult Function(LoadHistoryEvent value) loadHistory,
+    required TResult Function(ResumeSessionEvent value) resumeSession,
+    required TResult Function(DeleteSessionEvent value) deleteSession,
+    required TResult Function(RetryEvent value) retry,
+    required TResult Function(ClearErrorEvent value) clearError,
+  }) {
+    return clearError(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(CreateSessionEvent value)? createSession,
+    TResult? Function(SendMessageEvent value)? sendMessage,
+    TResult? Function(LoadHistoryEvent value)? loadHistory,
+    TResult? Function(ResumeSessionEvent value)? resumeSession,
+    TResult? Function(DeleteSessionEvent value)? deleteSession,
+    TResult? Function(RetryEvent value)? retry,
+    TResult? Function(ClearErrorEvent value)? clearError,
+  }) {
+    return clearError?.call(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(CreateSessionEvent value)? createSession,
+    TResult Function(SendMessageEvent value)? sendMessage,
+    TResult Function(LoadHistoryEvent value)? loadHistory,
+    TResult Function(ResumeSessionEvent value)? resumeSession,
+    TResult Function(DeleteSessionEvent value)? deleteSession,
+    TResult Function(RetryEvent value)? retry,
+    TResult Function(ClearErrorEvent value)? clearError,
+    required TResult orElse(),
+  }) {
+    if (clearError != null) {
+      return clearError(this);
+    }
+    return orElse();
+  }
+}
+
+abstract class ClearErrorEvent implements ConversationEvent {
+  const factory ClearErrorEvent() = _$ClearErrorEventImpl;
+}

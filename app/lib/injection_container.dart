@@ -16,6 +16,7 @@ import 'features/conversation/domain/repositories/conversation_repository.dart';
 import 'features/conversation/domain/usecases/create_session.dart';
 import 'features/conversation/domain/usecases/load_history.dart';
 import 'features/conversation/domain/usecases/send_message.dart';
+import 'features/conversation/presentation/bloc/conversation_bloc.dart';
 
 // Profile
 import 'features/profile/data/datasources/profile_local_data_source.dart';
@@ -63,6 +64,13 @@ Future<void> initDependencies() async {
   sl.registerLazySingleton(() => CreateSessionUseCase(sl()));
   sl.registerLazySingleton(() => LoadHistoryUseCase(sl()));
   sl.registerLazySingleton(() => SendMessageUseCase(sl()));
+
+  // Bloc (Factory for fresh instance per screen)
+  sl.registerFactory(() => ConversationBloc(
+        createSession: sl(),
+        sendMessage: sl(),
+        loadHistory: sl(),
+      ));
 
   // Profile Feature
   sl.registerLazySingleton<ProfileRemoteDataSource>(

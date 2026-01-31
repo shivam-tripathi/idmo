@@ -1,0 +1,36 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'conversation_event.freezed.dart';
+
+/// Events for conversation bloc
+@freezed
+class ConversationEvent with _$ConversationEvent {
+  /// Create a new conversation session
+  const factory ConversationEvent.createSession({
+    required String childId,
+  }) = CreateSessionEvent;
+
+  /// Send a message in current session
+  const factory ConversationEvent.sendMessage({
+    required String message,
+  }) = SendMessageEvent;
+
+  /// Load conversation history
+  const factory ConversationEvent.loadHistory({
+    int? limit,
+  }) = LoadHistoryEvent;
+
+  /// Resume existing session
+  const factory ConversationEvent.resumeSession({
+    required String sessionId,
+  }) = ResumeSessionEvent;
+
+  /// Delete current session
+  const factory ConversationEvent.deleteSession() = DeleteSessionEvent;
+
+  /// Retry after error
+  const factory ConversationEvent.retry() = RetryEvent;
+
+  /// Clear error state
+  const factory ConversationEvent.clearError() = ClearErrorEvent;
+}
