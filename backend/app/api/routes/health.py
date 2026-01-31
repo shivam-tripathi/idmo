@@ -1,0 +1,27 @@
+"""
+Health Check Endpoints
+"""
+from fastapi import APIRouter
+from datetime import datetime
+
+router = APIRouter(tags=["health"])
+
+
+@router.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    return {
+        "status": "healthy",
+        "version": "1.0.0",
+        "timestamp": datetime.utcnow().isoformat() + "Z",
+    }
+
+
+@router.get("/")
+async def root():
+    """Root endpoint"""
+    return {
+        "message": "IDMO Backend API",
+        "version": "1.0.0",
+        "docs": "/docs",
+    }
