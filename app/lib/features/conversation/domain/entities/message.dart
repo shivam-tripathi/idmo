@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import '../../../../core/entities/safety_flags.dart';
 
 /// Represents a single message in a conversation
 class Message extends Equatable {

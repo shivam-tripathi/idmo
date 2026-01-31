@@ -6,12 +6,11 @@ part 'child_profile_model.g.dart';
 @JsonSerializable(explicitToJson: true)
 class ChildProfileModel {
   final String id;
-  final String name;
   final int age;
-  final List<InterestModel> interests;
+  final List<String> interests;
   @JsonKey(name: 'skill_ledger')
   final List<SkillLedgerEntryModel> skillLedger;
-  final List<String> relationships;
+  final Map<String, String> relationships;
   @JsonKey(name: 'active_skills')
   final List<String> activeSkills;
   @JsonKey(name: 'energy_history')
@@ -23,7 +22,6 @@ class ChildProfileModel {
 
   const ChildProfileModel({
     required this.id,
-    required this.name,
     required this.age,
     required this.interests,
     required this.skillLedger,
@@ -43,10 +41,11 @@ class ChildProfileModel {
   ChildProfile toDomain() {
     return ChildProfile(
       id: id,
-      name: name,
       age: age,
-      interests: interests.map((i) => i.toDomain()).toList(),
-      skillLedger: skillLedger.map((e) => e.toDomain()).toList(),
+      interests: interests,
+      skillLedger: Map.fromEntries(
+        skillLedger.map((e) => MapEntry(e.skillId, e.toDomain())),
+      ),
       relationships: relationships,
       activeSkills: activeSkills,
       energyHistory: energyHistory,
@@ -59,10 +58,11 @@ class ChildProfileModel {
   factory ChildProfileModel.fromDomain(ChildProfile profile) {
     return ChildProfileModel(
       id: profile.id,
-      name: profile.name,
       age: profile.age,
-      interests: profile.interests.map((i) => InterestModel.fromDomain(i)).toList(),
-      skillLedger: profile.skillLedger.map((e) => SkillLedgerEntryModel.fromDomain(e)).toList(),
+      interests: profile.interests,
+      skillLedger: profile.skillLedger.entries
+          .map((e) => SkillLedgerEntryModel.fromDomain(e.value))
+          .toList(),
       relationships: profile.relationships,
       activeSkills: profile.activeSkills,
       energyHistory: profile.energyHistory,
@@ -73,59 +73,29 @@ class ChildProfileModel {
 }
 
 @JsonSerializable()
-class InterestModel {
-  final String topic;
-  final double strength; // 0.0 - 1.0
-  @JsonKey(name: 'last_mentioned')
-  final String lastMentioned;
-
-  const InterestModel({
-    required this.topic,
-    required this.strength,
-    required this.lastMentioned,
-  });
-
-  factory InterestModel.fromJson(Map<String, dynamic> json) =>
-      _$InterestModelFromJson(json);
-
-  Map<String, dynamic> toJson() => _$InterestModelToJson(this);
-
-  Interest toDomain() {
-    return Interest(
-      topic: topic,
-      strength: strength,
-      lastMentioned: DateTime.parse(lastMentioned),
-    );
-  }
-
-  factory InterestModel.fromDomain(Interest interest) {
-    return InterestModel(
-      topic: interest.topic,
-      strength: interest.strength,
-      lastMentioned: interest.lastMentioned.toIso8601String(),
-    );
-  }
-}
-
-@JsonSerializable()
 class SkillLedgerEntryModel {
   @JsonKey(name: 'skill_id')
   final String skillId;
   @JsonKey(name: 'skill_name')
   final String skillName;
-  @JsonKey(name: 'success_count')
-  final int successCount;
-  @JsonKey(name: 'attempt_count')
-  final int attemptCount;
-  @JsonKey(name: 'last_attempt_date')
-  final String lastAttemptDate;
+  final int level;
+  final int attempts;
+  final int successes;
+  @JsonKey(name: 'last_updated')
+  final String lastUpdated;
+  @JsonKey(name: 'last_confidence')
+  final double lastConfidence;
+  final List<String> evidence;
 
   const SkillLedgerEntryModel({
     required this.skillId,
     required this.skillName,
-    required this.successCount,
-    required this.attemptCount,
-    required this.lastAttemptDate,
+    required this.level,
+    required this.attempts,
+    required this.successes,
+    required this.lastUpdated,
+    required this.lastConfidence,
+    required this.evidence,
   });
 
   factory SkillLedgerEntryModel.fromJson(Map<String, dynamic> json) =>
@@ -137,9 +107,12 @@ class SkillLedgerEntryModel {
     return SkillLedgerEntry(
       skillId: skillId,
       skillName: skillName,
-      successCount: successCount,
-      attemptCount: attemptCount,
-      lastAttemptDate: DateTime.parse(lastAttemptDate),
+      level: level,
+      attempts: attempts,
+      successes: successes,
+      lastUpdated: DateTime.parse(lastUpdated),
+      lastConfidence: lastConfidence,
+      evidence: evidence,
     );
   }
 
@@ -147,9 +120,12 @@ class SkillLedgerEntryModel {
     return SkillLedgerEntryModel(
       skillId: entry.skillId,
       skillName: entry.skillName,
-      successCount: entry.successCount,
-      attemptCount: entry.attemptCount,
-      lastAttemptDate: entry.lastAttemptDate.toIso8601String(),
+      level: entry.level,
+      attempts: entry.attempts,
+      successes: entry.successes,
+      lastUpdated: entry.lastUpdated.toIso8601String(),
+      lastConfidence: entry.lastConfidence,
+      evidence: entry.evidence,
     );
   }
 }

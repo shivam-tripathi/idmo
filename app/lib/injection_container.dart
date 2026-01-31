@@ -1,25 +1,99 @@
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:dio/dio.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+
+// Core
+import 'core/api/api_client.dart';
+import 'core/api/websocket_client.dart';
 import 'core/network/network_info.dart';
 import 'core/network/network_info_impl.dart';
 
-final getIt = GetIt.instance;
+// Conversation
+import 'features/conversation/data/datasources/conversation_local_data_source.dart';
+import 'features/conversation/data/datasources/conversation_remote_data_source.dart';
+import 'features/conversation/data/repositories/conversation_repository_impl.dart';
+import 'features/conversation/domain/repositories/conversation_repository.dart';
+import 'features/conversation/domain/usecases/create_session.dart';
+import 'features/conversation/domain/usecases/load_history.dart';
+import 'features/conversation/domain/usecases/send_message.dart';
+
+// Profile
+import 'features/profile/data/datasources/profile_local_data_source.dart';
+import 'features/profile/data/datasources/profile_remote_data_source.dart';
+import 'features/profile/data/repositories/profile_repository_impl.dart';
+import 'features/profile/domain/repositories/profile_repository.dart';
+import 'features/profile/domain/usecases/load_profile.dart';
+import 'features/profile/domain/usecases/update_skill_ledger.dart';
+
+// Skills
+import 'features/skills/data/datasources/skill_local_data_source.dart';
+import 'features/skills/data/datasources/skill_remote_data_source.dart';
+import 'features/skills/data/repositories/skill_repository_impl.dart';
+import 'features/skills/domain/repositories/skill_repository.dart';
+
+final sl = GetIt.instance;
 
 Future<void> initDependencies() async {
-  // External dependencies
+  // Core - External
   final sharedPreferences = await SharedPreferences.getInstance();
-  getIt.registerLazySingleton(() => sharedPreferences);
-  
-  getIt.registerLazySingleton(() => Connectivity());
-  
-  getIt.registerLazySingleton(() => Dio());
-  
-  // Core
-  getIt.registerLazySingleton<NetworkInfo>(
-    () => NetworkInfoImpl(getIt()),
+  sl.registerSingleton<SharedPreferences>(sharedPreferences);
+  sl.registerLazySingleton<Connectivity>(() => Connectivity());
+
+  // Core - Network & API
+  sl.registerLazySingleton<ApiClient>(() => ApiClient());
+  sl.registerLazySingleton<WebSocketClient>(() => WebSocketClient());
+  sl.registerLazySingleton<NetworkInfo>(() => NetworkInfoImpl(sl()));
+
+  // Conversation Feature
+  sl.registerLazySingleton<ConversationRemoteDataSource>(
+    () => ConversationRemoteDataSourceImpl(
+      apiClient: sl(),
+      webSocketClient: sl(),
+    ),
   );
-  
-  // Feature dependencies will be initialized here
+  sl.registerLazySingleton<ConversationLocalDataSource>(
+    () => ConversationLocalDataSourceImpl(sharedPreferences: sl()),
+  );
+  sl.registerLazySingleton<ConversationRepository>(
+    () => ConversationRepositoryImpl(
+      remoteDataSource: sl(),
+      localDataSource: sl(),
+      networkInfo: sl(),
+    ),
+  );
+  sl.registerLazySingleton(() => CreateSessionUseCase(sl()));
+  sl.registerLazySingleton(() => LoadHistoryUseCase(sl()));
+  sl.registerLazySingleton(() => SendMessageUseCase(sl()));
+
+  // Profile Feature
+  sl.registerLazySingleton<ProfileRemoteDataSource>(
+    () => ProfileRemoteDataSourceImpl(apiClient: sl()),
+  );
+  sl.registerLazySingleton<ProfileLocalDataSource>(
+    () => ProfileLocalDataSourceImpl(sharedPreferences: sl()),
+  );
+  sl.registerLazySingleton<ProfileRepository>(
+    () => ProfileRepositoryImpl(
+      remoteDataSource: sl(),
+      localDataSource: sl(),
+      networkInfo: sl(),
+    ),
+  );
+  sl.registerLazySingleton(() => LoadProfileUseCase(sl()));
+  sl.registerLazySingleton(() => UpdateSkillLedgerUseCase(sl()));
+
+  // Skills Feature
+  sl.registerLazySingleton<SkillRemoteDataSource>(
+    () => SkillRemoteDataSourceImpl(apiClient: sl()),
+  );
+  sl.registerLazySingleton<SkillLocalDataSource>(
+    () => SkillLocalDataSourceImpl(sharedPreferences: sl()),
+  );
+  sl.registerLazySingleton<SkillRepository>(
+    () => SkillRepositoryImpl(
+      remoteDataSource: sl(),
+      localDataSource: sl(),
+      networkInfo: sl(),
+    ),
+  );
 }

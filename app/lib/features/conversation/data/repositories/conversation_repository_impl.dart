@@ -40,7 +40,7 @@ class ConversationRepositoryImpl implements ConversationRepository {
   Stream<Either<Failure, AgentResponse>> sendMessage({
     required String sessionId,
     required String childId,
-    required String content,
+    required String message,
   }) async* {
     if (await networkInfo.isConnected) {
       try {
@@ -48,7 +48,7 @@ class ConversationRepositoryImpl implements ConversationRepository {
         final responseStream = remoteDataSource.sendMessageStream(
           sessionId: sessionId,
           childId: childId,
-          message: content,
+          message: message,
         );
 
         await for (final responseModel in responseStream) {
@@ -159,13 +159,23 @@ class ConversationRepositoryImpl implements ConversationRepository {
         (messages) {
           // Build conversation from messages
           final conversation = Conversation(
-            sessionId: sessionId,
+            id: sessionId,
             childId: messages.isNotEmpty ? messages.first.sessionId : '',
             messages: messages,
+            state: ConversationState.active,
+            createdAt: messages.isNotEmpty 
+                ? messages.first.timestamp 
+                : DateTime.now(),
+            lastMessageAt: messages.isNotEmpty 
+                ? messages.last.timestamp 
+                : DateTime.now(),
             context: ConversationContext(
               activeSkills: [],
-              currentMode: ConversationMode.freeConversation,
-              energyHistory: [],
+              currentTopic: null,
+              currentModuleId: null,
+              turnsSinceSkillInjection: 0,
+              turnsSinceModule: 0,
+              recentEnergyLevels: [],
             ),
           );
           return Right(conversation);

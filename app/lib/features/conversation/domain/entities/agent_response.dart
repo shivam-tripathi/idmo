@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import '../../../core/entities/safety_flags.dart';
+import '../../../../core/entities/safety_flags.dart';
 
 /// Structured response from the agent (matches backend AgentResponse schema)
 class AgentResponse extends Equatable {

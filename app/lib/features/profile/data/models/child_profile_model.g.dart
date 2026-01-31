@@ -9,17 +9,13 @@ part of 'child_profile_model.dart';
 ChildProfileModel _$ChildProfileModelFromJson(Map<String, dynamic> json) =>
     ChildProfileModel(
       id: json['id'] as String,
-      name: json['name'] as String,
       age: (json['age'] as num).toInt(),
-      interests: (json['interests'] as List<dynamic>)
-          .map((e) => InterestModel.fromJson(e as Map<String, dynamic>))
-          .toList(),
+      interests:
+          (json['interests'] as List<dynamic>).map((e) => e as String).toList(),
       skillLedger: (json['skill_ledger'] as List<dynamic>)
           .map((e) => SkillLedgerEntryModel.fromJson(e as Map<String, dynamic>))
           .toList(),
-      relationships: (json['relationships'] as List<dynamic>)
-          .map((e) => e as String)
-          .toList(),
+      relationships: Map<String, String>.from(json['relationships'] as Map),
       activeSkills: (json['active_skills'] as List<dynamic>)
           .map((e) => e as String)
           .toList(),
@@ -33,9 +29,8 @@ ChildProfileModel _$ChildProfileModelFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$ChildProfileModelToJson(ChildProfileModel instance) =>
     <String, dynamic>{
       'id': instance.id,
-      'name': instance.name,
       'age': instance.age,
-      'interests': instance.interests.map((e) => e.toJson()).toList(),
+      'interests': instance.interests,
       'skill_ledger': instance.skillLedger.map((e) => e.toJson()).toList(),
       'relationships': instance.relationships,
       'active_skills': instance.activeSkills,
@@ -44,28 +39,18 @@ Map<String, dynamic> _$ChildProfileModelToJson(ChildProfileModel instance) =>
       'updated_at': instance.updatedAt,
     };
 
-InterestModel _$InterestModelFromJson(Map<String, dynamic> json) =>
-    InterestModel(
-      topic: json['topic'] as String,
-      strength: (json['strength'] as num).toDouble(),
-      lastMentioned: json['last_mentioned'] as String,
-    );
-
-Map<String, dynamic> _$InterestModelToJson(InterestModel instance) =>
-    <String, dynamic>{
-      'topic': instance.topic,
-      'strength': instance.strength,
-      'last_mentioned': instance.lastMentioned,
-    };
-
 SkillLedgerEntryModel _$SkillLedgerEntryModelFromJson(
         Map<String, dynamic> json) =>
     SkillLedgerEntryModel(
       skillId: json['skill_id'] as String,
       skillName: json['skill_name'] as String,
-      successCount: (json['success_count'] as num).toInt(),
-      attemptCount: (json['attempt_count'] as num).toInt(),
-      lastAttemptDate: json['last_attempt_date'] as String,
+      level: (json['level'] as num).toInt(),
+      attempts: (json['attempts'] as num).toInt(),
+      successes: (json['successes'] as num).toInt(),
+      lastUpdated: json['last_updated'] as String,
+      lastConfidence: (json['last_confidence'] as num).toDouble(),
+      evidence:
+          (json['evidence'] as List<dynamic>).map((e) => e as String).toList(),
     );
 
 Map<String, dynamic> _$SkillLedgerEntryModelToJson(
@@ -73,7 +58,10 @@ Map<String, dynamic> _$SkillLedgerEntryModelToJson(
     <String, dynamic>{
       'skill_id': instance.skillId,
       'skill_name': instance.skillName,
-      'success_count': instance.successCount,
-      'attempt_count': instance.attemptCount,
-      'last_attempt_date': instance.lastAttemptDate,
+      'level': instance.level,
+      'attempts': instance.attempts,
+      'successes': instance.successes,
+      'last_updated': instance.lastUpdated,
+      'last_confidence': instance.lastConfidence,
+      'evidence': instance.evidence,
     };
