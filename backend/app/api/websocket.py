@@ -167,8 +167,24 @@ class ConversationWebSocketHandler:
         session = self.sessions.get(session_id, {})
         conversation_history = session.get("conversation_history", [])
         
-        # TODO: Load child profile from database
-        child_profile = None  # Replace with actual DB call
+        child_profile = None
+        if self.persistence_service is not None:
+            child_doc = await self.persistence_service.get_child(child_id)
+            if child_doc:
+                age = child_doc.get("age") or 8
+                interests = (
+                    child_doc.get("interest_graph", {}).get("core_obsessions", [])
+                )
+                skill_ledger = child_doc.get("skill_ledger", {})
+                child_profile = ChildProfile(
+                    child_id=child_id,
+                    age=age,
+                    interests=interests,
+                    skill_ledger=skill_ledger,
+                    relationships={},
+                    active_skills=skill_ledger.get("active_skills", []),
+                    energy_history=[],
+                )
         
         # Add user message to history
         conversation_history.append({
@@ -238,6 +254,13 @@ class ConversationWebSocketHandler:
                         response_text=response_text,
                         meta=meta,
                     )
+                    turns = await self.persistence_service.list_turns(session_id=session_id, limit=6)
+                    summary = self.persistence_service.build_simple_summary(turns)
+                    if summary:
+                        await self.persistence_service.update_session_summary(
+                            session_id=session_id,
+                            summary=summary,
+                        )
                 
                 conversation_history.append({
                     "role": "assistant",

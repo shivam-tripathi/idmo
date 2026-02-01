@@ -268,6 +268,26 @@ class PersistenceService:
         )
         return await cursor.to_list(length=limit)
 
+    async def update_session_summary(self, session_id: str, summary: str) -> None:
+        await self.db.sessions.update_one(
+            {"session_id": session_id},
+            {"$set": {"summary": summary, "updated_at": datetime.utcnow()}},
+        )
+
+    def build_simple_summary(self, turns: list[Dict[str, Any]], limit_chars: int = 1000) -> str:
+        parts: list[str] = []
+        for turn in turns:
+            input_data = turn.get("input") or {}
+            output_data = turn.get("output") or {}
+            if input_data.get("text_redacted"):
+                parts.append(f"U: {input_data['text_redacted']}")
+            if output_data and output_data.get("text_redacted"):
+                parts.append(f"A: {output_data['text_redacted']}")
+        summary = " | ".join(parts)
+        if len(summary) > limit_chars:
+            summary = summary[-limit_chars:]
+        return summary
+
     async def get_recent_conversation_history(
         self,
         session_id: str,
