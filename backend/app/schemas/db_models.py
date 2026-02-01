@@ -76,6 +76,7 @@ class TurnDocument(BaseModel):
     final: bool
     timestamps: TurnTimestamps
     meta: Dict[str, Any] = Field(default_factory=dict)
+    redaction_version: int = 1
 
 
 class TurnsResponse(BaseModel):

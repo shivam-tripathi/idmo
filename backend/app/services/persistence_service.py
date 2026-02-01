@@ -169,6 +169,7 @@ class PersistenceService:
                 "completed_at": None,
             },
             "meta": {},
+            "redaction_version": int(child.get("pii_redaction_version", 1)),
             "expires_at": retention.expires_at(),
         }
         await self.db.turns.insert_one(doc)
