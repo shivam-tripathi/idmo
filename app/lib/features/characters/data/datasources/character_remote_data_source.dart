@@ -26,9 +26,9 @@ class CharacterRemoteDataSourceImpl implements CharacterRemoteDataSource {
         ApiConstants.characterLibrary,
       );
 
-      if (response is List) {
+      if (response.data is List) {
         // Filter to only active characters
-        final characters = (response as List)
+        final characters = (response.data as List)
             .map((json) => CharacterModel.fromJson(json as Map<String, dynamic>))
             .where((char) => char.isActive)
             .toList();
@@ -37,7 +37,7 @@ class CharacterRemoteDataSourceImpl implements CharacterRemoteDataSource {
         return characters;
       }
 
-      AppLogger.w('CharacterRemoteDataSource: Unexpected response format');
+      AppLogger.w('CharacterRemoteDataSource: Unexpected response format: ${response.data.runtimeType}');
       return [];
     } catch (e, stackTrace) {
       AppLogger.e(
@@ -58,7 +58,7 @@ class CharacterRemoteDataSourceImpl implements CharacterRemoteDataSource {
         '${ApiConstants.characterLibrary}/$characterId',
       );
 
-      final character = CharacterModel.fromJson(response as Map<String, dynamic>);
+      final character = CharacterModel.fromJson(response.data as Map<String, dynamic>);
 
       if (!character.isActive) {
         AppLogger.w('CharacterRemoteDataSource: Character $characterId is inactive');
