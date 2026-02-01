@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.services.claude_service import ClaudeService
 from app.services.safety_service import SafetyService
-from app.schemas import AgentResponse, ChildProfile, SessionDocument, TurnsResponse, TurnDocument
+from app.schemas import AgentResponse, ChildProfile, SessionDocument, TurnsResponse, TurnDocument, AssessmentDocument
 from app.db.mongo import get_db
 from app.services.persistence_service import PersistenceService
 from app.logger import get_logger
@@ -204,6 +204,44 @@ async def list_sessions(child_id: str, limit: int = 20) -> dict:
     for session in sessions:
         session.pop("_id", None)
     return {"child_id": child_id, "sessions": sessions}
+
+
+@router.get("/child/{child_id}/assessments")
+async def list_assessments(child_id: str, limit: int = 50) -> dict:
+    """List assessments for a child."""
+    db = get_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    cursor = (
+        db.assessments.find({"child_id": child_id})
+        .sort("created_at", -1)
+        .limit(limit)
+    )
+    docs = await cursor.to_list(length=limit)
+    cleaned = []
+    for doc in docs:
+        doc.pop("_id", None)
+        cleaned.append(AssessmentDocument(**doc))
+    return {"child_id": child_id, "assessments": cleaned}
+
+
+@router.get("/session/{session_id}/assessments")
+async def list_session_assessments(session_id: str, limit: int = 50) -> dict:
+    """List assessments for a session."""
+    db = get_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    cursor = (
+        db.assessments.find({"session_id": session_id})
+        .sort("created_at", -1)
+        .limit(limit)
+    )
+    docs = await cursor.to_list(length=limit)
+    cleaned = []
+    for doc in docs:
+        doc.pop("_id", None)
+        cleaned.append(AssessmentDocument(**doc))
+    return {"session_id": session_id, "assessments": cleaned}
 
 
 @router.delete("/session/{session_id}")
