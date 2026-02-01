@@ -25,6 +25,7 @@ abstract class ConversationRemoteDataSource {
     required String childId,
     required String message,
     required String messageId,
+    String? characterId,
   });
 
   /// Get conversation history
@@ -97,11 +98,12 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
     required String childId,
     required String message,
     required String messageId,
+    String? characterId,
   }) async* {
     try {
       // Connect to WebSocket if not connected
-      if (!webSocketClient.isReady) {
-        await webSocketClient.connect(sessionId, childId);
+      if (!webSocketClient.isConnected) {
+        await webSocketClient.connect(sessionId, childId, characterId: characterId);
         await Future.delayed(const Duration(milliseconds: 500)); // Give time to connect
       }
 

@@ -17,6 +17,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
 
   String? _currentSessionId;
   String? _currentChildId;
+  String? _currentCharacterId;
   List<Message> _currentMessages = [];
   StreamSubscription? _streamSubscription;
 
@@ -49,6 +50,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       (sessionId) {
         _currentSessionId = sessionId;
         _currentChildId = event.childId;
+        _currentCharacterId = event.characterId;
         _currentMessages = [];
         emit(ConversationState.sessionReady(
           sessionId: sessionId,
@@ -95,6 +97,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       childId: _currentChildId!,
       message: event.message,
       messageId: userMessage.id,
+      characterId: event.characterId ?? _currentCharacterId,
     ));
 
     String streamingText = '';

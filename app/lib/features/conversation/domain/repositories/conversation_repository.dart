@@ -14,6 +14,7 @@ abstract class ConversationRepository {
     required String childId,
     required String message,
     required String messageId,
+    String? characterId,
   });
 
   /// Get conversation history (limited messages)

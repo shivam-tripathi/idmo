@@ -8,11 +8,13 @@ class ConversationEvent with _$ConversationEvent {
   /// Create a new conversation session
   const factory ConversationEvent.createSession({
     required String childId,
+    String? characterId,
   }) = CreateSessionEvent;
 
   /// Send a message in current session
   const factory ConversationEvent.sendMessage({
     required String message,
+    String? characterId,
   }) = SendMessageEvent;
 
   /// Load conversation history

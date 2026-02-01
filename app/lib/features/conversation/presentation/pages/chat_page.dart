@@ -29,7 +29,10 @@ class ChatPage extends StatelessWidget {
 
     return BlocProvider(
       create: (context) => sl<ConversationBloc>()
-        ..add(ConversationEvent.createSession(childId: childId)),
+        ..add(ConversationEvent.createSession(
+          childId: childId,
+          characterId: characterId,
+        )),
       child: Scaffold(
         body: Container(
           decoration: BoxDecoration(

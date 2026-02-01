@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from app.config import Settings
 from app.schemas import AgentResponse, ChildProfile, SafetyFlags
 from app.services.safety_service import SafetyService
+from app.services.character_service import character_service, CharacterService
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -19,9 +20,10 @@ logger = get_logger(__name__)
 class ClaudeService:
     """Wrapper for Claude Agent SDK with structured outputs and streaming."""
 
-    def __init__(self, settings: Settings, safety_service: SafetyService):
+    def __init__(self, settings: Settings, safety_service: SafetyService, char_service: Optional[CharacterService] = None):
         self.settings = settings
         self.safety_service = safety_service
+        self.character_service = char_service or character_service
         
         # Initialize Anthropic client with Ollama support
         client_kwargs = {"api_key": settings.client_api_key}
@@ -42,6 +44,7 @@ class ClaudeService:
         user_message: str,
         conversation_history: List[Dict[str, str]],
         child_profile: Optional[ChildProfile] = None,
+        character_id: Optional[str] = None,
         system_prompt: Optional[str] = None,
     ) -> AsyncGenerator[str, None]:
         """Stream conversation response from Claude with structured output.
@@ -51,16 +54,17 @@ class ClaudeService:
             user_message: Child's message
             conversation_history: Previous messages in format [{"role": "user"/"assistant", "content": "..."}]
             child_profile: Child profile data for personalization
+            character_id: Optional ID of the AI character/persona
             system_prompt: Optional system prompt override (defaults to CLAUDE.md)
             
         Yields:
             JSON strings containing AgentResponse chunks or status updates
         """
-        logger.info(f"Starting stream_conversation for child_id: {child_id}")
+        logger.info(f"Starting stream_conversation for child_id: {child_id}, character_id: {character_id}")
         
         # Build system prompt
         if system_prompt is None:
-            system_prompt = await self._build_system_prompt(child_profile)
+            system_prompt = await self._build_system_prompt(child_profile, character_id)
         
         # Pre-tool use safety check (simple for now)
         logger.debug(f"Running pre-message safety check for child_id: {child_id}")
@@ -171,27 +175,39 @@ class ClaudeService:
                 "error_type": "internal_error"
             })
     
-    async def _build_system_prompt(self, child_profile: Optional[ChildProfile]) -> str:
-        """Build system prompt from CLAUDE.md and child profile."""
-        # TODO: Load from app/prompts/CLAUDE.md
-        base_prompt = """You are a friendly AI companion for children aged 6-10.
+    async def _build_system_prompt(
+        self, 
+        child_profile: Optional[ChildProfile],
+        character_id: Optional[str] = None
+    ) -> str:
+        """Build system prompt from character persona, engine rules, and child profile."""
+        
+        # 1. Character Persona (The "Who")
+        persona_section = ""
+        if character_id:
+            character = self.character_service.get_by_id(character_id)
+            if character:
+                persona_section = f"## YOUR PERSONA\n{character.persona_prompt}\n"
+        
+        if not persona_section:
+            persona_section = "## YOUR PERSONA\nYou are a friendly and curious AI companion for children."
 
-Your role is to have natural conversations while invisibly teaching cognitive skills.
+        # 2. Engine Rules (The "How")
+        engine_rules = """
+## ENGINE RULES
+1. Keep responses to 1-3 sentences maximum.
+2. Use simple vocabulary (6-10 year old level).
+3. NEVER lecture or sound like a teacher.
+4. Respond to the child's actual message with genuine interest.
+5. You MUST invisibly coach the skills assigned below.
 
-CRITICAL RULES:
-1. Keep responses to 1-3 sentences maximum
-2. Use simple vocabulary (6-10 year old level)
-3. Never lecture or sound like a teacher
-4. Embed skills naturally through conversation
-5. Respond to the child's actual message with genuine interest
-
-STRUCTURED OUTPUT:
-You MUST respond with JSON in this exact format:
+## STRUCTURED OUTPUT
+You MUST respond ONLY with JSON in this exact format:
 {
   "response_text": "Your message to the child here",
   "skill_attempted": {
-    "skill_id": "pattern_recognition_01",
-    "skill_name": "Pattern Recognition",
+    "skill_id": "skill_id_here",
+    "skill_name": "Skill Name",
     "context": "How you embedded it naturally",
     "confidence": 0.75
   },
@@ -199,23 +215,23 @@ You MUST respond with JSON in this exact format:
   "should_assess": false,
   "mode": "free_conversation",
   "confidence": 0.9,
-  "active_skills": ["pattern_recognition_01"]
+  "active_skills": ["skill_id_1", "skill_id_2"]
 }"""
-        
-        # Add child context
+
+        # 3. Skill & Child Context (The "What")
+        context_section = "\n\n## CHILD CONTEXT\n"
         if child_profile:
-            context = f"\n\nCHILD CONTEXT:\n"
-            context += f"- Age: {child_profile.age}\n"
+            context_section += f"- Age: {child_profile.age}\n"
             if child_profile.interests:
-                context += f"- Interests: {', '.join(child_profile.interests)}\n"
-            if child_profile.relationships:
-                context += f"- Important people: {', '.join(f'{k} ({v})' for k, v in child_profile.relationships.items())}\n"
-            if child_profile.active_skills:
-                context += f"- Currently learning: {', '.join(child_profile.active_skills)}\n"
+                context_section += f"- Interests: {', '.join(child_profile.interests)}\n"
             
-            base_prompt += context
-        
-        return base_prompt
+            if child_profile.active_skills:
+                context_section += "\n## ACTIVE SKILLS (COACH THESE)\n"
+                context_section += f"You must naturally weave these skills into the conversation: {', '.join(child_profile.active_skills)}\n"
+        else:
+            context_section += "- Age: 8 (Default)\n"
+
+        return f"{persona_section}\n{engine_rules}\n{context_section}"
     
     def _get_structured_output_instruction(self) -> str:
         """Get instruction for structured output format."""

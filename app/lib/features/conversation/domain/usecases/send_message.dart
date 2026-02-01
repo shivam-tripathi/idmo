@@ -17,6 +17,7 @@ class SendMessageUseCase implements StreamUseCase<AgentResponse, SendMessagePara
       childId: params.childId,
       message: params.message,
       messageId: params.messageId,
+      characterId: params.characterId,
     );
   }
 }
@@ -26,11 +27,13 @@ class SendMessageParams {
   final String childId;
   final String message;
   final String messageId;
+  final String? characterId;
 
   SendMessageParams({
     required this.sessionId,
     required this.childId,
     required this.message,
     required this.messageId,
+    this.characterId,
   });
 }

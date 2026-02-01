@@ -42,6 +42,7 @@ class ConversationRepositoryImpl implements ConversationRepository {
     required String childId,
     required String message,
     required String messageId,
+    String? characterId,
   }) async* {
     if (await networkInfo.isConnected) {
       try {
@@ -51,6 +52,7 @@ class ConversationRepositoryImpl implements ConversationRepository {
           childId: childId,
           message: message,
           messageId: messageId,
+          characterId: characterId,
         );
 
         await for (final responseModel in responseStream) {

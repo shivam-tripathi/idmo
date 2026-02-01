@@ -73,7 +73,8 @@ class ConversationWebSocketHandler:
         self,
         websocket: WebSocket,
         session_id: str,
-        child_id: str
+        child_id: str,
+        character_id: Optional[str] = None
     ):
         """Handle WebSocket connection lifecycle."""
         await self.connection_manager.connect(session_id, websocket)
@@ -89,9 +90,14 @@ class ConversationWebSocketHandler:
             if session_id not in self.sessions:
                 self.sessions[session_id] = {
                     "child_id": child_id,
+                    "character_id": character_id,
                     "conversation_history": [],
                     "created_at": datetime.utcnow().isoformat(),
                 }
+            else:
+                # Update character_id if provided
+                if character_id:
+                    self.sessions[session_id]["character_id"] = character_id
         
         try:
             while True:
@@ -161,14 +167,17 @@ class ConversationWebSocketHandler:
             )
         
         # Get session state
+        character_id = None
         if self.persistence_service is not None:
             conversation_history = await self.persistence_service.get_recent_conversation_history(
                 session_id=session_id,
                 limit=10,
             )
+            # TODO: Get character_id from session in DB
         else:
             session = (self.sessions or {}).get(session_id, {})
             conversation_history = session.get("conversation_history", [])
+            character_id = session.get("character_id")
         
         child_profile = None
         if self.persistence_service is not None:
@@ -197,14 +206,15 @@ class ConversationWebSocketHandler:
             })
         
         # Stream response from Claude
-        logger.debug(f"Requesting stream from ClaudeService for session_id={session_id}")
+        logger.debug(f"Requesting stream from ClaudeService for session_id={session_id}, character_id={character_id}")
         chunk_count = 0
         first_token_marked = False
         async for chunk in self.claude_service.stream_conversation(
             child_id=child_id,
             user_message=user_message,
             conversation_history=conversation_history,
-            child_profile=child_profile
+            child_profile=child_profile,
+            character_id=character_id
         ):
             # Parse chunk
             chunk_data = json.loads(chunk)

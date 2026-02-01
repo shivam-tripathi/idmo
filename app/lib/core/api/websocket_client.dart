@@ -19,21 +19,22 @@ class WebSocketClient {
       !_controller!.isClosed;
 
   /// Connect to WebSocket
-  Future<void> connect(String sessionId, String childId) async {
-    if (isReady) {
+  Future<void> connect(String sessionId, String childId, {String? characterId}) async {
+    if (_isConnected) {
       AppLogger.d('[WebSocket] Already connected');
       return;
     }
-    if (_isConnected && !isReady) {
-      AppLogger.w('[WebSocket] Connection marked active but stream not ready; reconnecting');
-      await disconnect();
-    }
 
     try {
-      final wsUrl = ApiConstants.wsBaseUrl +
+      var wsUrl = ApiConstants.wsBaseUrl +
           ApiConstants.conversationWebSocket(sessionId, childId);
       
+      if (characterId != null) {
+        wsUrl += '&character_id=$characterId';
+      }
+      
       AppLogger.i('[WebSocket] Connecting to: $wsUrl');
+
       
       _channel = WebSocketChannel.connect(Uri.parse(wsUrl));
       _controller = StreamController<Map<String, dynamic>>.broadcast();

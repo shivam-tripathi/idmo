@@ -77,17 +77,24 @@ async def shutdown_event():
     await disconnect_mongo()
 
 
+from typing import Optional
+
 @app.websocket("/ws/conversation/{session_id}")
-async def websocket_conversation(websocket: WebSocket, session_id: str, child_id: str):
+async def websocket_conversation(
+    websocket: WebSocket, 
+    session_id: str, 
+    child_id: str,
+    character_id: Optional[str] = None
+):
     """WebSocket endpoint for streaming conversations.
     
-    Usage: ws://localhost:8000/ws/conversation/{session_id}?child_id={child_id}
+    Usage: ws://localhost:8000/ws/conversation/{session_id}?child_id={child_id}&character_id={character_id}
     """
     if ws_handler is None:
         await websocket.close(code=1011, reason="Service not initialized")
         return
     
-    await ws_handler.handle_connection(websocket, session_id, child_id)
+    await ws_handler.handle_connection(websocket, session_id, child_id, character_id)
 
 
 if __name__ == "__main__":
