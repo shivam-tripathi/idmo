@@ -1,6 +1,7 @@
 """Conversation API routes."""
 
 from typing import List, Optional
+from datetime import datetime
 import hashlib
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
@@ -223,41 +224,61 @@ async def list_sessions(child_id: str, limit: int = 20) -> dict:
 
 
 @router.get("/child/{child_id}/assessments")
-async def list_assessments(child_id: str, limit: int = 50) -> dict:
+async def list_assessments(
+    child_id: str,
+    limit: int = 50,
+    skill_id: Optional[str] = None,
+    before: Optional[str] = None,
+) -> dict:
     """List assessments for a child."""
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
-    cursor = (
-        db.assessments.find({"child_id": child_id})
-        .sort("created_at", -1)
-        .limit(limit)
-    )
+    query: dict = {"child_id": child_id}
+    if skill_id:
+        query["skill_id"] = skill_id
+    if before:
+        try:
+            query["created_at"] = {"$lt": datetime.fromisoformat(before)}
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid before timestamp")
+
+    cursor = db.assessments.find(query).sort("created_at", -1).limit(limit)
     docs = await cursor.to_list(length=limit)
     cleaned = []
     for doc in docs:
         doc.pop("_id", None)
         cleaned.append(AssessmentDocument(**doc))
-    return {"child_id": child_id, "assessments": cleaned}
+    return {"child_id": child_id, "assessments": cleaned, "next_before": cleaned[-1].created_at if cleaned else None}
 
 
 @router.get("/session/{session_id}/assessments")
-async def list_session_assessments(session_id: str, limit: int = 50) -> dict:
+async def list_session_assessments(
+    session_id: str,
+    limit: int = 50,
+    skill_id: Optional[str] = None,
+    before: Optional[str] = None,
+) -> dict:
     """List assessments for a session."""
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
-    cursor = (
-        db.assessments.find({"session_id": session_id})
-        .sort("created_at", -1)
-        .limit(limit)
-    )
+    query: dict = {"session_id": session_id}
+    if skill_id:
+        query["skill_id"] = skill_id
+    if before:
+        try:
+            query["created_at"] = {"$lt": datetime.fromisoformat(before)}
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid before timestamp")
+
+    cursor = db.assessments.find(query).sort("created_at", -1).limit(limit)
     docs = await cursor.to_list(length=limit)
     cleaned = []
     for doc in docs:
         doc.pop("_id", None)
         cleaned.append(AssessmentDocument(**doc))
-    return {"session_id": session_id, "assessments": cleaned}
+    return {"session_id": session_id, "assessments": cleaned, "next_before": cleaned[-1].created_at if cleaned else None}
 
 
 @router.delete("/session/{session_id}")
