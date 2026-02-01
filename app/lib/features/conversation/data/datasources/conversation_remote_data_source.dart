@@ -4,6 +4,7 @@ import '../../../../core/api/api_client.dart';
 import '../../../../core/api/api_constants.dart';
 import '../../../../core/api/websocket_client.dart';
 import '../../../../core/error/exceptions.dart';
+import '../../../../core/utils/logger.dart';
 import '../models/message_model.dart';
 import '../models/agent_response_model.dart';
 
@@ -23,6 +24,7 @@ abstract class ConversationRemoteDataSource {
     required String sessionId,
     required String childId,
     required String message,
+    required String messageId,
   });
 
   /// Get conversation history
@@ -94,25 +96,58 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
     required String sessionId,
     required String childId,
     required String message,
+    required String messageId,
   }) async* {
     try {
       // Connect to WebSocket if not connected
-      if (!webSocketClient.isConnected) {
+      if (!webSocketClient.isReady) {
         await webSocketClient.connect(sessionId, childId);
         await Future.delayed(const Duration(milliseconds: 500)); // Give time to connect
       }
 
-      // Send message
-      webSocketClient.sendMessage(message);
-
-      // Listen to responses
-      final stream = webSocketClient.stream;
-      if (stream == null) {
-        throw ServerException('WebSocket stream is null');
+      // Create a buffered controller and subscribe BEFORE sending
+      final controller = StreamController<Map<String, dynamic>>();
+      
+      final subscription = webSocketClient.stream?.listen(
+        (data) {
+          AppLogger.d('[DataSource] Forwarding ${data['type']} to controller');
+          controller.add(data);
+        },
+        onError: (error) => controller.addError(error),
+        onDone: () {
+          AppLogger.d('[DataSource] WebSocket stream done, closing controller');
+          controller.close();
+        },
+      );
+      
+      if (subscription == null) {
+        throw ServerException('Failed to subscribe to WebSocket stream');
       }
 
-      await for (final data in stream) {
+      // NOW send message - subscription is active
+      AppLogger.i('[DataSource] Sending message, subscription ready');
+      try {
+        webSocketClient.sendMessage(message, messageId: messageId);
+      } catch (e) {
+        AppLogger.w('[DataSource] Send failed, retrying connect: $e');
+        await webSocketClient.connect(sessionId, childId);
+        await Future.delayed(const Duration(milliseconds: 300));
+        webSocketClient.sendMessage(message, messageId: messageId);
+      }
+
+      // Listen to our buffered stream
+      await for (final data in controller.stream) {
         final type = data['type'] as String?;
+        final incomingMessageId = data['message_id'] as String?;
+        if (incomingMessageId != null && incomingMessageId != messageId) {
+          continue;
+        }
+        
+        if (type == 'content_delta') {
+          AppLogger.d('[DataSource] Received content_delta chunk');
+        } else {
+          AppLogger.d('[DataSource] Received chunk type: $type');
+        }
 
         if (type == 'content_delta') {
           // Streaming chunk - yield partial response with accumulated text
@@ -133,6 +168,7 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
           } catch (_) {
             // Ignore parse errors, just show what we have
           }
+          
           if (displayText.isNotEmpty) {
             yield AgentResponseModel(
               responseText: displayText,
@@ -146,18 +182,45 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
           }
         } else if (type == 'complete') {
           // Complete response
+          AppLogger.i('[DataSource] Got complete response');
           final responseData = data['response'] as Map<String, dynamic>;
-          yield AgentResponseModel.fromJson(responseData);
+          final model = AgentResponseModel.fromJson(responseData);
+          // Mark complete responses as high confidence so the bloc finalizes immediately.
+          final finalModel = model.confidence >= 0.9
+              ? model
+              : AgentResponseModel(
+                  responseText: model.responseText,
+                  skillAttempted: model.skillAttempted,
+                  energyLevel: model.energyLevel,
+                  shouldAssess: model.shouldAssess,
+                  safetyFlags: model.safetyFlags,
+                  moduleId: model.moduleId,
+                  mode: model.mode,
+                  confidence: 1.0,
+                  activeSkills: model.activeSkills,
+                );
+          yield finalModel;
           break; // Done with this message
         } else if (type == 'error') {
           final errorMessage = data['message'] as String? ?? 'Unknown error';
+          AppLogger.e('[DataSource] Got error: $errorMessage');
+          await subscription.cancel();
           throw ServerException('WebSocket error: $errorMessage');
         } else if (type == 'safety_block') {
           final errorMessage = data['message'] as String? ?? 'Message blocked for safety';
+          AppLogger.w('[DataSource] Safety block: $errorMessage');
+          await subscription.cancel();
           throw ServerException('Safety block: $errorMessage');
         }
       }
+      
+      // Clean up subscription
+      AppLogger.i('[DataSource] Stream complete, cleaning up');
+      await subscription.cancel();
+      await controller.close();
+      AppLogger.i('[DataSource] Cleanup done');
     } catch (e) {
+      AppLogger.e('[DataSource] Stream error: $e');
       throw ServerException('Failed to stream message: $e');
     }
   }

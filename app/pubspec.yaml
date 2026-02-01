@@ -37,6 +37,7 @@ dependencies:
   
   # Utilities
   equatable: ^2.0.5
+  logger: ^2.6.2
 
 dev_dependencies:
   flutter_test:

@@ -1,4 +1,5 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
+import '../utils/logger.dart';
 import 'network_info.dart';
 
 class NetworkInfoImpl implements NetworkInfo {
@@ -9,6 +10,10 @@ class NetworkInfoImpl implements NetworkInfo {
   @override
   Future<bool> get isConnected async {
     final result = await connectivity.checkConnectivity();
-    return result != ConnectivityResult.none;
+    final connected = result != ConnectivityResult.none;
+    if (!connected) {
+      AppLogger.w('Network connectivity check: NOT CONNECTED');
+    }
+    return connected;
   }
 }

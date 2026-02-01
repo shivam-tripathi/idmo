@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import '../utils/logger.dart';
 import 'api_constants.dart';
 
 /// Dio client for making HTTP requests
@@ -27,21 +28,18 @@ class ApiClient {
   Interceptor _loggingInterceptor() {
     return InterceptorsWrapper(
       onRequest: (options, handler) {
-        print('[API Request] ${options.method} ${options.path}');
-        print('[API Request Headers] ${options.headers}');
+        AppLogger.d('[API Request] ${options.method} ${options.path}');
         if (options.data != null) {
-          print('[API Request Data] ${options.data}');
+          AppLogger.v('[API Request Data] ${options.data}');
         }
         handler.next(options);
       },
       onResponse: (response, handler) {
-        print('[API Response] ${response.statusCode} ${response.requestOptions.path}');
+        AppLogger.i('[API Response] ${response.statusCode} ${response.requestOptions.path}');
         handler.next(response);
       },
       onError: (error, handler) {
-        print('[API Error] ${error.requestOptions.path}');
-        print('[API Error Message] ${error.message}');
-        print('[API Error Response] ${error.response?.data}');
+        AppLogger.e('[API Error] ${error.requestOptions.path}', error, error.stackTrace);
         handler.next(error);
       },
     );
@@ -53,14 +51,11 @@ class ApiClient {
       onError: (error, handler) {
         // Handle specific error codes
         if (error.response?.statusCode == 401) {
-          // Handle unauthorized
-          print('[API] Unauthorized - 401');
+          AppLogger.w('[API] Unauthorized - 401');
         } else if (error.response?.statusCode == 404) {
-          // Handle not found
-          print('[API] Not found - 404');
+          AppLogger.w('[API] Not found - 404');
         } else if (error.response?.statusCode == 500) {
-          // Handle server error
-          print('[API] Server error - 500');
+          AppLogger.e('[API] Server error - 500');
         }
         handler.next(error);
       },

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/utils/logger.dart';
 import '../../domain/entities/message.dart';
+import '../../domain/entities/agent_response.dart';
 import '../../domain/usecases/create_session.dart';
 import '../../domain/usecases/send_message.dart';
 import '../../domain/usecases/load_history.dart';
@@ -92,15 +94,22 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       sessionId: _currentSessionId!,
       childId: _currentChildId!,
       message: event.message,
+      messageId: userMessage.id,
     ));
 
     String streamingText = '';
     double? lastEnergyLevel;
+    AgentResponse? lastResponse;
+    bool streamDone = false;
+    bool finalEmitted = false;
 
+    AppLogger.i('[Bloc] Subscribing to message stream');
     _streamSubscription = messageStream.listen(
       (either) {
+        AppLogger.d('[Bloc] Received stream event');
         either.fold(
           (failure) {
+            AppLogger.e('[Bloc] Stream failure: ${failure.message}');
             if (!emit.isDone) {
               emit(ConversationState.error(
                 message: failure.message,
@@ -111,10 +120,12 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
             }
           },
           (agentResponse) {
+            lastResponse = agentResponse;
             // Update streaming text
             streamingText = agentResponse.responseText;
             lastEnergyLevel = agentResponse.energyLevel.toDouble();
 
+            AppLogger.d('[Bloc] Got response text (${streamingText.length} chars), emitting streaming state');
             if (!emit.isDone) {
               emit(ConversationState.streaming(
                 sessionId: _currentSessionId!,
@@ -124,34 +135,83 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
                 energyLevel: lastEnergyLevel,
               ));
             }
+            
+            // If this response has high confidence (>0.7), it's likely the final complete response
+            // Add the message immediately instead of waiting for onDone
+            if (!finalEmitted &&
+                agentResponse.confidence > 0.7 &&
+                streamingText.isNotEmpty &&
+                !emit.isDone) {
+              AppLogger.i('[Bloc] High confidence response, adding message immediately');
+              final assistantMessage = Message(
+                id: DateTime.now().millisecondsSinceEpoch.toString(),
+                sessionId: _currentSessionId!,
+                role: MessageRole.assistant,
+                content: streamingText,
+                timestamp: DateTime.now(),
+                metadata: MessageMetadata(
+                  energyLevel: lastEnergyLevel?.toInt(),
+                  activeSkills: agentResponse.activeSkills,
+                ),
+              );
+              _currentMessages = [..._currentMessages, assistantMessage];
+              finalEmitted = true;
+
+              emit(ConversationState.messageSuccess(
+                sessionId: _currentSessionId!,
+                childId: _currentChildId!,
+                messages: _currentMessages,
+                lastResponse: agentResponse,
+              ));
+            }
           },
         );
       },
       onDone: () {
+        streamDone = true;
+        AppLogger.i('[Bloc] Stream onDone called, streamingText length=${streamingText.length}');
+        final finalText = streamingText.isNotEmpty
+            ? streamingText
+            : (lastResponse?.responseText ?? '');
+
         // Streaming complete - add assistant message to history
-        if (streamingText.isNotEmpty && !emit.isDone) {
+        if (finalText.isNotEmpty && !emit.isDone && !finalEmitted) {
           final assistantMessage = Message(
             id: DateTime.now().millisecondsSinceEpoch.toString(),
             sessionId: _currentSessionId!,
             role: MessageRole.assistant,
-            content: streamingText,
+            content: finalText,
             timestamp: DateTime.now(),
             metadata: MessageMetadata(
               energyLevel: lastEnergyLevel?.toInt(),
-              activeSkills: [],
+              activeSkills: lastResponse?.activeSkills ?? [],
             ),
           );
           _currentMessages = [..._currentMessages, assistantMessage];
+          finalEmitted = true;
 
+          AppLogger.i('[Bloc] Emitting messageSuccess with ${_currentMessages.length} messages');
           emit(ConversationState.messageSuccess(
             sessionId: _currentSessionId!,
             childId: _currentChildId!,
             messages: _currentMessages,
-            lastResponse: null,
+            lastResponse: lastResponse,
           ));
+        } else {
+          AppLogger.w('[Bloc] onDone called with empty response; clearing loading state');
+          if (!emit.isDone) {
+            emit(ConversationState.messageSuccess(
+              sessionId: _currentSessionId!,
+              childId: _currentChildId!,
+              messages: _currentMessages,
+              lastResponse: lastResponse,
+            ));
+          }
         }
       },
       onError: (error) {
+        streamDone = true;
+        AppLogger.e('[Bloc] Stream error: $error');
         if (!emit.isDone) {
           emit(ConversationState.error(
             message: 'Stream error: $error',
@@ -162,13 +222,44 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         }
       },
     );
+
+    // Keep the handler alive until the stream completes so emit stays valid.
+    await _streamSubscription?.asFuture<void>().catchError((_) {});
+    AppLogger.i('[Bloc] Message stream completed');
+    if (!emit.isDone && !streamDone) {
+      AppLogger.w('[Bloc] Stream completed without onDone; forcing success state');
+      final finalText = streamingText.isNotEmpty
+          ? streamingText
+          : (lastResponse?.responseText ?? '');
+      if (finalText.isNotEmpty && !finalEmitted) {
+        final assistantMessage = Message(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          sessionId: _currentSessionId!,
+          role: MessageRole.assistant,
+          content: finalText,
+          timestamp: DateTime.now(),
+          metadata: MessageMetadata(
+            energyLevel: lastEnergyLevel?.toInt(),
+            activeSkills: lastResponse?.activeSkills ?? [],
+          ),
+        );
+        _currentMessages = [..._currentMessages, assistantMessage];
+        finalEmitted = true;
+      }
+      emit(ConversationState.messageSuccess(
+        sessionId: _currentSessionId!,
+        childId: _currentChildId!,
+        messages: _currentMessages,
+        lastResponse: lastResponse,
+      ));
+    }
   }
 
   Future<void> _onLoadHistory(
     LoadHistoryEvent event,
     Emitter<ConversationState> emit,
   ) async {
-    if (_currentSessionId == null || _currentChildId == null) {
+    if (_currentSessionId == null) {
       emit(const ConversationState.error(
         message: 'No active session to load history for.',
       ));
@@ -177,7 +268,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
 
     emit(ConversationState.loadingHistory(
       sessionId: _currentSessionId!,
-      childId: _currentChildId!,
+      childId: _currentChildId ?? 'unknown',
     ));
 
     final result = await loadHistory(LoadHistoryParams(
@@ -189,13 +280,13 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       (failure) => emit(ConversationState.error(
         message: failure.message,
         sessionId: _currentSessionId,
-        childId: _currentChildId,
+        childId: _currentChildId ?? 'unknown',
       )),
       (messages) {
         _currentMessages = messages;
         emit(ConversationState.historyLoaded(
           sessionId: _currentSessionId!,
-          childId: _currentChildId!,
+          childId: _currentChildId ?? 'unknown',
           messages: messages,
         ));
       },

@@ -1,12 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'core/utils/bloc_observer.dart';
+import 'core/utils/logger.dart';
 import 'injection_container.dart';
 import 'features/conversation/presentation/pages/chat_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Initialize dependency injection
-  await initDependencies();
+  // Set up BlocObserver
+  Bloc.observer = SimpleBlocObserver();
+  
+  AppLogger.i('App starting...');
+  
+  try {
+    // Initialize dependency injection
+    await initDependencies();
+    AppLogger.i('Dependencies initialized successfully');
+  } catch (e, stackTrace) {
+    AppLogger.e('Failed to initialize dependencies', e, stackTrace);
+  }
   
   runApp(const MyApp());
 }

@@ -1,6 +1,7 @@
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'core/utils/logger.dart';
 
 // Core
 import 'core/api/api_client.dart';
@@ -34,16 +35,19 @@ import 'features/skills/domain/repositories/skill_repository.dart';
 final sl = GetIt.instance;
 
 Future<void> initDependencies() async {
+  AppLogger.d('Registering external dependencies...');
   // Core - External
   final sharedPreferences = await SharedPreferences.getInstance();
   sl.registerSingleton<SharedPreferences>(sharedPreferences);
   sl.registerLazySingleton<Connectivity>(() => Connectivity());
 
+  AppLogger.d('Registering core network services...');
   // Core - Network & API
   sl.registerLazySingleton<ApiClient>(() => ApiClient());
   sl.registerLazySingleton<WebSocketClient>(() => WebSocketClient());
   sl.registerLazySingleton<NetworkInfo>(() => NetworkInfoImpl(sl()));
 
+  AppLogger.d('Registering Conversation feature...');
   // Conversation Feature
   sl.registerLazySingleton<ConversationRemoteDataSource>(
     () => ConversationRemoteDataSourceImpl(
@@ -72,6 +76,7 @@ Future<void> initDependencies() async {
         loadHistory: sl(),
       ));
 
+  AppLogger.d('Registering Profile and Skills features...');
   // Profile Feature
   sl.registerLazySingleton<ProfileRemoteDataSource>(
     () => ProfileRemoteDataSourceImpl(apiClient: sl()),

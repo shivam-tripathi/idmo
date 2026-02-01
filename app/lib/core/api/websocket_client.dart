@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:web_socket_channel/web_socket_channel.dart';
+import '../utils/logger.dart';
 import 'api_constants.dart';
 
 /// WebSocket client for real-time streaming
@@ -8,21 +9,31 @@ class WebSocketClient {
   WebSocketChannel? _channel;
   StreamController<Map<String, dynamic>>? _controller;
   bool _isConnected = false;
+  int _deltaCount = 0;
 
   bool get isConnected => _isConnected;
+  bool get isReady =>
+      _isConnected &&
+      _channel != null &&
+      _controller != null &&
+      !_controller!.isClosed;
 
   /// Connect to WebSocket
   Future<void> connect(String sessionId, String childId) async {
-    if (_isConnected) {
-      print('[WebSocket] Already connected');
+    if (isReady) {
+      AppLogger.d('[WebSocket] Already connected');
       return;
+    }
+    if (_isConnected && !isReady) {
+      AppLogger.w('[WebSocket] Connection marked active but stream not ready; reconnecting');
+      await disconnect();
     }
 
     try {
       final wsUrl = ApiConstants.wsBaseUrl +
           ApiConstants.conversationWebSocket(sessionId, childId);
       
-      print('[WebSocket] Connecting to: $wsUrl');
+      AppLogger.i('[WebSocket] Connecting to: $wsUrl');
       
       _channel = WebSocketChannel.connect(Uri.parse(wsUrl));
       _controller = StreamController<Map<String, dynamic>>.broadcast();
@@ -31,36 +42,51 @@ class WebSocketClient {
       // Listen to WebSocket stream
       _channel!.stream.listen(
         (message) {
-          print('[WebSocket] Received: $message');
           try {
             final data = jsonDecode(message as String) as Map<String, dynamic>;
+            
+            // Only log important message types to keep console readable
+            final type = data['type'];
+            if (type == 'content_delta') {
+              _deltaCount++;
+              if (_deltaCount % 20 == 1) {
+                AppLogger.d('[WebSocket] Received $_deltaCount deltas...');
+              }
+            } else {
+              if (_deltaCount > 0) {
+                AppLogger.d('[WebSocket] Received $_deltaCount total deltas');
+                _deltaCount = 0;
+              }
+              AppLogger.d('[WebSocket] Received: $type');
+            }
+            
             _controller?.add(data);
           } catch (e) {
-            print('[WebSocket] Error parsing message: $e');
+            AppLogger.e('[WebSocket] Error parsing message', e);
           }
         },
         onError: (error) {
-          print('[WebSocket] Error: $error');
+          AppLogger.e('[WebSocket] Error', error);
           _isConnected = false;
           _controller?.addError(error);
         },
         onDone: () {
-          print('[WebSocket] Connection closed');
+          AppLogger.i('[WebSocket] Connection closed');
           _isConnected = false;
           _controller?.close();
         },
       );
 
-      print('[WebSocket] Connected successfully');
+      AppLogger.i('[WebSocket] Connected successfully');
     } catch (e) {
-      print('[WebSocket] Connection failed: $e');
+      AppLogger.e('[WebSocket] Connection failed', e);
       _isConnected = false;
       rethrow;
     }
   }
 
   /// Send message through WebSocket
-  void sendMessage(String content) {
+  void sendMessage(String content, {String? messageId}) {
     if (!_isConnected || _channel == null) {
       throw Exception('WebSocket not connected');
     }
@@ -68,9 +94,10 @@ class WebSocketClient {
     final message = jsonEncode({
       'type': 'message',
       'content': content,
+      if (messageId != null) 'message_id': messageId,
     });
 
-    print('[WebSocket] Sending: $message');
+    AppLogger.d('[WebSocket] Sending message');
     _channel!.sink.add(message);
   }
 
@@ -93,7 +120,7 @@ class WebSocketClient {
       return;
     }
 
-    print('[WebSocket] Disconnecting...');
+    AppLogger.i('[WebSocket] Disconnecting...');
     
     await _channel?.sink.close();
     await _controller?.close();
@@ -102,7 +129,7 @@ class WebSocketClient {
     _controller = null;
     _isConnected = false;
 
-    print('[WebSocket] Disconnected');
+    AppLogger.i('[WebSocket] Disconnected');
   }
 
   /// Auto-reconnect logic (optional)
