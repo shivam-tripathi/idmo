@@ -1,197 +1,289 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lucide_react/lucide_react.dart';
 import '../../../../injection_container.dart';
 import '../../domain/entities/message.dart';
 import '../bloc/conversation_bloc.dart';
 import '../bloc/conversation_event.dart';
 import '../bloc/conversation_state.dart';
-import '../widgets/message_list.dart';
-import '../widgets/message_input.dart';
-import '../widgets/streaming_indicator.dart';
+import '../../../characters/presentation/pages/character_selection_page.dart';
 
-/// Chat screen for conversations
+/// Immersive, voice-first chat screen for student experience
 class ChatPage extends StatelessWidget {
   final String childId;
+  final String? characterId;
 
   const ChatPage({
     Key? key,
     required this.childId,
+    this.characterId,
   }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
+    // Get character info from mock data (in real app, use a repository)
+    final character = CharacterSelectionPage.mockCharacters.firstWhere(
+      (c) => c.id == characterId,
+      orElse: () => CharacterSelectionPage.mockCharacters.first,
+    );
+
     return BlocProvider(
       create: (context) => sl<ConversationBloc>()
         ..add(ConversationEvent.createSession(childId: childId)),
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Chat with IDMO'),
-          actions: [
-            BlocBuilder<ConversationBloc, ConversationState>(
-              builder: (context, state) {
-                if (state.sessionId != null) {
-                  return IconButton(
-                    icon: const Icon(Icons.refresh),
-                    onPressed: () {
-                      context.read<ConversationBloc>().add(
-                            const ConversationEvent.loadHistory(),
-                          );
-                    },
-                    tooltip: 'Reload history',
-                  );
-                }
-                return const SizedBox.shrink();
-              },
+        body: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                _getGradientColor(character.id).shade900,
+                _getGradientColor(character.id).shade800,
+              ],
             ),
-            BlocBuilder<ConversationBloc, ConversationState>(
-              builder: (context, state) {
-                if (state.sessionId != null) {
-                  return IconButton(
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () {
-                      context.read<ConversationBloc>().add(
-                            const ConversationEvent.deleteSession(),
+          ),
+          child: SafeArea(
+            child: Column(
+              children: [
+                _buildHeader(context, character),
+                Expanded(
+                  child: BlocConsumer<ConversationBloc, ConversationState>(
+                    listener: (context, state) {
+                      state.maybeWhen(
+                        error: (message, _, __, ___) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(message)),
                           );
-                      Navigator.of(context).pop();
+                        },
+                        orElse: () {},
+                      );
                     },
-                    tooltip: 'Delete session',
-                  );
-                }
-                return const SizedBox.shrink();
-              },
-            ),
-          ],
-        ),
-        body: BlocConsumer<ConversationBloc, ConversationState>(
-          listener: (context, state) {
-            // Show snackbar for errors
-            state.maybeWhen(
-              error: (message, sessionId, childId, messages) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(message),
-                    action: SnackBarAction(
-                      label: 'Retry',
-                      onPressed: () {
-                        context.read<ConversationBloc>().add(
-                              const ConversationEvent.retry(),
-                            );
-                      },
-                    ),
+                    builder: (context, state) {
+                      final messages = state.maybeWhen(
+                        sessionReady: (_, __) => <Message>[],
+                        sendingMessage: (_, __, m, ___) => m,
+                        streaming: (_, __, m, ___, ____) => m,
+                        messageSuccess: (_, __, m, ___) => m,
+                        historyLoaded: (_, __, m) => m,
+                        error: (_, __, ___, m) => m ?? [],
+                        orElse: () => <Message>[],
+                      );
+
+                      final streamingText = state.maybeWhen(
+                        streaming: (_, __, ___, text, ____) => text,
+                        orElse: () => null,
+                      );
+
+                      final isLoading = state.maybeWhen(
+                        sendingMessage: (_, __, ___, ____) => true,
+                        orElse: () => false,
+                      );
+
+                      return _buildImmersiveContent(
+                        context,
+                        character: character,
+                        messages: messages,
+                        streamingText: streamingText,
+                        isLoading: isLoading,
+                      );
+                    },
                   ),
-                );
-              },
-              orElse: () {},
-            );
-          },
-          builder: (context, state) {
-            return state.when(
-              initial: () => _buildCentered('Initializing...'),
-              creatingSession: () => _buildCentered('Creating session...'),
-              sessionReady: (sessionId, childId) => _buildChatView(
-                context,
-                messages: const [],
-                isLoading: false,
-                streamingText: null,
-              ),
-              loadingHistory: (sessionId, childId) =>
-                  _buildCentered('Loading history...'),
-              sendingMessage: (sessionId, childId, messages, pendingMessage) =>
-                  _buildChatView(
-                context,
-                messages: messages,
-                isLoading: true,
-                streamingText: null,
-              ),
-              streaming: (sessionId, childId, messages, streamingText, energyLevel) =>
-                  _buildChatView(
-                context,
-                messages: messages,
-                isLoading: false,
-                streamingText: streamingText,
-                energyLevel: energyLevel,
-              ),
-              messageSuccess: (sessionId, childId, messages, lastResponse) =>
-                  _buildChatView(
-                context,
-                messages: messages,
-                isLoading: false,
-                streamingText: null,
-              ),
-              historyLoaded: (sessionId, childId, messages) => _buildChatView(
-                context,
-                messages: messages,
-                isLoading: false,
-                streamingText: null,
-              ),
-              error: (message, sessionId, childId, messages) => _buildChatView(
-                context,
-                messages: messages ?? [],
-                isLoading: false,
-                streamingText: null,
-                errorMessage: message,
-              ),
-            );
-          },
+                ),
+                _buildVoiceControls(context),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildCentered(String text) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+  MaterialColor _getGradientColor(String charId) {
+    if (charId.contains('sparky')) return Colors.indigo;
+    if (charId.contains('luna')) return Colors.purple;
+    if (charId.contains('dexter')) return Colors.orange;
+    return Colors.indigo;
+  }
+
+  Widget _buildHeader(BuildContext context, dynamic character) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const CircularProgressIndicator(),
-          const SizedBox(height: 16),
-          Text(text),
+          IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          Column(
+            children: [
+              Text(
+                character.name,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: Colors.greenAccent,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ),
+          IconButton(
+            icon: const Icon(Icons.settings_outlined, color: Colors.white),
+            onPressed: () {},
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildChatView(
+  Widget _buildImmersiveContent(
     BuildContext context, {
+    required dynamic character,
     required List<Message> messages,
-    required bool isLoading,
     required String? streamingText,
-    double? energyLevel,
-    String? errorMessage,
+    required bool isLoading,
   }) {
+    final lastAssistantMessage = streamingText ??
+        (messages.isNotEmpty
+            ? messages.last.role == MessageRole.assistant
+                ? messages.last.content
+                : ''
+            : character.greetingMessage);
+
     return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (errorMessage != null)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            color: Colors.red.shade100,
-            child: Row(
-              children: [
-                const Icon(Icons.error_outline, color: Colors.red),
-                const SizedBox(width: 8),
-                Expanded(child: Text(errorMessage)),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () {
-                    context.read<ConversationBloc>().add(
-                          const ConversationEvent.clearError(),
-                        );
-                  },
+        const Spacer(),
+        // Character Avatar with Glow
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              width: 220,
+              height: 220,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.white.withOpacity(0.2),
+                    blurRadius: 40,
+                    spreadRadius: 10,
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              width: 180,
+              height: 180,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white.withOpacity(0.5), width: 8),
+              ),
+              child: ClipOval(
+                child: Image.network(
+                  character.avatarUrl ?? '',
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 40),
+        // Speech Bubble
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.9),
+              borderRadius: BorderRadius.circular(30),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.1),
+                  blurRadius: 10,
+                  offset: const Offset(0, 5),
                 ),
               ],
             ),
-          ),
-        Expanded(
-          child: MessageList(
-            messages: messages,
-            streamingText: streamingText,
+            child: Text(
+              lastAssistantMessage,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 20,
+                color: Colors.indigo,
+                fontWeight: FontWeight.w500,
+                height: 1.4,
+              ),
+            ),
           ),
         ),
-        if (isLoading || streamingText != null)
-          StreamingIndicator(energyLevel: energyLevel),
-        const MessageInput(),
+        const Spacer(),
       ],
+    );
+  }
+
+  Widget _buildVoiceControls(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 40),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          _buildSmallButton(Icons.keyboard_outlined, () {
+            // Show keyboard input
+          }),
+          GestureDetector(
+            onTap: () {
+              // Start voice recognition
+            },
+            child: Container(
+              width: 90,
+              height: 90,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.white.withOpacity(0.3),
+                    blurRadius: 20,
+                    spreadRadius: 5,
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.mic,
+                size: 45,
+                color: Colors.indigo,
+              ),
+            ),
+          ),
+          _buildSmallButton(Icons.volume_up_outlined, () {
+            // Toggle sound
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSmallButton(IconData icon, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.2),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, color: Colors.white, size: 28),
+      ),
     );
   }
 }

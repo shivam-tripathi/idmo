@@ -9,6 +9,7 @@ class ChildProfile extends Equatable {
   final Map<String, String> relationships;
   final List<String> activeSkills;
   final List<int> energyHistory;
+  final String? selectedCharacterId;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -20,6 +21,7 @@ class ChildProfile extends Equatable {
     required this.relationships,
     required this.activeSkills,
     required this.energyHistory,
+    this.selectedCharacterId,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -54,6 +56,7 @@ class ChildProfile extends Equatable {
         relationships,
         activeSkills,
         energyHistory,
+        selectedCharacterId,
         createdAt,
         updatedAt,
       ];
@@ -66,6 +69,7 @@ class ChildProfile extends Equatable {
     Map<String, String>? relationships,
     List<String>? activeSkills,
     List<int>? energyHistory,
+    String? selectedCharacterId,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -77,6 +81,7 @@ class ChildProfile extends Equatable {
       relationships: relationships ?? this.relationships,
       activeSkills: activeSkills ?? this.activeSkills,
       energyHistory: energyHistory ?? this.energyHistory,
+      selectedCharacterId: selectedCharacterId ?? this.selectedCharacterId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

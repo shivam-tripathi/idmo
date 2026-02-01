@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'core/utils/bloc_observer.dart';
 import 'core/utils/logger.dart';
 import 'injection_container.dart';
-import 'features/conversation/presentation/pages/chat_page.dart';
+import 'features/characters/presentation/pages/character_selection_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -67,12 +67,12 @@ class HomePage extends StatelessWidget {
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => const ChatPage(childId: 'demo_child_001'),
+                    builder: (_) => const CharacterSelectionPage(childId: 'demo_child_001'),
                   ),
                 );
               },
-              icon: const Icon(Icons.chat_bubble),
-              label: const Text('Start Chat'),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Start Adventure'),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
               ),
