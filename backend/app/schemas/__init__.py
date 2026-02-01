@@ -9,6 +9,12 @@ from .structured_outputs import (
     ChildProfile,
     SkillLedgerEntry,
 )
+from .db_models import (
+    ChildDocument,
+    SessionDocument,
+    TurnDocument,
+    TurnsResponse,
+)
 
 __all__ = [
     "AgentResponse",
@@ -18,4 +24,8 @@ __all__ = [
     "Mode",
     "ChildProfile",
     "SkillLedgerEntry",
+    "ChildDocument",
+    "SessionDocument",
+    "TurnDocument",
+    "TurnsResponse",
 ]

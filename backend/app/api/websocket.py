@@ -1,12 +1,15 @@
 """WebSocket handler for streaming conversations."""
 
 import json
+import hashlib
+import uuid
 from typing import Dict, Optional
 from fastapi import WebSocket, WebSocketDisconnect
 from datetime import datetime
 
 from app.services.claude_service import ClaudeService
 from app.services.safety_service import SafetyService
+from app.services.persistence_service import PersistenceService
 from app.schemas import ChildProfile
 from app.logger import get_logger
 
@@ -34,6 +37,10 @@ class ConnectionManager:
     async def send_json(self, session_id: str, data: dict):
         """Send JSON data to specific session."""
         if session_id in self.active_connections:
+            # Don't log every content delta to keep logs clean
+            if data.get("type") != "content_delta":
+                logger.debug(f"Sending WS message to {session_id}: type={data.get('type')}")
+            
             websocket = self.active_connections[session_id]
             await websocket.send_json(data)
     
@@ -51,11 +58,13 @@ class ConversationWebSocketHandler:
         self,
         claude_service: ClaudeService,
         safety_service: SafetyService,
-        connection_manager: ConnectionManager
+        connection_manager: ConnectionManager,
+        persistence_service: Optional[PersistenceService] = None
     ):
         self.claude_service = claude_service
         self.safety_service = safety_service
         self.connection_manager = connection_manager
+        self.persistence_service = persistence_service
         
         # In-memory session storage (replace with Redis in production)
         self.sessions: Dict[str, dict] = {}
@@ -68,12 +77,22 @@ class ConversationWebSocketHandler:
     ):
         """Handle WebSocket connection lifecycle."""
         await self.connection_manager.connect(session_id, websocket)
+
+        if self.persistence_service is not None:
+            await self.persistence_service.ensure_child(child_id)
+            await self.persistence_service.ensure_session(session_id, child_id)
         
         # Initialize session
         if session_id not in self.sessions:
+            conversation_history = []
+            if self.persistence_service is not None:
+                conversation_history = await self.persistence_service.get_recent_conversation_history(
+                    session_id=session_id,
+                    limit=10,
+                )
             self.sessions[session_id] = {
                 "child_id": child_id,
-                "conversation_history": [],
+                "conversation_history": conversation_history,
                 "created_at": datetime.utcnow().isoformat(),
             }
         
@@ -119,6 +138,7 @@ class ConversationWebSocketHandler:
     ):
         """Process incoming message and stream response."""
         user_message = data.get("content", "")
+        message_id = data.get("message_id") or str(uuid.uuid4())
         
         if not user_message.strip():
             logger.warning(f"Empty message received from session_id={session_id}")
@@ -128,7 +148,20 @@ class ConversationWebSocketHandler:
             })
             return
         
-        logger.info(f"Processing message for session_id={session_id}, child_id={child_id}")
+        message_len = len(user_message)
+        message_hash = hashlib.sha256(user_message.encode("utf-8")).hexdigest()[:12]
+        logger.info(
+            f"Processing message for session_id={session_id}, child_id={child_id}, "
+            f"message_id={message_id}, len={message_len}, hash={message_hash}"
+        )
+
+        if self.persistence_service is not None:
+            await self.persistence_service.create_turn(
+                session_id=session_id,
+                child_id=child_id,
+                message_id=message_id,
+                user_text=user_message,
+            )
         
         # Get session state
         session = self.sessions.get(session_id, {})
@@ -145,6 +178,8 @@ class ConversationWebSocketHandler:
         
         # Stream response from Claude
         logger.debug(f"Requesting stream from ClaudeService for session_id={session_id}")
+        chunk_count = 0
+        first_token_marked = False
         async for chunk in self.claude_service.stream_conversation(
             child_id=child_id,
             user_message=user_message,
@@ -153,7 +188,23 @@ class ConversationWebSocketHandler:
         ):
             # Parse chunk
             chunk_data = json.loads(chunk)
+            chunk_data["message_id"] = message_id
+            chunk_count += 1
             
+            # Log every 10 chunks to avoid spam
+            if chunk_count % 10 == 1:
+                logger.debug(f"Sending chunk #{chunk_count} type={chunk_data.get('type')} to session_id={session_id}")
+            
+            # Mark first token timestamp on first delta.
+            if chunk_data.get("type") == "content_delta" and not first_token_marked:
+                first_token_marked = True
+                if self.persistence_service is not None:
+                    await self.persistence_service.mark_first_token(message_id)
+
+            # Mark final before sending so the client can finalize immediately.
+            if chunk_data.get("type") == "complete":
+                chunk_data["final"] = True
+
             # Send to client
             await self.connection_manager.send_json(session_id, chunk_data)
             
@@ -161,8 +212,32 @@ class ConversationWebSocketHandler:
             if chunk_data.get("type") == "complete":
                 response = chunk_data.get("response", {})
                 response_text = response.get("response_text", "")
+                response_len = len(response_text)
+                response_hash = (
+                    hashlib.sha256(response_text.encode("utf-8")).hexdigest()[:12]
+                    if response_text
+                    else "empty"
+                )
                 
-                logger.info(f"Completed response for session_id={session_id}, child_id={child_id}")
+                logger.info(
+                    f"Completed response for session_id={session_id}, child_id={child_id}, "
+                    f"message_id={message_id}, len={response_len}, hash={response_hash}"
+                )
+
+                if self.persistence_service is not None:
+                    meta = {
+                        "mode": response.get("mode"),
+                        "energy_level": response.get("energy_level"),
+                        "should_assess": response.get("should_assess"),
+                        "safety_flags": response.get("safety_flags"),
+                        "module_id": response.get("module_id"),
+                        "skill_attempted": response.get("skill_attempted"),
+                    }
+                    await self.persistence_service.complete_turn(
+                        message_id=message_id,
+                        response_text=response_text,
+                        meta=meta,
+                    )
                 
                 conversation_history.append({
                     "role": "assistant",

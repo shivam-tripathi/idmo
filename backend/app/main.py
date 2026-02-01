@@ -8,6 +8,8 @@ from app.api.routes import health, conversation, profile
 from app.api.websocket import ConnectionManager, ConversationWebSocketHandler
 from app.services.claude_service import ClaudeService
 from app.services.safety_service import SafetyService
+from app.services.persistence_service import PersistenceService
+from app.db.mongo import connect_mongo, disconnect_mongo
 from app.logger import setup_logging, get_logger
 
 # Initialize logging
@@ -53,12 +55,15 @@ async def startup_event():
     # Initialize services
     safety_service = SafetyService()
     claude_service = ClaudeService(settings, safety_service)
+    db = await connect_mongo()
+    persistence_service = PersistenceService(db) if db is not None else None
     
     # Initialize WebSocket handler
     ws_handler = ConversationWebSocketHandler(
         claude_service=claude_service,
         safety_service=safety_service,
-        connection_manager=connection_manager
+        connection_manager=connection_manager,
+        persistence_service=persistence_service,
     )
     
     logger.info("Services initialized")
@@ -68,6 +73,7 @@ async def startup_event():
 async def shutdown_event():
     """Cleanup on shutdown"""
     logger.info("Shutting down IDMO Backend")
+    await disconnect_mongo()
 
 
 @app.websocket("/ws/conversation/{session_id}")

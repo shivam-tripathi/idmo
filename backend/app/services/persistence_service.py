@@ -1,0 +1,207 @@
+"""MongoDB persistence helpers for sessions and turns."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+import hashlib
+import re
+from typing import Any, Dict, Optional
+
+from motor.motor_asyncio import AsyncIOMotorDatabase
+
+from app.logger import get_logger
+
+logger = get_logger(__name__)
+
+
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_PHONE_RE = re.compile(r"(\+?\d[\d\s().-]{7,}\d)")
+
+
+def _redact_text(text: str) -> str:
+    text = _EMAIL_RE.sub("[REDACTED_EMAIL]", text)
+    text = _PHONE_RE.sub("[REDACTED_PHONE]", text)
+    return text
+
+
+def _hash_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+@dataclass
+class RetentionPolicy:
+    days: int = 7
+
+    def expires_at(self) -> datetime:
+        return datetime.utcnow() + timedelta(days=self.days)
+
+
+class PersistenceService:
+    def __init__(self, db: AsyncIOMotorDatabase):
+        self.db = db
+
+    async def ensure_child(self, child_id: str) -> Dict[str, Any]:
+        now = datetime.utcnow()
+        doc = await self.db.children.find_one({"child_id": child_id})
+        if doc:
+            return doc
+
+        child = {
+            "child_id": child_id,
+            "age": None,
+            "created_at": now,
+            "updated_at": now,
+            "memory_opt_in": False,
+            "retention_days": 7,
+            "pii_redaction_version": 1,
+            "interest_graph": {
+                "core_obsessions": [],
+                "current_hooks": [],
+                "entry_points": [],
+            },
+            "module_affinities": {
+                "favorite_modules": [],
+                "module_success_history": [],
+            },
+            "skill_ledger": {
+                "active_skills": [],
+                "recent_attempts": [],
+                "success_rate": {},
+            },
+            "relationship_history": {
+                "nicknames": [],
+                "shared_memories": [],
+                "energy_preference": None,
+            },
+        }
+        await self.db.children.insert_one(child)
+        return child
+
+    async def get_child(self, child_id: str) -> Optional[Dict[str, Any]]:
+        return await self.db.children.find_one({"child_id": child_id})
+
+    async def update_child(self, child_id: str, update: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        update["updated_at"] = datetime.utcnow()
+        await self.db.children.update_one({"child_id": child_id}, {"$set": update})
+        return await self.get_child(child_id)
+
+    async def ensure_session(self, session_id: str, child_id: str) -> Dict[str, Any]:
+        now = datetime.utcnow()
+        existing = await self.db.sessions.find_one({"session_id": session_id})
+        if existing:
+            return existing
+
+        session = {
+            "session_id": session_id,
+            "child_id": child_id,
+            "created_at": now,
+            "last_message_at": now,
+            "status": "active",
+            "summary": None,
+            "active_skills_snapshot": [],
+            "module_context": None,
+        }
+        await self.db.sessions.insert_one(session)
+        return session
+
+    async def get_session(self, session_id: str) -> Optional[Dict[str, Any]]:
+        return await self.db.sessions.find_one({"session_id": session_id})
+
+    async def list_sessions_for_child(self, child_id: str, limit: int = 20) -> list[Dict[str, Any]]:
+        cursor = (
+            self.db.sessions.find({"child_id": child_id})
+            .sort("last_message_at", -1)
+            .limit(limit)
+        )
+        return await cursor.to_list(length=limit)
+
+    async def create_turn(
+        self,
+        session_id: str,
+        child_id: str,
+        message_id: str,
+        user_text: str,
+    ) -> Dict[str, Any]:
+        child = await self.ensure_child(child_id)
+        retention = RetentionPolicy(days=int(child.get("retention_days", 7)))
+        now = datetime.utcnow()
+
+        redacted = _redact_text(user_text)
+        doc = {
+            "message_id": message_id,
+            "session_id": session_id,
+            "child_id": child_id,
+            "created_at": now,
+            "input": {
+                "text_redacted": redacted,
+                "text_hash": _hash_text(user_text),
+            },
+            "output": None,
+            "final": False,
+            "timestamps": {
+                "input_received": now,
+                "first_token_at": None,
+                "completed_at": None,
+            },
+            "meta": {},
+            "expires_at": retention.expires_at(),
+        }
+        await self.db.turns.insert_one(doc)
+        await self.db.sessions.update_one(
+            {"session_id": session_id},
+            {"$set": {"last_message_at": now}},
+        )
+        return doc
+
+    async def mark_first_token(self, message_id: str) -> None:
+        now = datetime.utcnow()
+        await self.db.turns.update_one(
+            {"message_id": message_id},
+            {"$set": {"timestamps.first_token_at": now}},
+        )
+
+    async def complete_turn(
+        self,
+        message_id: str,
+        response_text: str,
+        meta: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        now = datetime.utcnow()
+        redacted = _redact_text(response_text)
+        update = {
+            "$set": {
+                "output": {
+                    "text_redacted": redacted,
+                    "text_hash": _hash_text(response_text),
+                },
+                "final": True,
+                "timestamps.completed_at": now,
+            }
+        }
+        if meta:
+            update["$set"]["meta"] = meta
+        await self.db.turns.update_one({"message_id": message_id}, update)
+
+    async def list_turns(self, session_id: str, limit: int = 50) -> list[Dict[str, Any]]:
+        cursor = (
+            self.db.turns.find({"session_id": session_id})
+            .sort("created_at", 1)
+            .limit(limit)
+        )
+        return await cursor.to_list(length=limit)
+
+    async def get_recent_conversation_history(
+        self,
+        session_id: str,
+        limit: int = 10,
+    ) -> list[Dict[str, str]]:
+        turns = await self.list_turns(session_id=session_id, limit=limit)
+        history: list[Dict[str, str]] = []
+        for turn in turns:
+            input_data = turn.get("input") or {}
+            output_data = turn.get("output") or {}
+            if input_data.get("text_redacted"):
+                history.append({"role": "user", "content": input_data["text_redacted"]})
+            if output_data.get("text_redacted"):
+                history.append({"role": "assistant", "content": output_data["text_redacted"]})
+        return history

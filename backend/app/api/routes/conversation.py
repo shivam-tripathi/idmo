@@ -1,12 +1,15 @@
 """Conversation API routes."""
 
 from typing import List, Optional
+import hashlib
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
 
 from app.services.claude_service import ClaudeService
 from app.services.safety_service import SafetyService
-from app.schemas import AgentResponse, ChildProfile
+from app.schemas import AgentResponse, ChildProfile, SessionDocument, TurnsResponse, TurnDocument
+from app.db.mongo import get_db
+from app.services.persistence_service import PersistenceService
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -55,7 +58,12 @@ async def send_message(
     
     For real-time streaming, use WebSocket endpoint instead.
     """
-    logger.info(f"Received non-streaming message request for child_id: {request.child_id}")
+    message_len = len(request.message)
+    message_hash = hashlib.sha256(request.message.encode("utf-8")).hexdigest()[:12]
+    logger.info(
+        f"Received non-streaming message request for child_id={request.child_id}, "
+        f"len={message_len}, hash={message_hash}"
+    )
     try:
         # TODO: Load conversation history from database
         conversation_history = []
@@ -82,6 +90,17 @@ async def send_message(
             logger.error(f"Failed to get response from Claude for child_id: {request.child_id}")
             raise HTTPException(status_code=500, detail="Failed to get response from Claude")
         
+        response_text = response_data.get("response_text", "")
+        response_len = len(response_text)
+        response_hash = (
+            hashlib.sha256(response_text.encode("utf-8")).hexdigest()[:12]
+            if response_text
+            else "empty"
+        )
+        logger.info(
+            f"Completed non-streaming response for child_id={request.child_id}, "
+            f"len={response_len}, hash={response_hash}"
+        )
         return AgentResponse(**response_data)
     
     except Exception as e:
@@ -97,11 +116,31 @@ async def get_conversation_history(
 ) -> ConversationHistoryResponse:
     """Get conversation history for a session."""
     logger.debug(f"Getting conversation history for session_id: {session_id}")
-    # TODO: Load from database
+    db = get_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    persistence = PersistenceService(db)
+    turns = await persistence.list_turns(session_id=session_id, limit=limit)
+    messages = []
+    for turn in turns:
+        input_data = turn.get("input") or {}
+        output_data = turn.get("output") or {}
+        if input_data.get("text_redacted"):
+            messages.append({
+                "role": "user",
+                "content": input_data["text_redacted"],
+                "message_id": turn.get("message_id"),
+            })
+        if output_data and output_data.get("text_redacted"):
+            messages.append({
+                "role": "assistant",
+                "content": output_data["text_redacted"],
+                "message_id": turn.get("message_id"),
+            })
     return ConversationHistoryResponse(
         session_id=session_id,
-        messages=[],
-        total_count=0
+        messages=messages,
+        total_count=len(messages),
     )
 
 
@@ -112,13 +151,59 @@ async def create_session(child_id: str) -> dict:
     import uuid
     session_id = str(uuid.uuid4())
     
-    # TODO: Store in database
+    db = get_db()
+    if db is not None:
+        persistence = PersistenceService(db)
+        await persistence.ensure_child(child_id)
+        await persistence.ensure_session(session_id, child_id)
     
     return {
         "session_id": session_id,
         "child_id": child_id,
         "created_at": __import__('datetime').datetime.utcnow().isoformat()
     }
+
+
+@router.get("/session/{session_id}", response_model=SessionDocument)
+async def get_session(session_id: str) -> SessionDocument:
+    """Get session details."""
+    db = get_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    persistence = PersistenceService(db)
+    doc = await persistence.get_session(session_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Session not found")
+    doc.pop("_id", None)
+    return SessionDocument(**doc)
+
+
+@router.get("/session/{session_id}/turns", response_model=TurnsResponse)
+async def get_turns(session_id: str, limit: int = 50) -> TurnsResponse:
+    """Get turns for a session."""
+    db = get_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    persistence = PersistenceService(db)
+    turns = await persistence.list_turns(session_id=session_id, limit=limit)
+    cleaned = []
+    for turn in turns:
+        turn.pop("_id", None)
+        cleaned.append(TurnDocument(**turn))
+    return TurnsResponse(session_id=session_id, turns=cleaned)
+
+
+@router.get("/child/{child_id}/sessions")
+async def list_sessions(child_id: str, limit: int = 20) -> dict:
+    """List recent sessions for a child."""
+    db = get_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    persistence = PersistenceService(db)
+    sessions = await persistence.list_sessions_for_child(child_id, limit=limit)
+    for session in sessions:
+        session.pop("_id", None)
+    return {"child_id": child_id, "sessions": sessions}
 
 
 @router.delete("/session/{session_id}")

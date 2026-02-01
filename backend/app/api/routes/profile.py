@@ -5,7 +5,9 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 from datetime import datetime
 
-from app.schemas import ChildProfile, SkillLedgerEntry
+from app.schemas import ChildProfile, SkillLedgerEntry, ChildDocument
+from app.db.mongo import get_db
+from app.services.persistence_service import PersistenceService
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -39,8 +41,24 @@ class SkillLedgerResponse(BaseModel):
 async def create_profile(request: CreateProfileRequest) -> ChildProfile:
     """Create a new child profile."""
     logger.info(f"Creating new profile for child_id: {request.child_id}")
-    # TODO: Check if profile already exists
-    # TODO: Store in database
+    db = get_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    persistence = PersistenceService(db)
+
+    existing = await persistence.get_child(request.child_id)
+    if existing:
+        raise HTTPException(status_code=409, detail="Profile already exists")
+
+    await persistence.ensure_child(request.child_id)
+    await persistence.update_child(request.child_id, {
+        "age": request.age,
+        "interest_graph": {
+            "core_obsessions": request.interests,
+            "current_hooks": [],
+            "entry_points": [],
+        }
+    })
     
     profile = ChildProfile(
         child_id=request.child_id,
@@ -55,19 +73,34 @@ async def create_profile(request: CreateProfileRequest) -> ChildProfile:
     return profile
 
 
-@router.get("/{child_id}", response_model=ChildProfile)
-async def get_profile(child_id: str) -> ChildProfile:
+@router.get("/{child_id}", response_model=ChildDocument)
+async def get_profile(child_id: str) -> ChildDocument:
     """Get child profile by ID."""
     logger.debug(f"Getting profile for child_id: {child_id}")
-    # TODO: Load from database
-    raise HTTPException(status_code=404, detail="Profile not found")
+    db = get_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    persistence = PersistenceService(db)
+    doc = await persistence.get_child(child_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    doc.pop("_id", None)
+    return ChildDocument(**doc)
 
 
 @router.put("/{child_id}/interests")
 async def update_interests(child_id: str, request: UpdateInterestsRequest) -> dict:
     """Update child's interests."""
     logger.info(f"Updating interests for child_id: {child_id}")
-    # TODO: Load profile, update, save
+    db = get_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    persistence = PersistenceService(db)
+    updated = await persistence.update_child(child_id, {
+        "interest_graph.core_obsessions": request.interests
+    })
+    if not updated:
+        raise HTTPException(status_code=404, detail="Profile not found")
     return {
         "success": True,
         "child_id": child_id,
@@ -78,11 +111,18 @@ async def update_interests(child_id: str, request: UpdateInterestsRequest) -> di
 @router.get("/{child_id}/skills", response_model=SkillLedgerResponse)
 async def get_skill_ledger(child_id: str) -> SkillLedgerResponse:
     """Get child's skill ledger."""
-    # TODO: Load from database
+    db = get_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    persistence = PersistenceService(db)
+    doc = await persistence.get_child(child_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    skill_ledger = doc.get("skill_ledger", {})
     return SkillLedgerResponse(
         child_id=child_id,
-        skill_ledger={},
-        total_skills=0,
+        skill_ledger=skill_ledger,
+        total_skills=len(skill_ledger.get("active_skills", [])),
         average_level=0.0
     )
 
@@ -107,7 +147,12 @@ async def update_skill(
 @router.delete("/{child_id}")
 async def delete_profile(child_id: str) -> dict:
     """Delete child profile and all associated data."""
-    # TODO: Implement with proper data deletion (COPPA compliance)
+    db = get_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    await db.children.delete_one({"child_id": child_id})
+    await db.sessions.delete_many({"child_id": child_id})
+    await db.turns.delete_many({"child_id": child_id})
     return {
         "success": True,
         "message": f"Profile {child_id} deleted"
