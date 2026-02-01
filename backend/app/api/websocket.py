@@ -82,17 +82,11 @@ class ConversationWebSocketHandler:
             await self.persistence_service.ensure_child(child_id)
             await self.persistence_service.ensure_session(session_id, child_id)
         
-        # Initialize session
-        if session_id not in self.sessions:
-            conversation_history = []
-            if self.persistence_service is not None:
-                conversation_history = await self.persistence_service.get_recent_conversation_history(
-                    session_id=session_id,
-                    limit=10,
-                )
+        # Initialize in-memory session only when persistence is disabled
+        if self.persistence_service is None and session_id not in self.sessions:
             self.sessions[session_id] = {
                 "child_id": child_id,
-                "conversation_history": conversation_history,
+                "conversation_history": [],
                 "created_at": datetime.utcnow().isoformat(),
             }
         
@@ -164,8 +158,14 @@ class ConversationWebSocketHandler:
             )
         
         # Get session state
-        session = self.sessions.get(session_id, {})
-        conversation_history = session.get("conversation_history", [])
+        if self.persistence_service is not None:
+            conversation_history = await self.persistence_service.get_recent_conversation_history(
+                session_id=session_id,
+                limit=10,
+            )
+        else:
+            session = self.sessions.get(session_id, {})
+            conversation_history = session.get("conversation_history", [])
         
         child_profile = None
         if self.persistence_service is not None:
@@ -186,11 +186,12 @@ class ConversationWebSocketHandler:
                     energy_history=[],
                 )
         
-        # Add user message to history
-        conversation_history.append({
-            "role": "user",
-            "content": user_message
-        })
+        # Add user message to history (in-memory only)
+        if self.persistence_service is None:
+            conversation_history.append({
+                "role": "user",
+                "content": user_message
+            })
         
         # Stream response from Claude
         logger.debug(f"Requesting stream from ClaudeService for session_id={session_id}")
@@ -262,14 +263,15 @@ class ConversationWebSocketHandler:
                             summary=summary,
                         )
                 
-                conversation_history.append({
-                    "role": "assistant",
-                    "content": response_text
-                })
-                
-                # Update session
-                session["conversation_history"] = conversation_history
-                session["last_message_at"] = datetime.utcnow().isoformat()
+                if self.persistence_service is None:
+                    conversation_history.append({
+                        "role": "assistant",
+                        "content": response_text
+                    })
+                    
+                    # Update session
+                    session["conversation_history"] = conversation_history
+                    session["last_message_at"] = datetime.utcnow().isoformat()
                 
                 # Trigger assessment if needed
                 if response.get("should_assess"):
