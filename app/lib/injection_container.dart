@@ -32,6 +32,15 @@ import 'features/skills/data/datasources/skill_remote_data_source.dart';
 import 'features/skills/data/repositories/skill_repository_impl.dart';
 import 'features/skills/domain/repositories/skill_repository.dart';
 
+// Characters
+import 'features/characters/data/datasources/character_remote_data_source.dart';
+import 'features/characters/data/datasources/character_local_data_source.dart';
+import 'features/characters/data/repositories/character_repository_impl.dart';
+import 'features/characters/domain/repositories/character_repository.dart';
+import 'features/characters/domain/usecases/get_all_characters.dart';
+import 'features/characters/domain/usecases/select_character.dart';
+import 'features/characters/presentation/bloc/character_bloc.dart';
+
 final sl = GetIt.instance;
 
 Future<void> initDependencies() async {
@@ -107,4 +116,29 @@ Future<void> initDependencies() async {
       networkInfo: sl(),
     ),
   );
+
+  AppLogger.d('Registering Characters feature...');
+  // Characters Feature
+  sl.registerLazySingleton<CharacterRemoteDataSource>(
+    () => CharacterRemoteDataSourceImpl(apiClient: sl()),
+  );
+  sl.registerLazySingleton<CharacterLocalDataSource>(
+    () => CharacterLocalDataSourceImpl(sharedPreferences: sl()),
+  );
+  sl.registerLazySingleton<CharacterRepository>(
+    () => CharacterRepositoryImpl(
+      remoteDataSource: sl(),
+      localDataSource: sl(),
+      networkInfo: sl(),
+    ),
+  );
+  sl.registerLazySingleton(() => GetAllCharacters(sl()));
+  sl.registerLazySingleton(() => SelectCharacter(sl()));
+
+  // Bloc (Factory for fresh instance per screen)
+  sl.registerFactory(() => CharacterBloc(
+        getAllCharacters: sl(),
+        selectCharacter: sl(),
+        characterRepository: sl(),
+      ));
 }

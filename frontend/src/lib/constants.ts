@@ -7,17 +7,17 @@ export const VOICE_OPTIONS = [
   { value: 'en-US-Neural2-E', label: 'Female Voice E' },
 ];
 
-// Available skills for character training
+// Available skills for character training (as strings for form components)
 export const SKILL_OPTIONS = [
-  { value: 'causal_reasoning', label: 'Causal Reasoning' },
-  { value: 'pattern_recognition', label: 'Pattern Recognition' },
-  { value: 'structural_thinking', label: 'Structural Thinking' },
-  { value: 'hypothesis_testing', label: 'Hypothesis Testing' },
-  { value: 'perspective_taking', label: 'Perspective Taking' },
-  { value: 'comparison', label: 'Comparison' },
-  { value: 'sequencing', label: 'Sequencing' },
-  { value: 'classification', label: 'Classification' },
-  { value: 'prediction', label: 'Prediction' },
+  'causal_reasoning',
+  'pattern_recognition',
+  'structural_thinking',
+  'hypothesis_testing',
+  'perspective_taking',
+  'comparison',
+  'sequencing',
+  'classification',
+  'prediction',
 ];
 
 // Common interests for characters
@@ -37,14 +37,27 @@ export const INTEREST_OPTIONS = [
 ];
 
 // Age band constraints
-export const AGE_BAND_MIN = 4;
-export const AGE_BAND_MAX = 12;
+export const AGE_BAND = {
+  min: 4,
+  max: 12,
+};
 
 // Energy level constraints
-export const ENERGY_LEVEL_MIN = 1;
-export const ENERGY_LEVEL_MAX = 10;
+export const ENERGY_LEVEL = {
+  min: 1,
+  max: 10,
+};
 
 // Form field constraints
+export const FIELD_CONSTRAINTS = {
+  name: { min: 1, max: 50 },
+  description: { min: 10, max: 200 },
+  persona_prompt: { min: 20, max: 2000 },
+  greeting_message: { min: 5, max: 200 },
+  avatar_url: { min: 0, max: 500 },
+};
+
+// Backwards compatibility exports (deprecated, use FIELD_CONSTRAINTS instead)
 export const CHARACTER_NAME_MAX = 50;
 export const CHARACTER_DESCRIPTION_MAX = 200;
 export const PERSONA_PROMPT_MAX = 2000;
