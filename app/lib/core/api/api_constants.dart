@@ -27,6 +27,10 @@ class ApiConstants {
   static String profileSkills(String childId) => '$profileBase/$childId/skills';
   static String profileSkillById(String childId, String skillId) =>
       '$profileBase/$childId/skills/$skillId';
+
+  // Character endpoints
+  static const String characterLibrary = '/api/v1/admin/characters';
+  static String characterById(String characterId) => '$characterLibrary/$characterId';
   
   // Timeouts
   static const Duration connectTimeout = Duration(seconds: 30);

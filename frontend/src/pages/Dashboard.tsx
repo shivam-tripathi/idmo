@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { characterService, Character } from '../services/api';
+import { characterService } from '../services/api';
+import type { Character } from '../services/api';
 import { Plus, Trash2, Edit2, User } from 'lucide-react';
 
 const Dashboard: React.FC = () => {
