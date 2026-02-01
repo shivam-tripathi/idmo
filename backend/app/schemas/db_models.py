@@ -81,3 +81,15 @@ class TurnDocument(BaseModel):
 class TurnsResponse(BaseModel):
     session_id: str
     turns: List[TurnDocument]
+
+
+class AssessmentDocument(BaseModel):
+    child_id: str
+    session_id: str
+    message_id: str
+    skill_id: Optional[str] = None
+    skill_name: Optional[str] = None
+    confidence: float = 0.0
+    context: Optional[str] = None
+    label: str = "pending"
+    created_at: datetime

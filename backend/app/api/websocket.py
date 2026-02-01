@@ -255,3 +255,16 @@ class ConversationWebSocketHandler:
                         # Run assessment asynchronously (don't await)
                         # In production, use background task queue
                         logger.info(f"Triggering assessment for skill: {skill_attempted.get('skill_id')} in session: {session_id}")
+                        if self.persistence_service is not None:
+                            await self.persistence_service.create_assessment(
+                                child_id=child_id,
+                                session_id=session_id,
+                                message_id=message_id,
+                                skill_attempted=skill_attempted,
+                            )
+                            await self.persistence_service.record_skill_attempt(
+                                child_id=child_id,
+                                skill_id=skill_attempted.get("skill_id"),
+                                confidence=float(skill_attempted.get("confidence", 0.0) or 0.0),
+                                evidence=skill_attempted.get("context"),
+                            )

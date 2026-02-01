@@ -14,6 +14,7 @@ from .db_models import (
     SessionDocument,
     TurnDocument,
     TurnsResponse,
+    AssessmentDocument,
 )
 
 __all__ = [
@@ -28,4 +29,5 @@ __all__ = [
     "SessionDocument",
     "TurnDocument",
     "TurnsResponse",
+    "AssessmentDocument",
 ]

@@ -182,6 +182,66 @@ class PersistenceService:
             update["$set"]["meta"] = meta
         await self.db.turns.update_one({"message_id": message_id}, update)
 
+    async def create_assessment(
+        self,
+        child_id: str,
+        session_id: str,
+        message_id: str,
+        skill_attempted: Dict[str, Any],
+        label: str = "pending",
+    ) -> None:
+        now = datetime.utcnow()
+        doc = {
+            "child_id": child_id,
+            "session_id": session_id,
+            "message_id": message_id,
+            "skill_id": skill_attempted.get("skill_id"),
+            "skill_name": skill_attempted.get("skill_name"),
+            "confidence": skill_attempted.get("confidence", 0.0),
+            "context": skill_attempted.get("context"),
+            "label": label,
+            "created_at": now,
+        }
+        await self.db.assessments.insert_one(doc)
+
+    async def record_skill_attempt(
+        self,
+        child_id: str,
+        skill_id: str,
+        confidence: float,
+        evidence: Optional[str] = None,
+    ) -> None:
+        child = await self.ensure_child(child_id)
+        ledger = child.get("skill_ledger", {})
+        success_rate = ledger.get("success_rate", {})
+        stats = success_rate.get(skill_id, {"attempts": 0, "successes": 0})
+        stats["attempts"] += 1
+        if confidence >= 0.7:
+            stats["successes"] += 1
+        success_rate[skill_id] = stats
+
+        recent_attempts = ledger.get("recent_attempts", [])
+        recent_attempts.append({
+            "skill_id": skill_id,
+            "confidence": confidence,
+            "evidence": evidence,
+            "timestamp": datetime.utcnow(),
+        })
+        if len(recent_attempts) > 5:
+            recent_attempts = recent_attempts[-5:]
+
+        active_skills = ledger.get("active_skills", [])
+        if skill_id and skill_id not in active_skills and len(active_skills) < 3:
+            active_skills.append(skill_id)
+
+        await self.update_child(child_id, {
+            "skill_ledger": {
+                "active_skills": active_skills,
+                "recent_attempts": recent_attempts,
+                "success_rate": success_rate,
+            }
+        })
+
     async def list_turns(self, session_id: str, limit: int = 50) -> list[Dict[str, Any]]:
         cursor = (
             self.db.turns.find({"session_id": session_id})
