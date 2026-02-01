@@ -178,6 +178,22 @@ async def get_session(session_id: str) -> SessionDocument:
     return SessionDocument(**doc)
 
 
+@router.get("/session/{session_id}/summary")
+async def get_session_summary(session_id: str) -> dict:
+    """Get session summary (redacted)."""
+    db = get_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    persistence = PersistenceService(db)
+    doc = await persistence.get_session(session_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return {
+        "session_id": session_id,
+        "summary": doc.get("summary"),
+    }
+
+
 @router.get("/session/{session_id}/turns", response_model=TurnsResponse)
 async def get_turns(session_id: str, limit: int = 50) -> TurnsResponse:
     """Get turns for a session."""
