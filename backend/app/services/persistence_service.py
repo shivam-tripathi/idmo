@@ -85,6 +85,24 @@ class PersistenceService:
         await self.db.children.update_one({"child_id": child_id}, {"$set": update})
         return await self.get_child(child_id)
 
+    async def update_memory_policy(
+        self,
+        child_id: str,
+        memory_opt_in: Optional[bool] = None,
+        retention_days: Optional[int] = None,
+        pii_redaction_version: Optional[int] = None,
+    ) -> Optional[Dict[str, Any]]:
+        update: Dict[str, Any] = {}
+        if memory_opt_in is not None:
+            update["memory_opt_in"] = memory_opt_in
+        if retention_days is not None:
+            update["retention_days"] = retention_days
+        if pii_redaction_version is not None:
+            update["pii_redaction_version"] = pii_redaction_version
+        if not update:
+            return await self.get_child(child_id)
+        return await self.update_child(child_id, update)
+
     async def ensure_session(self, session_id: str, child_id: str) -> Dict[str, Any]:
         now = datetime.utcnow()
         existing = await self.db.sessions.find_one({"session_id": session_id})

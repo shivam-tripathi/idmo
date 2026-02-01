@@ -37,6 +37,20 @@ class SkillLedgerResponse(BaseModel):
     average_level: float
 
 
+class MemoryPolicyRequest(BaseModel):
+    """Update memory policy for a child."""
+    memory_opt_in: bool | None = None
+    retention_days: int | None = Field(default=None, ge=1, le=365)
+    pii_redaction_version: int | None = Field(default=None, ge=1)
+
+
+class MemoryPolicyResponse(BaseModel):
+    child_id: str
+    memory_opt_in: bool
+    retention_days: int
+    pii_redaction_version: int
+
+
 @router.post("/create", response_model=ChildProfile)
 async def create_profile(request: CreateProfileRequest) -> ChildProfile:
     """Create a new child profile."""
@@ -142,6 +156,50 @@ async def update_skill(
         "skill_id": skill_id,
         "new_level": level
     }
+
+
+@router.get("/{child_id}/memory", response_model=MemoryPolicyResponse)
+async def get_memory_policy(child_id: str) -> MemoryPolicyResponse:
+    """Get memory policy for a child."""
+    db = get_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    persistence = PersistenceService(db)
+    doc = await persistence.get_child(child_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return MemoryPolicyResponse(
+        child_id=child_id,
+        memory_opt_in=bool(doc.get("memory_opt_in", False)),
+        retention_days=int(doc.get("retention_days", 7)),
+        pii_redaction_version=int(doc.get("pii_redaction_version", 1)),
+    )
+
+
+@router.put("/{child_id}/memory", response_model=MemoryPolicyResponse)
+async def update_memory_policy(
+    child_id: str,
+    request: MemoryPolicyRequest,
+) -> MemoryPolicyResponse:
+    """Update memory policy for a child."""
+    db = get_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    persistence = PersistenceService(db)
+    updated = await persistence.update_memory_policy(
+        child_id=child_id,
+        memory_opt_in=request.memory_opt_in,
+        retention_days=request.retention_days,
+        pii_redaction_version=request.pii_redaction_version,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return MemoryPolicyResponse(
+        child_id=child_id,
+        memory_opt_in=bool(updated.get("memory_opt_in", False)),
+        retention_days=int(updated.get("retention_days", 7)),
+        pii_redaction_version=int(updated.get("pii_redaction_version", 1)),
+    )
 
 
 @router.delete("/{child_id}")
