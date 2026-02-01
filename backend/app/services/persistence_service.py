@@ -144,7 +144,8 @@ class PersistenceService:
         retention = RetentionPolicy(days=int(child.get("retention_days", 7)))
         now = datetime.utcnow()
 
-        redacted = _redact_text(user_text)
+        store_text = bool(child.get("memory_opt_in", False))
+        redacted = _redact_text(user_text) if store_text else None
         doc = {
             "message_id": message_id,
             "session_id": session_id,
@@ -185,7 +186,14 @@ class PersistenceService:
         meta: Optional[Dict[str, Any]] = None,
     ) -> None:
         now = datetime.utcnow()
-        redacted = _redact_text(response_text)
+        # Only store redacted text if memory opt-in is enabled.
+        turn = await self.db.turns.find_one({"message_id": message_id})
+        child_id = turn.get("child_id") if turn else None
+        store_text = False
+        if child_id:
+            child = await self.ensure_child(child_id)
+            store_text = bool(child.get("memory_opt_in", False))
+        redacted = _redact_text(response_text) if store_text else None
         update = {
             "$set": {
                 "output": {
