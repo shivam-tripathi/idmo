@@ -4,6 +4,7 @@ import 'core/utils/bloc_observer.dart';
 import 'core/utils/logger.dart';
 import 'injection_container.dart';
 import 'features/characters/presentation/pages/character_selection_page.dart';
+import 'features/characters/presentation/bloc/character_bloc.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -67,7 +68,10 @@ class HomePage extends StatelessWidget {
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => const CharacterSelectionPage(childId: 'demo_child_001'),
+                    builder: (context) => BlocProvider<CharacterBloc>(
+                      create: (context) => sl<CharacterBloc>(),
+                      child: const CharacterSelectionPage(childId: 'demo_child_001'),
+                    ),
                   ),
                 );
               },
