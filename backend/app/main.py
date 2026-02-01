@@ -4,7 +4,7 @@ FastAPI Application Entry Point
 from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.api.routes import health, conversation, profile
+from app.api.routes import health, conversation, profile, admin
 from app.api.websocket import ConnectionManager, ConversationWebSocketHandler
 from app.services.claude_service import ClaudeService
 from app.services.safety_service import SafetyService
@@ -35,6 +35,7 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(conversation.router)
 app.include_router(profile.router)
+app.include_router(admin.router)
 
 # WebSocket connection manager
 connection_manager = ConnectionManager()
