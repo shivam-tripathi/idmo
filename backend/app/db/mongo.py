@@ -63,3 +63,17 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     # Children: unique child id
     await db.children.create_index([("child_id", 1)], unique=True)
 
+    # Characters: unique id, active filtering, name search, age-based queries
+    await db.characters.create_index([("id", 1)], unique=True)
+    await db.characters.create_index([("is_active", 1)])
+    await db.characters.create_index([("name", 1)])
+    await db.characters.create_index([("age_band_min", 1), ("age_band_max", 1)])
+    await db.characters.create_index([("created_at", -1)])
+
+    # Seed initial characters if collection is empty
+    logger.info("Ensuring character seed data...")
+    from app.services.character_service import character_service
+    if character_service.db is None:
+        character_service.db = db
+    await character_service.ensure_seed_data()
+

@@ -1,4 +1,5 @@
 from typing import Optional, List, Dict
+from datetime import datetime
 from pydantic import BaseModel, Field
 
 class Character(BaseModel):
@@ -27,6 +28,11 @@ class Character(BaseModel):
     # Metadata
     is_active: bool = Field(default=True)
     tags: List[str] = Field(default_factory=list)
+
+    # Timestamps
+    created_at: Optional[datetime] = Field(None, description="When the character was created")
+    updated_at: Optional[datetime] = Field(None, description="When the character was last updated")
+    deleted_at: Optional[datetime] = Field(None, description="When the character was soft-deleted")
 
 class CharacterCreate(BaseModel):
     """Schema for creating a new character."""

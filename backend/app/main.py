@@ -9,6 +9,7 @@ from app.api.websocket import ConnectionManager, ConversationWebSocketHandler
 from app.services.claude_service import ClaudeService
 from app.services.safety_service import SafetyService
 from app.services.persistence_service import PersistenceService
+from app.services.character_service import character_service
 from app.db.mongo import connect_mongo, disconnect_mongo
 from app.logger import setup_logging, get_logger
 
@@ -58,7 +59,11 @@ async def startup_event():
     claude_service = ClaudeService(settings, safety_service)
     db = await connect_mongo()
     persistence_service = PersistenceService(db) if db is not None else None
-    
+
+    # Initialize character service with database connection
+    if db is not None:
+        character_service.db = db
+
     # Initialize WebSocket handler
     ws_handler = ConversationWebSocketHandler(
         claude_service=claude_service,
@@ -66,7 +71,7 @@ async def startup_event():
         connection_manager=connection_manager,
         persistence_service=persistence_service,
     )
-    
+
     logger.info("Services initialized")
 
 
