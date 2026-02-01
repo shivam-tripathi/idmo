@@ -1,12 +1,11 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:app/core/error/failures.dart';
-import 'package:app/core/logger/logger.dart';
-import 'package:app/core/usecase/usecase.dart';
+import 'package:app/core/utils/logger.dart';
+import 'package:app/core/utils/usecase.dart';
 import '../../domain/entities/character.dart';
 import '../../domain/repositories/character_repository.dart';
 import '../../domain/usecases/get_all_characters.dart';
 import '../../domain/usecases/select_character.dart';
-import '../../../profile/domain/usecases/update_profile.dart';
 import 'character_event.dart';
 import 'character_state.dart';
 
@@ -14,7 +13,6 @@ class CharacterBloc extends Bloc<CharacterEvent, CharacterState> {
   final GetAllCharacters getAllCharacters;
   final SelectCharacter selectCharacter;
   final CharacterRepository characterRepository;
-  final UpdateProfile? updateProfile; // Optional - for updating profile with selected character
 
   List<Character> _currentCharacters = [];
   String? _selectedCharacterId;
@@ -23,7 +21,6 @@ class CharacterBloc extends Bloc<CharacterEvent, CharacterState> {
     required this.getAllCharacters,
     required this.selectCharacter,
     required this.characterRepository,
-    this.updateProfile,
   }) : super(const CharacterState.initial()) {
     on<LoadCharactersEvent>(_onLoadCharacters);
     on<SelectCharacterEvent>(_onSelectCharacter);
@@ -38,21 +35,21 @@ class CharacterBloc extends Bloc<CharacterEvent, CharacterState> {
     Emitter<CharacterState> emit,
   ) async {
     try {
-      logger.i('CharacterBloc: Loading characters');
+      AppLogger.i('CharacterBloc: Loading characters');
       emit(const CharacterState.loading());
 
-      final result = await getAllCharacters(NoParams());
+      final result = await getAllCharacters(const NoParams());
 
       result.fold(
         (failure) {
-          logger.e('CharacterBloc: Error loading characters: ${failure.message}');
+          AppLogger.e('CharacterBloc: Error loading characters: ${failure.message}');
           emit(CharacterState.error(
             message: failure.message,
             cachedCharacters: _currentCharacters.isNotEmpty ? _currentCharacters : null,
           ));
         },
         (characters) {
-          logger.i('CharacterBloc: Successfully loaded ${characters.length} characters');
+          AppLogger.i('CharacterBloc: Successfully loaded ${characters.length} characters');
           _currentCharacters = characters;
           emit(CharacterState.loaded(
             characters: characters,
@@ -61,10 +58,10 @@ class CharacterBloc extends Bloc<CharacterEvent, CharacterState> {
         },
       );
     } catch (e, stackTrace) {
-      logger.e(
+      AppLogger.e(
         'CharacterBloc: Unexpected error loading characters',
-        error: e,
-        stackTrace: stackTrace,
+        e,
+        stackTrace,
       );
       emit(CharacterState.error(
         message: 'Failed to load characters',
@@ -80,7 +77,7 @@ class CharacterBloc extends Bloc<CharacterEvent, CharacterState> {
     Emitter<CharacterState> emit,
   ) async {
     try {
-      logger.i('CharacterBloc: Selecting character ${event.characterId}');
+      AppLogger.i('CharacterBloc: Selecting character ${event.characterId}');
 
       // Emit selecting state immediately
       emit(CharacterState.selecting(
@@ -98,7 +95,7 @@ class CharacterBloc extends Bloc<CharacterEvent, CharacterState> {
 
       await result.fold(
         (failure) async {
-          logger.e('CharacterBloc: Character validation failed: ${failure.message}');
+          AppLogger.e('CharacterBloc: Character validation failed: ${failure.message}');
           emit(CharacterState.error(
             message: 'Character not found or inactive',
             cachedCharacters: _currentCharacters,
@@ -113,7 +110,7 @@ class CharacterBloc extends Bloc<CharacterEvent, CharacterState> {
 
           _selectedCharacterId = event.characterId;
 
-          logger.i('CharacterBloc: Successfully selected character ${selectedCharacter.name}');
+          AppLogger.i('CharacterBloc: Successfully selected character ${selectedCharacter.name}');
 
           // Emit selected state
           emit(CharacterState.selected(
@@ -123,10 +120,10 @@ class CharacterBloc extends Bloc<CharacterEvent, CharacterState> {
         },
       );
     } catch (e, stackTrace) {
-      logger.e(
+      AppLogger.e(
         'CharacterBloc: Unexpected error selecting character',
-        error: e,
-        stackTrace: stackTrace,
+        e,
+        stackTrace,
       );
       emit(CharacterState.error(
         message: 'Failed to select character',
@@ -142,7 +139,7 @@ class CharacterBloc extends Bloc<CharacterEvent, CharacterState> {
     Emitter<CharacterState> emit,
   ) async {
     try {
-      logger.i('CharacterBloc: Refreshing characters from backend');
+      AppLogger.i('CharacterBloc: Refreshing characters from backend');
       emit(const CharacterState.loading());
 
       // Get fresh data from remote (bypasses cache)
@@ -150,14 +147,14 @@ class CharacterBloc extends Bloc<CharacterEvent, CharacterState> {
 
       result.fold(
         (failure) {
-          logger.e('CharacterBloc: Error refreshing characters: ${failure.message}');
+          AppLogger.e('CharacterBloc: Error refreshing characters: ${failure.message}');
           emit(CharacterState.error(
             message: failure.message,
             cachedCharacters: _currentCharacters.isNotEmpty ? _currentCharacters : null,
           ));
         },
         (characters) {
-          logger.i('CharacterBloc: Successfully refreshed ${characters.length} characters');
+          AppLogger.i('CharacterBloc: Successfully refreshed ${characters.length} characters');
           _currentCharacters = characters;
           emit(CharacterState.loaded(
             characters: characters,
@@ -166,10 +163,10 @@ class CharacterBloc extends Bloc<CharacterEvent, CharacterState> {
         },
       );
     } catch (e, stackTrace) {
-      logger.e(
+      AppLogger.e(
         'CharacterBloc: Unexpected error refreshing characters',
-        error: e,
-        stackTrace: stackTrace,
+        e,
+        stackTrace,
       );
       emit(CharacterState.error(
         message: 'Failed to refresh characters',
@@ -183,7 +180,7 @@ class CharacterBloc extends Bloc<CharacterEvent, CharacterState> {
     ClearSelectionEvent event,
     Emitter<CharacterState> emit,
   ) async {
-    logger.i('CharacterBloc: Clearing character selection');
+    AppLogger.i('CharacterBloc: Clearing character selection');
     _selectedCharacterId = null;
     emit(CharacterState.loaded(
       characters: _currentCharacters,

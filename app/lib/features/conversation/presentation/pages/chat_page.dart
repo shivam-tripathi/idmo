@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:lucide_react/lucide_react.dart';
 import '../../../../injection_container.dart';
 import '../../domain/entities/message.dart';
 import '../bloc/conversation_bloc.dart';
 import '../bloc/conversation_event.dart';
 import '../bloc/conversation_state.dart';
+import '../../../characters/domain/entities/character.dart';
 import '../../../characters/presentation/pages/character_selection_page.dart';
 
 /// Immersive, voice-first chat screen for student experience
@@ -108,7 +108,7 @@ class ChatPage extends StatelessWidget {
     return Colors.indigo;
   }
 
-  Widget _buildHeader(BuildContext context, dynamic character) {
+  Widget _buildHeader(BuildContext context, Character character) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
@@ -149,7 +149,7 @@ class ChatPage extends StatelessWidget {
 
   Widget _buildImmersiveContent(
     BuildContext context, {
-    required dynamic character,
+    required Character character,
     required List<Message> messages,
     required String? streamingText,
     required bool isLoading,

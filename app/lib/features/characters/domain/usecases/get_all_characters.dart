@@ -1,6 +1,6 @@
 import 'package:dartz/dartz.dart';
 import 'package:app/core/error/failures.dart';
-import 'package:app/core/usecase/usecase.dart';
+import 'package:app/core/utils/usecase.dart';
 import '../entities/character.dart';
 import '../repositories/character_repository.dart';
 

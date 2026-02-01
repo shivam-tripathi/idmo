@@ -1,8 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:app/core/error/failures.dart';
-import 'package:app/core/usecase/usecase.dart';
+import 'package:app/core/utils/usecase.dart';
 import '../repositories/character_repository.dart';
-import '../../presentation/bloc/character_bloc.dart';
 
 class SelectCharacter implements UseCase<bool, SelectCharacterParams> {
   final CharacterRepository characterRepository;

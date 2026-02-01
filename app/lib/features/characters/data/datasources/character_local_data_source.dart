@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:app/core/logger/logger.dart';
+import 'package:app/core/utils/logger.dart';
 import '../models/character_model.dart';
 
 abstract class CharacterLocalDataSource {
@@ -28,7 +28,7 @@ class CharacterLocalDataSourceImpl implements CharacterLocalDataSource {
   @override
   Future<void> cacheCharacters(List<CharacterModel> characters) async {
     try {
-      logger.i('CharacterLocalDataSource: Caching ${characters.length} characters');
+      AppLogger.i('CharacterLocalDataSource: Caching ${characters.length} characters');
 
       final jsonList = characters.map((char) => jsonEncode(char.toJson())).toList();
       await sharedPreferences.setStringList(_charactersKey, jsonList);
@@ -39,12 +39,12 @@ class CharacterLocalDataSourceImpl implements CharacterLocalDataSource {
         DateTime.now().toIso8601String(),
       );
 
-      logger.i('CharacterLocalDataSource: Successfully cached characters');
+      AppLogger.i('CharacterLocalDataSource: Successfully cached characters');
     } catch (e, stackTrace) {
-      logger.e(
+      AppLogger.e(
         'CharacterLocalDataSource: Error caching characters',
-        error: e,
-        stackTrace: stackTrace,
+        e,
+        stackTrace,
       );
       rethrow;
     }
@@ -53,12 +53,12 @@ class CharacterLocalDataSourceImpl implements CharacterLocalDataSource {
   @override
   Future<List<CharacterModel>> getCachedCharacters() async {
     try {
-      logger.i('CharacterLocalDataSource: Retrieving cached characters');
+      AppLogger.i('CharacterLocalDataSource: Retrieving cached characters');
 
       final jsonList = sharedPreferences.getStringList(_charactersKey);
 
       if (jsonList == null || jsonList.isEmpty) {
-        logger.w('CharacterLocalDataSource: No cached characters found');
+        AppLogger.w('CharacterLocalDataSource: No cached characters found');
         return [];
       }
 
@@ -68,13 +68,13 @@ class CharacterLocalDataSourceImpl implements CharacterLocalDataSource {
               ))
           .toList();
 
-      logger.i('CharacterLocalDataSource: Retrieved ${characters.length} cached characters');
+      AppLogger.i('CharacterLocalDataSource: Retrieved ${characters.length} cached characters');
       return characters;
     } catch (e, stackTrace) {
-      logger.e(
+      AppLogger.e(
         'CharacterLocalDataSource: Error retrieving cached characters',
-        error: e,
-        stackTrace: stackTrace,
+        e,
+        stackTrace,
       );
       rethrow;
     }
@@ -89,10 +89,10 @@ class CharacterLocalDataSourceImpl implements CharacterLocalDataSource {
       }
       return DateTime.parse(timestamp);
     } catch (e, stackTrace) {
-      logger.e(
+      AppLogger.e(
         'CharacterLocalDataSource: Error getting last update timestamp',
-        error: e,
-        stackTrace: stackTrace,
+        e,
+        stackTrace,
       );
       return null;
     }
@@ -101,15 +101,15 @@ class CharacterLocalDataSourceImpl implements CharacterLocalDataSource {
   @override
   Future<void> clearCache() async {
     try {
-      logger.i('CharacterLocalDataSource: Clearing cache');
+      AppLogger.i('CharacterLocalDataSource: Clearing cache');
       await sharedPreferences.remove(_charactersKey);
       await sharedPreferences.remove(_lastUpdateKey);
-      logger.i('CharacterLocalDataSource: Cache cleared');
+      AppLogger.i('CharacterLocalDataSource: Cache cleared');
     } catch (e, stackTrace) {
-      logger.e(
+      AppLogger.e(
         'CharacterLocalDataSource: Error clearing cache',
-        error: e,
-        stackTrace: stackTrace,
+        e,
+        stackTrace,
       );
       rethrow;
     }

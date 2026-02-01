@@ -1,7 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:app/core/error/failures.dart';
 import 'package:app/core/error/exceptions.dart';
-import 'package:app/core/logger/logger.dart';
+import 'package:app/core/utils/logger.dart';
 import 'package:app/core/network/network_info.dart';
 import '../../domain/entities/character.dart';
 import '../../domain/repositories/character_repository.dart';
@@ -26,38 +26,38 @@ class CharacterRepositoryImpl implements CharacterRepository {
   Future<Either<Failure, List<Character>>> getAllCharacters() async {
     if (await networkInfo.isConnected) {
       try {
-        logger.i('CharacterRepositoryImpl: Fetching characters from remote');
+        AppLogger.i('CharacterRepositoryImpl: Fetching characters from remote');
 
         final remoteCharacters = await remoteDataSource.getAllCharacters();
         await localDataSource.cacheCharacters(remoteCharacters);
 
         final characters = remoteCharacters.map((model) => model.toDomain()).toList();
 
-        logger.i('CharacterRepositoryImpl: Successfully fetched ${characters.length} characters');
+        AppLogger.i('CharacterRepositoryImpl: Successfully fetched ${characters.length} characters');
         return Right(characters);
       } on ServerException catch (e) {
-        logger.e('CharacterRepositoryImpl: Server error fetching characters', error: e);
+        AppLogger.e('CharacterRepositoryImpl: Server error fetching characters', e);
         return Left(ServerFailure(e.message));
       } on NetworkException catch (e) {
-        logger.e('CharacterRepositoryImpl: Network error fetching characters', error: e);
+        AppLogger.e('CharacterRepositoryImpl: Network error fetching characters', e);
         return Left(NetworkFailure(e.message));
       }
     } else {
       try {
-        logger.i('CharacterRepositoryImpl: Offline - fetching from cache');
+        AppLogger.i('CharacterRepositoryImpl: Offline - fetching from cache');
 
         final cachedCharacters = await localDataSource.getCachedCharacters();
         final characters = cachedCharacters.map((model) => model.toDomain()).toList();
 
         if (characters.isEmpty) {
-          logger.w('CharacterRepositoryImpl: No cached characters available');
+          AppLogger.w('CharacterRepositoryImpl: No cached characters available');
           return Left(CacheFailure('No cached characters available'));
         }
 
-        logger.i('CharacterRepositoryImpl: Retrieved ${characters.length} characters from cache');
+        AppLogger.i('CharacterRepositoryImpl: Retrieved ${characters.length} characters from cache');
         return Right(characters);
       } catch (e) {
-        logger.e('CharacterRepositoryImpl: Error retrieving cached characters', error: e);
+        AppLogger.e('CharacterRepositoryImpl: Error retrieving cached characters', e);
         return Left(CacheFailure('Error retrieving cached characters'));
       }
     }
@@ -67,23 +67,23 @@ class CharacterRepositoryImpl implements CharacterRepository {
   Future<Either<Failure, Character>> getCharacterById(String characterId) async {
     if (await networkInfo.isConnected) {
       try {
-        logger.i('CharacterRepositoryImpl: Fetching character $characterId from remote');
+        AppLogger.i('CharacterRepositoryImpl: Fetching character $characterId from remote');
 
         final remoteCharacter = await remoteDataSource.getCharacterById(characterId);
         final character = remoteCharacter.toDomain();
 
-        logger.i('CharacterRepositoryImpl: Successfully fetched character ${character.name}');
+        AppLogger.i('CharacterRepositoryImpl: Successfully fetched character ${character.name}');
         return Right(character);
       } on ServerException catch (e) {
-        logger.e('CharacterRepositoryImpl: Server error fetching character', error: e);
+        AppLogger.e('CharacterRepositoryImpl: Server error fetching character', e);
         return Left(ServerFailure(e.message));
       } on NetworkException catch (e) {
-        logger.e('CharacterRepositoryImpl: Network error fetching character', error: e);
+        AppLogger.e('CharacterRepositoryImpl: Network error fetching character', e);
         return Left(NetworkFailure(e.message));
       }
     } else {
       try {
-        logger.i('CharacterRepositoryImpl: Offline - fetching character from cache');
+        AppLogger.i('CharacterRepositoryImpl: Offline - fetching character from cache');
 
         final cachedCharacters = await localDataSource.getCachedCharacters();
         final character = cachedCharacters.firstWhere(
@@ -91,10 +91,10 @@ class CharacterRepositoryImpl implements CharacterRepository {
           orElse: () => throw Exception('Character not found in cache'),
         );
 
-        logger.i('CharacterRepositoryImpl: Retrieved character from cache');
+        AppLogger.i('CharacterRepositoryImpl: Retrieved character from cache');
         return Right(character.toDomain());
       } catch (e) {
-        logger.e('CharacterRepositoryImpl: Error retrieving cached character', error: e);
+        AppLogger.e('CharacterRepositoryImpl: Error retrieving cached character', e);
         return Left(CacheFailure('Character not found'));
       }
     }
@@ -106,17 +106,17 @@ class CharacterRepositoryImpl implements CharacterRepository {
       final lastUpdate = await localDataSource.getLastCharacterUpdate();
 
       if (lastUpdate == null) {
-        logger.i('CharacterRepositoryImpl: No cache available');
+        AppLogger.i('CharacterRepositoryImpl: No cache available');
         return const Right(false);
       }
 
       final now = DateTime.now();
       final isValid = now.difference(lastUpdate) < cacheTTL;
 
-      logger.i('CharacterRepositoryImpl: Cache valid: $isValid');
+      AppLogger.i('CharacterRepositoryImpl: Cache valid: $isValid');
       return Right(isValid);
     } catch (e) {
-      logger.e('CharacterRepositoryImpl: Error checking cache validity', error: e);
+      AppLogger.e('CharacterRepositoryImpl: Error checking cache validity', e);
       return Left(CacheFailure('Error checking cache validity'));
     }
   }
