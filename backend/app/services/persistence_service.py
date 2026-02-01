@@ -16,11 +16,17 @@ logger = get_logger(__name__)
 
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _PHONE_RE = re.compile(r"(\+?\d[\d\s().-]{7,}\d)")
+_ADDRESS_RE = re.compile(r"\b\d{1,5}\s+[A-Za-z0-9\s]{2,20}\s+(Street|St|Avenue|Ave|Road|Rd|Lane|Ln|Drive|Dr|Boulevard|Blvd)\b", re.IGNORECASE)
+_SCHOOL_RE = re.compile(r"\b[A-Z][A-Za-z0-9\s]{1,30}\s+(Elementary|Middle|High|Primary|Secondary)\s+School\b", re.IGNORECASE)
+_CITY_RE = re.compile(r"\b(?:in|at|from)\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\b")
 
 
 def _redact_text(text: str) -> str:
     text = _EMAIL_RE.sub("[REDACTED_EMAIL]", text)
     text = _PHONE_RE.sub("[REDACTED_PHONE]", text)
+    text = _ADDRESS_RE.sub("[REDACTED_ADDRESS]", text)
+    text = _SCHOOL_RE.sub("[REDACTED_SCHOOL]", text)
+    text = _CITY_RE.sub("[REDACTED_LOCATION]", text)
     return text
 
 
