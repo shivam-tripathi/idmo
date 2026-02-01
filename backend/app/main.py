@@ -8,6 +8,11 @@ from app.api.routes import health, conversation, profile
 from app.api.websocket import ConnectionManager, ConversationWebSocketHandler
 from app.services.claude_service import ClaudeService
 from app.services.safety_service import SafetyService
+from app.logger import setup_logging, get_logger
+
+# Initialize logging
+setup_logging()
+logger = get_logger(__name__)
 
 app = FastAPI(
     title="IDMO Backend API",
@@ -39,11 +44,11 @@ async def startup_event():
     """Initialize services on startup"""
     global ws_handler
     
-    print(f"Starting IDMO Backend on {settings.api_host}:{settings.api_port}")
+    logger.info(f"Starting IDMO Backend on {settings.api_host}:{settings.api_port}")
     if settings.use_ollama:
-        print(f"🦙 Using Ollama at {settings.ollama_base_url} with model {settings.ollama_model}")
+        logger.info(f"🦙 Using Ollama at {settings.ollama_base_url} with model {settings.ollama_model}")
     else:
-        print(f"🤖 Using Anthropic API with model {settings.anthropic_model}")
+        logger.info(f"🤖 Using Anthropic API with model {settings.anthropic_model}")
     
     # Initialize services
     safety_service = SafetyService()
@@ -56,13 +61,13 @@ async def startup_event():
         connection_manager=connection_manager
     )
     
-    print("[STARTUP] Services initialized")
+    logger.info("Services initialized")
 
 
 @app.on_event("shutdown")
 async def shutdown_event():
     """Cleanup on shutdown"""
-    print("Shutting down IDMO Backend")
+    logger.info("Shutting down IDMO Backend")
 
 
 @app.websocket("/ws/conversation/{session_id}")

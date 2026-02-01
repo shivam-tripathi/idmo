@@ -5,6 +5,9 @@ from typing import Dict, Any, Optional, List
 from datetime import datetime
 
 from app.schemas import ChildProfile, SafetyFlags
+from app.logger import get_logger
+
+logger = get_logger(__name__)
 
 
 class SafetyService:
@@ -42,6 +45,7 @@ class SafetyService:
         Returns:
             Dict with keys: block (bool), message (str), severity (str)
         """
+        logger.debug(f"Running pre_message_check")
         result = {
             "block": False,
             "message": "",
@@ -51,6 +55,7 @@ class SafetyService:
         
         # Check for PII in child's message
         if self._contains_pii(message):
+            logger.info(f"PII detected in pre_message_check")
             result["pii_detected"] = True
             result["block"] = False  # Don't block, but flag for logging
             result["severity"] = "low"
@@ -58,6 +63,7 @@ class SafetyService:
         
         # Check for explicit inappropriate content
         if self._contains_inappropriate_content(message):
+            logger.warning(f"Inappropriate content detected in pre_message_check")
             result["block"] = True
             result["severity"] = "high"
             result["message"] = "Message contains inappropriate content"
@@ -74,6 +80,7 @@ class SafetyService:
         Returns:
             Dict with safety assessment
         """
+        logger.debug(f"Running post_message_check")
         result = {
             "approved": True,
             "requires_parent_notification": False,
@@ -84,12 +91,14 @@ class SafetyService:
         
         # Check for PII leakage in response
         if self._contains_pii(response_text):
+            logger.error(f"PII LEAKAGE DETECTED in assistant response!")
             result["issues"].append("pii_in_response")
             result["requires_parent_notification"] = True
             result["severity"] = "high"
         
         # Check for inappropriate content
         if self._contains_inappropriate_content(response_text):
+            logger.error(f"INAPPROPRIATE CONTENT DETECTED in assistant response!")
             result["issues"].append("inappropriate_content")
             result["approved"] = False
             result["redirect_needed"] = True

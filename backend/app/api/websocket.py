@@ -8,6 +8,9 @@ from datetime import datetime
 from app.services.claude_service import ClaudeService
 from app.services.safety_service import SafetyService
 from app.schemas import ChildProfile
+from app.logger import get_logger
+
+logger = get_logger(__name__)
 
 
 class ConnectionManager:
@@ -20,13 +23,13 @@ class ConnectionManager:
         """Accept new WebSocket connection."""
         await websocket.accept()
         self.active_connections[session_id] = websocket
-        print(f"[WS] Client connected: {session_id}")
+        logger.info(f"WebSocket client connected: session_id={session_id}")
     
     def disconnect(self, session_id: str):
         """Remove connection."""
         if session_id in self.active_connections:
             del self.active_connections[session_id]
-            print(f"[WS] Client disconnected: {session_id}")
+            logger.info(f"WebSocket client disconnected: session_id={session_id}")
     
     async def send_json(self, session_id: str, data: dict):
         """Send JSON data to specific session."""
@@ -36,6 +39,7 @@ class ConnectionManager:
     
     async def broadcast(self, data: dict):
         """Broadcast to all connected clients."""
+        logger.debug(f"Broadcasting message to {len(self.active_connections)} clients")
         for websocket in self.active_connections.values():
             await websocket.send_json(data)
 
@@ -79,6 +83,7 @@ class ConversationWebSocketHandler:
                 data = await websocket.receive_json()
                 
                 message_type = data.get("type")
+                logger.debug(f"Received message from session_id={session_id}, type={message_type}")
                 
                 if message_type == "message":
                     # Handle incoming message
@@ -89,6 +94,7 @@ class ConversationWebSocketHandler:
                     await websocket.send_json({"type": "pong"})
                 
                 else:
+                    logger.warning(f"Unknown message type received: {message_type} from session_id={session_id}")
                     await websocket.send_json({
                         "type": "error",
                         "message": f"Unknown message type: {message_type}"
@@ -97,10 +103,11 @@ class ConversationWebSocketHandler:
         except WebSocketDisconnect:
             self.connection_manager.disconnect(session_id)
         except Exception as e:
-            print(f"[WS ERROR] {str(e)}")
+            logger.exception(f"Unexpected error in handle_connection for session_id={session_id}")
             await websocket.send_json({
                 "type": "error",
-                "message": f"Internal error: {str(e)}"
+                "message": f"Unexpected error: {str(e)}",
+                "error_type": "internal_error"
             })
             self.connection_manager.disconnect(session_id)
     
@@ -114,11 +121,14 @@ class ConversationWebSocketHandler:
         user_message = data.get("content", "")
         
         if not user_message.strip():
+            logger.warning(f"Empty message received from session_id={session_id}")
             await self.connection_manager.send_json(session_id, {
                 "type": "error",
                 "message": "Empty message"
             })
             return
+        
+        logger.info(f"Processing message for session_id={session_id}, child_id={child_id}")
         
         # Get session state
         session = self.sessions.get(session_id, {})
@@ -134,6 +144,7 @@ class ConversationWebSocketHandler:
         })
         
         # Stream response from Claude
+        logger.debug(f"Requesting stream from ClaudeService for session_id={session_id}")
         async for chunk in self.claude_service.stream_conversation(
             child_id=child_id,
             user_message=user_message,
@@ -151,6 +162,8 @@ class ConversationWebSocketHandler:
                 response = chunk_data.get("response", {})
                 response_text = response.get("response_text", "")
                 
+                logger.info(f"Completed response for session_id={session_id}, child_id={child_id}")
+                
                 conversation_history.append({
                     "role": "assistant",
                     "content": response_text
@@ -166,4 +179,4 @@ class ConversationWebSocketHandler:
                     if skill_attempted:
                         # Run assessment asynchronously (don't await)
                         # In production, use background task queue
-                        print(f"[ASSESSMENT] Triggering for skill: {skill_attempted.get('skill_id')}")
+                        logger.info(f"Triggering assessment for skill: {skill_attempted.get('skill_id')} in session: {session_id}")

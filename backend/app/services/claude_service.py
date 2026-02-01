@@ -2,6 +2,7 @@
 
 import json
 import asyncio
+import httpx
 from typing import AsyncGenerator, Optional, Dict, Any, List
 from anthropic import Anthropic, AsyncAnthropic
 import anthropic
@@ -10,6 +11,9 @@ from pydantic import ValidationError
 from app.config import Settings
 from app.schemas import AgentResponse, ChildProfile, SafetyFlags
 from app.services.safety_service import SafetyService
+from app.logger import get_logger
+
+logger = get_logger(__name__)
 
 
 class ClaudeService:
@@ -24,9 +28,9 @@ class ClaudeService:
         
         if settings.use_ollama:
             client_kwargs["base_url"] = settings.ollama_base_url
-            print(f"🦙 Using Ollama at {settings.ollama_base_url} with model {settings.ollama_model}")
+            logger.info(f"🦙 Initializing ClaudeService with Ollama at {settings.ollama_base_url}")
         else:
-            print(f"☁️  Using Anthropic API with model {settings.anthropic_model}")
+            logger.info(f"☁️  Initializing ClaudeService with Anthropic API")
         
         self.client = AsyncAnthropic(**client_kwargs)
         self.max_tokens = 1024
@@ -52,13 +56,17 @@ class ClaudeService:
         Yields:
             JSON strings containing AgentResponse chunks or status updates
         """
+        logger.info(f"Starting stream_conversation for child_id: {child_id}")
+        
         # Build system prompt
         if system_prompt is None:
             system_prompt = await self._build_system_prompt(child_profile)
         
         # Pre-tool use safety check (simple for now)
+        logger.debug(f"Running pre-message safety check for child_id: {child_id}")
         safety_check = await self.safety_service.pre_message_check(user_message, child_profile)
         if safety_check.get("block", False):
+            logger.warning(f"Safety block triggered for child_id: {child_id}: {safety_check.get('message')}")
             # Yield error message
             error_response = {
                 "type": "safety_block",
@@ -78,65 +86,85 @@ class ClaudeService:
         structured_output_instruction = self._get_structured_output_instruction()
         
         try:
-            # Stream from Claude API
-            async with self.client.messages.stream(
-                model=self.settings.model_name,
-                max_tokens=self.max_tokens,
-                temperature=self.temperature,
-                system=system_prompt,
-                messages=messages,
-            ) as stream:
-                accumulated_text = ""
-                
-                async for text in stream.text_stream:
+            logger.debug(f"Calling API (model: {self.settings.model_name}, ollama: {self.settings.use_ollama})")
+            
+            accumulated_text = ""
+            
+            # Use different streaming approach for Ollama vs Anthropic
+            if self.settings.use_ollama:
+                # Use Ollama's native chat API for streaming (avoids SDK compatibility issues)
+                async for text in self._stream_ollama(system_prompt, messages):
                     accumulated_text += text
-                    # Yield content delta for real-time display
                     yield json.dumps({
                         "type": "content_delta",
                         "delta": text,
                         "accumulated": accumulated_text
                     })
+            else:
+                # Use Anthropic SDK streaming for official API
+                async with self.client.messages.stream(
+                    model=self.settings.model_name,
+                    max_tokens=self.max_tokens,
+                    temperature=self.temperature,
+                    system=system_prompt,
+                    messages=messages,
+                ) as stream:
+                    async for text in stream.text_stream:
+                        accumulated_text += text
+                        yield json.dumps({
+                            "type": "content_delta",
+                            "delta": text,
+                            "accumulated": accumulated_text
+                        })
+            
+            logger.debug(f"Stream finished for child_id: {child_id}, parsing response")
+            
+            # Parse structured output from accumulated text
+            try:
+                agent_response = self._parse_structured_response(
+                    accumulated_text,
+                    child_profile
+                )
                 
-                # Parse structured output from accumulated text
-                try:
-                    agent_response = self._parse_structured_response(
-                        accumulated_text,
-                        child_profile
-                    )
-                    
-                    # Post-tool use safety check
-                    post_safety = await self.safety_service.post_message_check(
-                        agent_response.response_text,
-                        child_profile
-                    )
-                    
-                    # Update safety flags
-                    if post_safety.get("requires_parent_notification"):
-                        agent_response.safety_flags.requires_parent_notification = True
-                        agent_response.safety_flags.severity = post_safety.get("severity", "low")
-                    
-                    # Yield complete structured response
-                    yield json.dumps({
-                        "type": "complete",
-                        "response": agent_response.model_dump(mode="json")
-                    })
-                    
-                except ValidationError as e:
-                    # Fallback response if parsing fails
-                    yield json.dumps({
-                        "type": "parse_error",
-                        "message": "Failed to parse structured output",
-                        "error": str(e),
-                        "raw_response": accumulated_text
+                logger.debug(f"Response parsed successfully for child_id: {child_id}")
+                
+                # Post-tool use safety check
+                post_safety = await self.safety_service.post_message_check(
+                    agent_response.response_text,
+                    child_profile
+                )
+                
+                # Update safety flags
+                if post_safety.get("requires_parent_notification"):
+                    logger.warning(f"Post-message safety flag triggered for child_id: {child_id}")
+                    agent_response.safety_flags.requires_parent_notification = True
+                    agent_response.safety_flags.severity = post_safety.get("severity", "low")
+                
+                # Yield complete structured response
+                yield json.dumps({
+                    "type": "complete",
+                    "response": agent_response.model_dump(mode="json")
+                })
+                
+            except ValidationError as e:
+                logger.error(f"Validation error parsing response for child_id {child_id}: {str(e)}")
+                # Fallback response if parsing fails
+                yield json.dumps({
+                    "type": "parse_error",
+                    "message": "Failed to parse structured output",
+                    "error": str(e),
+                    "raw_response": accumulated_text
                     })
                 
         except anthropic.APIError as e:
+            logger.error(f"Anthropic API error for child_id {child_id}: {str(e)}")
             yield json.dumps({
                 "type": "error",
                 "message": f"Claude API error: {str(e)}",
                 "error_type": "api_error"
             })
         except Exception as e:
+            logger.exception(f"Unexpected error in stream_conversation for child_id {child_id}")
             yield json.dumps({
                 "type": "error",
                 "message": f"Unexpected error: {str(e)}",
@@ -192,6 +220,48 @@ You MUST respond with JSON in this exact format:
     def _get_structured_output_instruction(self) -> str:
         """Get instruction for structured output format."""
         return "\n\nIMPORTANT: Respond ONLY with valid JSON matching the AgentResponse schema."
+    
+    async def _stream_ollama(
+        self,
+        system_prompt: str,
+        messages: List[Dict[str, str]]
+    ) -> AsyncGenerator[str, None]:
+        """Stream from Ollama's native chat API.
+        
+        This bypasses the Anthropic SDK's streaming which has compatibility issues
+        with Ollama's response format.
+        """
+        url = f"{self.settings.ollama_base_url}/api/chat"
+        
+        # Convert messages to Ollama format
+        ollama_messages = []
+        if system_prompt:
+            ollama_messages.append({"role": "system", "content": system_prompt})
+        ollama_messages.extend(messages)
+        
+        payload = {
+            "model": self.settings.ollama_model,
+            "messages": ollama_messages,
+            "stream": True,
+            "options": {
+                "temperature": self.temperature,
+                "num_predict": self.max_tokens,
+            }
+        }
+        
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            async with client.stream("POST", url, json=payload) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if line:
+                        try:
+                            data = json.loads(line)
+                            if "message" in data and "content" in data["message"]:
+                                content = data["message"]["content"]
+                                if content:
+                                    yield content
+                        except json.JSONDecodeError:
+                            continue
     
     def _parse_structured_response(
         self,

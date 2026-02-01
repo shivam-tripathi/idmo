@@ -5,6 +5,9 @@ from datetime import datetime
 from enum import Enum
 
 from app.schemas import ChildProfile, SkillLedgerEntry
+from app.logger import get_logger
+
+logger = get_logger(__name__)
 
 
 class NotificationPriority(str, Enum):
@@ -234,9 +237,8 @@ class MCPTools:
         }
         
         # Log notification
-        print(f"[NOTIFICATION] {priority.upper()}: {title}")
-        print(f"  Child: {child_id}")
-        print(f"  Message: {message}")
+        logger.info(f"NOTIFICATION: {priority.upper()}: {title} for child: {child_id}")
+        logger.debug(f"  Notification body: {message}")
         
         return {
             "success": True,
@@ -290,7 +292,8 @@ class MCPTools:
         }
         
         # In production, store in time-series database (InfluxDB, TimescaleDB)
-        print(f"[LOG] {interaction_type}: Session {session_id}")
+        logger.info(f"AUDIT LOG: {interaction_type}: Session {session_id}")
+        logger.debug(f"  Log metadata: {metadata}")
         
         return {
             "success": True,

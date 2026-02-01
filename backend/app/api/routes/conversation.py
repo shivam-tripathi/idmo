@@ -7,7 +7,9 @@ from pydantic import BaseModel, Field
 from app.services.claude_service import ClaudeService
 from app.services.safety_service import SafetyService
 from app.schemas import AgentResponse, ChildProfile
+from app.logger import get_logger
 
+logger = get_logger(__name__)
 
 router = APIRouter(prefix="/api/v1/conversation", tags=["conversation"])
 
@@ -53,6 +55,7 @@ async def send_message(
     
     For real-time streaming, use WebSocket endpoint instead.
     """
+    logger.info(f"Received non-streaming message request for child_id: {request.child_id}")
     try:
         # TODO: Load conversation history from database
         conversation_history = []
@@ -76,11 +79,13 @@ async def send_message(
                 break
         
         if not response_data:
+            logger.error(f"Failed to get response from Claude for child_id: {request.child_id}")
             raise HTTPException(status_code=500, detail="Failed to get response from Claude")
         
         return AgentResponse(**response_data)
     
     except Exception as e:
+        logger.exception(f"Error in send_message for child_id: {request.child_id}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -91,6 +96,7 @@ async def get_conversation_history(
     limit: int = 50
 ) -> ConversationHistoryResponse:
     """Get conversation history for a session."""
+    logger.debug(f"Getting conversation history for session_id: {session_id}")
     # TODO: Load from database
     return ConversationHistoryResponse(
         session_id=session_id,
@@ -102,6 +108,7 @@ async def get_conversation_history(
 @router.post("/session/create")
 async def create_session(child_id: str) -> dict:
     """Create a new conversation session."""
+    logger.info(f"Creating new session for child_id: {child_id}")
     import uuid
     session_id = str(uuid.uuid4())
     

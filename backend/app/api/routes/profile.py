@@ -6,7 +6,9 @@ from pydantic import BaseModel, Field
 from datetime import datetime
 
 from app.schemas import ChildProfile, SkillLedgerEntry
+from app.logger import get_logger
 
+logger = get_logger(__name__)
 
 router = APIRouter(prefix="/api/v1/profile", tags=["profile"])
 
@@ -36,6 +38,7 @@ class SkillLedgerResponse(BaseModel):
 @router.post("/create", response_model=ChildProfile)
 async def create_profile(request: CreateProfileRequest) -> ChildProfile:
     """Create a new child profile."""
+    logger.info(f"Creating new profile for child_id: {request.child_id}")
     # TODO: Check if profile already exists
     # TODO: Store in database
     
@@ -55,6 +58,7 @@ async def create_profile(request: CreateProfileRequest) -> ChildProfile:
 @router.get("/{child_id}", response_model=ChildProfile)
 async def get_profile(child_id: str) -> ChildProfile:
     """Get child profile by ID."""
+    logger.debug(f"Getting profile for child_id: {child_id}")
     # TODO: Load from database
     raise HTTPException(status_code=404, detail="Profile not found")
 
@@ -62,6 +66,7 @@ async def get_profile(child_id: str) -> ChildProfile:
 @router.put("/{child_id}/interests")
 async def update_interests(child_id: str, request: UpdateInterestsRequest) -> dict:
     """Update child's interests."""
+    logger.info(f"Updating interests for child_id: {child_id}")
     # TODO: Load profile, update, save
     return {
         "success": True,
