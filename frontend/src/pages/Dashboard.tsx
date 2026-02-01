@@ -6,7 +6,8 @@ import { Modal } from '@/components/ui/Modal';
 import { CharacterForm } from '@/components/characters/CharacterForm';
 import { CharacterList } from '@/components/characters/CharacterList';
 import { CharacterSearch } from '@/components/characters/CharacterSearch';
-import { CharacterFilters, CharacterFiltersState } from '@/components/characters/CharacterFilters';
+import { CharacterFilters } from '@/components/characters/CharacterFilters';
+import type { CharacterFiltersState } from '@/components/characters/CharacterFilters';
 import { useCharacters } from '@/hooks/useCharacters';
 
 const Dashboard: React.FC = () => {
