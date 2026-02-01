@@ -65,3 +65,29 @@ export const GREETING_MESSAGE_MAX = 200;
 
 // Toast duration (ms)
 export const TOAST_DURATION = 4000;
+
+// Initial state for character filters
+export const initialFilters = {
+  search: '',
+  activeOnly: false,
+  minEnergy: 1,
+  maxEnergy: 10,
+  tags: [],
+};
+
+// Initial state for character form
+export const initialFormData = {
+  name: '',
+  description: '',
+  persona_prompt: '',
+  greeting_message: '',
+  avatar_url: '',
+  voice_id: 'en-US-Neural2-A',
+  age_band_min: 6,
+  age_band_max: 10,
+  base_energy_level: 7,
+  specialized_interests: [],
+  preferred_skills: [],
+  is_active: true,
+  tags: [],
+};

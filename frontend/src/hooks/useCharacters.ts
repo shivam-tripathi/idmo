@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { characterService } from '@/services/api';
 import type { Character, CharacterFormData } from '@/services/api';
-import { initialFilters } from '@/lib/constants';
 
 interface UseCharactersReturn {
   characters: Character[];
