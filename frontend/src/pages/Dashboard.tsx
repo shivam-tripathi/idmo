@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Plus } from 'lucide-react';
-import { Character, CharacterFormData } from '@/services/api';
+import type { Character, CharacterFormData } from '@/services/api';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { CharacterForm } from '@/components/characters/CharacterForm';

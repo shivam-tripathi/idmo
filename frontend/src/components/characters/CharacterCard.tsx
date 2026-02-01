@@ -1,6 +1,6 @@
 import React from 'react';
-import { Edit2, Trash2, Check } from 'lucide-react';
-import { Character } from '@/services/api';
+import { Edit2, Trash2, User, Activity, Brain, Star, Tag } from 'lucide-react';
+import type { Character } from '@/services/api';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';

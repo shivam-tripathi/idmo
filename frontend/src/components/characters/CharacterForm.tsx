@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Character, CharacterFormData } from '@/services/api';
+import type { Character, CharacterFormData } from '@/services/api';
 import { Button } from '@/components/ui/Button';
 import { BasicInfoFields } from './form-fields/BasicInfoFields';
 import { PersonaFields } from './form-fields/PersonaFields';

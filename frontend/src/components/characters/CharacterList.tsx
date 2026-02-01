@@ -1,6 +1,6 @@
 import React from 'react';
 import { AlertCircle, Users } from 'lucide-react';
-import { Character } from '@/services/api';
+import type { Character } from '@/services/api';
 import { CharacterCard } from './CharacterCard';
 import { LoadingSkeleton } from '../ui/LoadingSkeleton';
 

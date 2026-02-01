@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { Character, CharacterFormData } from '@/services/api';
+import type { Character, CharacterFormData } from '@/services/api';
 import { validateCharacterForm } from '@/lib/validators';
 
 interface UseCharacterFormReturn {

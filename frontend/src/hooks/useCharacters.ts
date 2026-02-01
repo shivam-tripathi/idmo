@@ -1,6 +1,7 @@
-import { useState, useCallback, useEffect } from 'react';
-import toast from 'react-hot-toast';
-import { Character, CharacterFormData, characterService } from '@/services/api';
+import { useState, useEffect, useCallback } from 'react';
+import { characterService } from '@/services/api';
+import type { Character, CharacterFormData } from '@/services/api';
+import { initialFilters } from '@/lib/constants';
 
 interface UseCharactersReturn {
   characters: Character[];
