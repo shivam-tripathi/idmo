@@ -129,6 +129,8 @@ Test scenarios, edge cases, safety validations
 4. **Custom MCP Tools** for app-specific operations
 5. **Hybrid Storage** (local-first, remote sync)
 6. **Plugin-based Skills** (modular, reusable)
+7. **Character-Skill Decoupling:** Persona (engagement) is independent of Microskills (education). [Read More](./CHARACTER_ENGINE_ARCHITECTURE.md)
+8. **Experience Split:** Distinct Admin Dashboard (React) for configuration and Student Experience (Flutter) for voice-first interaction.
 
 ## Quick Start for Developers
 1. Read [Phase 2](./phase_02_backend_integration.md) for backend setup
