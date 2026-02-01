@@ -66,8 +66,8 @@ class ConversationWebSocketHandler:
         self.connection_manager = connection_manager
         self.persistence_service = persistence_service
         
-        # In-memory session storage (replace with Redis in production)
-        self.sessions: Dict[str, dict] = {}
+        # In-memory session storage only when persistence is disabled
+        self.sessions: Optional[Dict[str, dict]] = None
     
     async def handle_connection(
         self,
@@ -83,12 +83,15 @@ class ConversationWebSocketHandler:
             await self.persistence_service.ensure_session(session_id, child_id)
         
         # Initialize in-memory session only when persistence is disabled
-        if self.persistence_service is None and session_id not in self.sessions:
-            self.sessions[session_id] = {
-                "child_id": child_id,
-                "conversation_history": [],
-                "created_at": datetime.utcnow().isoformat(),
-            }
+        if self.persistence_service is None:
+            if self.sessions is None:
+                self.sessions = {}
+            if session_id not in self.sessions:
+                self.sessions[session_id] = {
+                    "child_id": child_id,
+                    "conversation_history": [],
+                    "created_at": datetime.utcnow().isoformat(),
+                }
         
         try:
             while True:
@@ -164,7 +167,7 @@ class ConversationWebSocketHandler:
                 limit=10,
             )
         else:
-            session = self.sessions.get(session_id, {})
+            session = (self.sessions or {}).get(session_id, {})
             conversation_history = session.get("conversation_history", [])
         
         child_profile = None
