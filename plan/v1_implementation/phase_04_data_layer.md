@@ -1,6 +1,6 @@
 # Phase 4: Data Layer - Repositories & Data Sources
 
-**Status:** Not Started  
+**Status:** In Progress  
 **Dependencies:** Phase 3 (Domain Layer)  
 **Estimated Duration:** 1.5 weeks  
 **Team Size:** 1-2 Flutter engineers
@@ -12,6 +12,14 @@
 4. Add PII redaction pipeline
 5. Handle network connectivity gracefully
 6. Map data models to domain entities
+
+## Remaining Work (as of Feb 1, 2026)
+- Backend: enforce retention_days TTL updates on existing turns
+- Backend: export endpoints for session history + summary (admin/audit)
+- Backend: improve redaction rules and versioned redaction migration support
+- Backend: expose child/session counts + memory policy audit endpoint
+- Backend: add tests for persistence + memory policy + redaction behavior
+- App: add UI/API integration for memory policy endpoints
 
 ## Architecture
 
