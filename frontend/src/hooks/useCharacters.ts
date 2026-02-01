@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import toast from 'react-hot-toast';
 import { characterService } from '@/services/api';
 import type { Character, CharacterFormData } from '@/services/api';
 
