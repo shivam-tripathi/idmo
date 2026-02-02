@@ -38,6 +38,8 @@ dependencies:
   # Utilities
   equatable: ^2.0.5
   logger: ^2.6.2
+  record: ^5.2.0
+  just_audio: ^0.9.38
 
 dev_dependencies:
   flutter_test:

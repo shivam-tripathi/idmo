@@ -35,4 +35,10 @@ class ConversationEvent with _$ConversationEvent {
 
   /// Clear error state
   const factory ConversationEvent.clearError() = ClearErrorEvent;
+
+  /// Receive a voice response and update messages
+  const factory ConversationEvent.voiceResponseReceived({
+    required String transcript,
+    required String responseText,
+  }) = VoiceResponseReceivedEvent;
 }

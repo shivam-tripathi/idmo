@@ -174,6 +174,31 @@ class ClaudeService:
                 "message": f"Unexpected error: {str(e)}",
                 "error_type": "internal_error"
             })
+
+    async def get_conversation_response(
+        self,
+        child_id: str,
+        user_message: str,
+        conversation_history: List[Dict[str, str]],
+        child_profile: Optional[ChildProfile] = None,
+        character_id: Optional[str] = None,
+        system_prompt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Return the final structured response (non-stream)."""
+        async for chunk in self.stream_conversation(
+            child_id=child_id,
+            user_message=user_message,
+            conversation_history=conversation_history,
+            child_profile=child_profile,
+            character_id=character_id,
+            system_prompt=system_prompt,
+        ):
+            data = json.loads(chunk)
+            if data.get("type") == "complete":
+                return data.get("response", {})
+            if data.get("type") in ("error", "safety_block", "parse_error"):
+                raise RuntimeError(data.get("message", "Conversation failed"))
+        raise RuntimeError("No complete response received")
     
     async def _build_system_prompt(
         self, 

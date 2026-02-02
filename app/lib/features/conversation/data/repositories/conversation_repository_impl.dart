@@ -3,6 +3,7 @@ import '../../../../core/error/exceptions.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/network/network_info.dart';
 import '../../domain/entities/agent_response.dart';
+import '../../domain/entities/voice_turn_response.dart';
 import '../../domain/entities/conversation.dart';
 import '../../domain/entities/message.dart';
 import '../../domain/repositories/conversation_repository.dart';
@@ -65,6 +66,28 @@ class ConversationRepositoryImpl implements ConversationRepository {
       }
     } else {
       yield const Left(StreamFailure('No internet connection'));
+    }
+  }
+
+  @override
+  Future<Either<Failure, VoiceTurnResponse>> sendVoiceTurn({
+    required String sessionId,
+    required String childId,
+    required String filePath,
+  }) async {
+    if (await networkInfo.isConnected) {
+      try {
+        final responseModel = await remoteDataSource.sendVoiceTurn(
+          sessionId: sessionId,
+          childId: childId,
+          filePath: filePath,
+        );
+        return Right(responseModel.toDomain());
+      } on ServerException catch (e) {
+        return Left(ConversationFailure(e.message));
+      }
+    } else {
+      return const Left(ConversationFailure('No internet connection'));
     }
   }
 

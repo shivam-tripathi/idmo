@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import '../../../../core/error/failures.dart';
 import '../entities/message.dart';
 import '../entities/agent_response.dart';
+import '../entities/voice_turn_response.dart';
 
 /// Repository interface for conversation operations  
 abstract class ConversationRepository {
@@ -15,6 +16,13 @@ abstract class ConversationRepository {
     required String message,
     required String messageId,
     String? characterId,
+  });
+
+  /// Send a voice message (transcribe + respond)
+  Future<Either<Failure, VoiceTurnResponse>> sendVoiceTurn({
+    required String sessionId,
+    required String childId,
+    required String filePath,
   });
 
   /// Get conversation history (limited messages)

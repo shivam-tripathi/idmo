@@ -33,6 +33,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     on<DeleteSessionEvent>(_onDeleteSession);
     on<RetryEvent>(_onRetry);
     on<ClearErrorEvent>(_onClearError);
+    on<VoiceResponseReceivedEvent>(_onVoiceResponseReceived);
   }
 
   Future<void> _onCreateSession(
@@ -363,6 +364,44 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     } else {
       emit(const ConversationState.initial());
     }
+  }
+
+  void _onVoiceResponseReceived(
+    VoiceResponseReceivedEvent event,
+    Emitter<ConversationState> emit,
+  ) {
+    if (_currentSessionId == null || _currentChildId == null) {
+      emit(const ConversationState.error(
+        message: 'No active session. Please create a session first.',
+      ));
+      return;
+    }
+
+    final userMessage = Message(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      sessionId: _currentSessionId!,
+      role: MessageRole.user,
+      content: event.transcript,
+      timestamp: DateTime.now(),
+    );
+
+    final assistantMessage = Message(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      sessionId: _currentSessionId!,
+      role: MessageRole.assistant,
+      content: event.responseText,
+      timestamp: DateTime.now(),
+      metadata: const MessageMetadata(),
+    );
+
+    _currentMessages = [..._currentMessages, userMessage, assistantMessage];
+
+    emit(ConversationState.messageSuccess(
+      sessionId: _currentSessionId!,
+      childId: _currentChildId!,
+      messages: _currentMessages,
+      lastResponse: null,
+    ));
   }
 
   @override

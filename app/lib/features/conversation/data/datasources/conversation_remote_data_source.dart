@@ -7,6 +7,7 @@ import '../../../../core/error/exceptions.dart';
 import '../../../../core/utils/logger.dart';
 import '../models/message_model.dart';
 import '../models/agent_response_model.dart';
+import '../models/voice_turn_response_model.dart';
 
 abstract class ConversationRemoteDataSource {
   /// Create a new conversation session
@@ -26,6 +27,13 @@ abstract class ConversationRemoteDataSource {
     required String message,
     required String messageId,
     String? characterId,
+  });
+
+  /// Send voice message (transcribe + respond)
+  Future<VoiceTurnResponseModel> sendVoiceTurn({
+    required String sessionId,
+    required String childId,
+    required String filePath,
   });
 
   /// Get conversation history
@@ -224,6 +232,33 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
     } catch (e) {
       AppLogger.e('[DataSource] Stream error: $e');
       throw ServerException('Failed to stream message: $e');
+    }
+  }
+
+  @override
+  Future<VoiceTurnResponseModel> sendVoiceTurn({
+    required String sessionId,
+    required String childId,
+    required String filePath,
+  }) async {
+    try {
+      final response = await apiClient.postMultipart(
+        ApiConstants.voiceTurn,
+        fields: {
+          'session_id': sessionId,
+          'child_id': childId,
+        },
+        fileField: 'audio',
+        filePath: filePath,
+      );
+
+      if (response.statusCode == 200) {
+        return VoiceTurnResponseModel.fromJson(response.data as Map<String, dynamic>);
+      } else {
+        throw ServerException('Failed to send voice message: ${response.statusCode}');
+      }
+    } catch (e) {
+      throw ServerException('Failed to send voice message: $e');
     }
   }
 

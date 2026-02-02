@@ -26,6 +26,8 @@ mixin _$ConversationEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
+    required TResult Function(String transcript, String responseText)
+        voiceResponseReceived,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -37,6 +39,8 @@ mixin _$ConversationEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
+    TResult? Function(String transcript, String responseText)?
+        voiceResponseReceived,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -48,6 +52,8 @@ mixin _$ConversationEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
+    TResult Function(String transcript, String responseText)?
+        voiceResponseReceived,
     required TResult orElse(),
   }) =>
       throw _privateConstructorUsedError;
@@ -60,6 +66,8 @@ mixin _$ConversationEvent {
     required TResult Function(DeleteSessionEvent value) deleteSession,
     required TResult Function(RetryEvent value) retry,
     required TResult Function(ClearErrorEvent value) clearError,
+    required TResult Function(VoiceResponseReceivedEvent value)
+        voiceResponseReceived,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -71,6 +79,7 @@ mixin _$ConversationEvent {
     TResult? Function(DeleteSessionEvent value)? deleteSession,
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
+    TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -82,6 +91,7 @@ mixin _$ConversationEvent {
     TResult Function(DeleteSessionEvent value)? deleteSession,
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
+    TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
     required TResult orElse(),
   }) =>
       throw _privateConstructorUsedError;
@@ -187,6 +197,8 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
+    required TResult Function(String transcript, String responseText)
+        voiceResponseReceived,
   }) {
     return createSession(childId, characterId);
   }
@@ -201,6 +213,8 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
+    TResult? Function(String transcript, String responseText)?
+        voiceResponseReceived,
   }) {
     return createSession?.call(childId, characterId);
   }
@@ -215,6 +229,8 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
+    TResult Function(String transcript, String responseText)?
+        voiceResponseReceived,
     required TResult orElse(),
   }) {
     if (createSession != null) {
@@ -233,6 +249,8 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     required TResult Function(DeleteSessionEvent value) deleteSession,
     required TResult Function(RetryEvent value) retry,
     required TResult Function(ClearErrorEvent value) clearError,
+    required TResult Function(VoiceResponseReceivedEvent value)
+        voiceResponseReceived,
   }) {
     return createSession(this);
   }
@@ -247,6 +265,7 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     TResult? Function(DeleteSessionEvent value)? deleteSession,
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
+    TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
   }) {
     return createSession?.call(this);
   }
@@ -261,6 +280,7 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     TResult Function(DeleteSessionEvent value)? deleteSession,
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
+    TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
     required TResult orElse(),
   }) {
     if (createSession != null) {
@@ -364,6 +384,8 @@ class _$SendMessageEventImpl implements SendMessageEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
+    required TResult Function(String transcript, String responseText)
+        voiceResponseReceived,
   }) {
     return sendMessage(message, characterId);
   }
@@ -378,6 +400,8 @@ class _$SendMessageEventImpl implements SendMessageEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
+    TResult? Function(String transcript, String responseText)?
+        voiceResponseReceived,
   }) {
     return sendMessage?.call(message, characterId);
   }
@@ -392,6 +416,8 @@ class _$SendMessageEventImpl implements SendMessageEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
+    TResult Function(String transcript, String responseText)?
+        voiceResponseReceived,
     required TResult orElse(),
   }) {
     if (sendMessage != null) {
@@ -410,6 +436,8 @@ class _$SendMessageEventImpl implements SendMessageEvent {
     required TResult Function(DeleteSessionEvent value) deleteSession,
     required TResult Function(RetryEvent value) retry,
     required TResult Function(ClearErrorEvent value) clearError,
+    required TResult Function(VoiceResponseReceivedEvent value)
+        voiceResponseReceived,
   }) {
     return sendMessage(this);
   }
@@ -424,6 +452,7 @@ class _$SendMessageEventImpl implements SendMessageEvent {
     TResult? Function(DeleteSessionEvent value)? deleteSession,
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
+    TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
   }) {
     return sendMessage?.call(this);
   }
@@ -438,6 +467,7 @@ class _$SendMessageEventImpl implements SendMessageEvent {
     TResult Function(DeleteSessionEvent value)? deleteSession,
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
+    TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
     required TResult orElse(),
   }) {
     if (sendMessage != null) {
@@ -532,6 +562,8 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
+    required TResult Function(String transcript, String responseText)
+        voiceResponseReceived,
   }) {
     return loadHistory(limit);
   }
@@ -546,6 +578,8 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
+    TResult? Function(String transcript, String responseText)?
+        voiceResponseReceived,
   }) {
     return loadHistory?.call(limit);
   }
@@ -560,6 +594,8 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
+    TResult Function(String transcript, String responseText)?
+        voiceResponseReceived,
     required TResult orElse(),
   }) {
     if (loadHistory != null) {
@@ -578,6 +614,8 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
     required TResult Function(DeleteSessionEvent value) deleteSession,
     required TResult Function(RetryEvent value) retry,
     required TResult Function(ClearErrorEvent value) clearError,
+    required TResult Function(VoiceResponseReceivedEvent value)
+        voiceResponseReceived,
   }) {
     return loadHistory(this);
   }
@@ -592,6 +630,7 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
     TResult? Function(DeleteSessionEvent value)? deleteSession,
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
+    TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
   }) {
     return loadHistory?.call(this);
   }
@@ -606,6 +645,7 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
     TResult Function(DeleteSessionEvent value)? deleteSession,
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
+    TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
     required TResult orElse(),
   }) {
     if (loadHistory != null) {
@@ -698,6 +738,8 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
+    required TResult Function(String transcript, String responseText)
+        voiceResponseReceived,
   }) {
     return resumeSession(sessionId);
   }
@@ -712,6 +754,8 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
+    TResult? Function(String transcript, String responseText)?
+        voiceResponseReceived,
   }) {
     return resumeSession?.call(sessionId);
   }
@@ -726,6 +770,8 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
+    TResult Function(String transcript, String responseText)?
+        voiceResponseReceived,
     required TResult orElse(),
   }) {
     if (resumeSession != null) {
@@ -744,6 +790,8 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
     required TResult Function(DeleteSessionEvent value) deleteSession,
     required TResult Function(RetryEvent value) retry,
     required TResult Function(ClearErrorEvent value) clearError,
+    required TResult Function(VoiceResponseReceivedEvent value)
+        voiceResponseReceived,
   }) {
     return resumeSession(this);
   }
@@ -758,6 +806,7 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
     TResult? Function(DeleteSessionEvent value)? deleteSession,
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
+    TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
   }) {
     return resumeSession?.call(this);
   }
@@ -772,6 +821,7 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
     TResult Function(DeleteSessionEvent value)? deleteSession,
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
+    TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
     required TResult orElse(),
   }) {
     if (resumeSession != null) {
@@ -837,6 +887,8 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
+    required TResult Function(String transcript, String responseText)
+        voiceResponseReceived,
   }) {
     return deleteSession();
   }
@@ -851,6 +903,8 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
+    TResult? Function(String transcript, String responseText)?
+        voiceResponseReceived,
   }) {
     return deleteSession?.call();
   }
@@ -865,6 +919,8 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
+    TResult Function(String transcript, String responseText)?
+        voiceResponseReceived,
     required TResult orElse(),
   }) {
     if (deleteSession != null) {
@@ -883,6 +939,8 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
     required TResult Function(DeleteSessionEvent value) deleteSession,
     required TResult Function(RetryEvent value) retry,
     required TResult Function(ClearErrorEvent value) clearError,
+    required TResult Function(VoiceResponseReceivedEvent value)
+        voiceResponseReceived,
   }) {
     return deleteSession(this);
   }
@@ -897,6 +955,7 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
     TResult? Function(DeleteSessionEvent value)? deleteSession,
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
+    TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
   }) {
     return deleteSession?.call(this);
   }
@@ -911,6 +970,7 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
     TResult Function(DeleteSessionEvent value)? deleteSession,
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
+    TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
     required TResult orElse(),
   }) {
     if (deleteSession != null) {
@@ -970,6 +1030,8 @@ class _$RetryEventImpl implements RetryEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
+    required TResult Function(String transcript, String responseText)
+        voiceResponseReceived,
   }) {
     return retry();
   }
@@ -984,6 +1046,8 @@ class _$RetryEventImpl implements RetryEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
+    TResult? Function(String transcript, String responseText)?
+        voiceResponseReceived,
   }) {
     return retry?.call();
   }
@@ -998,6 +1062,8 @@ class _$RetryEventImpl implements RetryEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
+    TResult Function(String transcript, String responseText)?
+        voiceResponseReceived,
     required TResult orElse(),
   }) {
     if (retry != null) {
@@ -1016,6 +1082,8 @@ class _$RetryEventImpl implements RetryEvent {
     required TResult Function(DeleteSessionEvent value) deleteSession,
     required TResult Function(RetryEvent value) retry,
     required TResult Function(ClearErrorEvent value) clearError,
+    required TResult Function(VoiceResponseReceivedEvent value)
+        voiceResponseReceived,
   }) {
     return retry(this);
   }
@@ -1030,6 +1098,7 @@ class _$RetryEventImpl implements RetryEvent {
     TResult? Function(DeleteSessionEvent value)? deleteSession,
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
+    TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
   }) {
     return retry?.call(this);
   }
@@ -1044,6 +1113,7 @@ class _$RetryEventImpl implements RetryEvent {
     TResult Function(DeleteSessionEvent value)? deleteSession,
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
+    TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
     required TResult orElse(),
   }) {
     if (retry != null) {
@@ -1103,6 +1173,8 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
+    required TResult Function(String transcript, String responseText)
+        voiceResponseReceived,
   }) {
     return clearError();
   }
@@ -1117,6 +1189,8 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
+    TResult? Function(String transcript, String responseText)?
+        voiceResponseReceived,
   }) {
     return clearError?.call();
   }
@@ -1131,6 +1205,8 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
+    TResult Function(String transcript, String responseText)?
+        voiceResponseReceived,
     required TResult orElse(),
   }) {
     if (clearError != null) {
@@ -1149,6 +1225,8 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
     required TResult Function(DeleteSessionEvent value) deleteSession,
     required TResult Function(RetryEvent value) retry,
     required TResult Function(ClearErrorEvent value) clearError,
+    required TResult Function(VoiceResponseReceivedEvent value)
+        voiceResponseReceived,
   }) {
     return clearError(this);
   }
@@ -1163,6 +1241,7 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
     TResult? Function(DeleteSessionEvent value)? deleteSession,
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
+    TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
   }) {
     return clearError?.call(this);
   }
@@ -1177,6 +1256,7 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
     TResult Function(DeleteSessionEvent value)? deleteSession,
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
+    TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
     required TResult orElse(),
   }) {
     if (clearError != null) {
@@ -1188,4 +1268,196 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
 
 abstract class ClearErrorEvent implements ConversationEvent {
   const factory ClearErrorEvent() = _$ClearErrorEventImpl;
+}
+
+/// @nodoc
+abstract class _$$VoiceResponseReceivedEventImplCopyWith<$Res> {
+  factory _$$VoiceResponseReceivedEventImplCopyWith(
+          _$VoiceResponseReceivedEventImpl value,
+          $Res Function(_$VoiceResponseReceivedEventImpl) then) =
+      __$$VoiceResponseReceivedEventImplCopyWithImpl<$Res>;
+  @useResult
+  $Res call({String transcript, String responseText});
+}
+
+/// @nodoc
+class __$$VoiceResponseReceivedEventImplCopyWithImpl<$Res>
+    extends _$ConversationEventCopyWithImpl<$Res,
+        _$VoiceResponseReceivedEventImpl>
+    implements _$$VoiceResponseReceivedEventImplCopyWith<$Res> {
+  __$$VoiceResponseReceivedEventImplCopyWithImpl(
+      _$VoiceResponseReceivedEventImpl _value,
+      $Res Function(_$VoiceResponseReceivedEventImpl) _then)
+      : super(_value, _then);
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? transcript = null,
+    Object? responseText = null,
+  }) {
+    return _then(_$VoiceResponseReceivedEventImpl(
+      transcript: null == transcript
+          ? _value.transcript
+          : transcript // ignore: cast_nullable_to_non_nullable
+              as String,
+      responseText: null == responseText
+          ? _value.responseText
+          : responseText // ignore: cast_nullable_to_non_nullable
+              as String,
+    ));
+  }
+}
+
+/// @nodoc
+
+class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
+  const _$VoiceResponseReceivedEventImpl(
+      {required this.transcript, required this.responseText});
+
+  @override
+  final String transcript;
+  @override
+  final String responseText;
+
+  @override
+  String toString() {
+    return 'ConversationEvent.voiceResponseReceived(transcript: $transcript, responseText: $responseText)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$VoiceResponseReceivedEventImpl &&
+            (identical(other.transcript, transcript) ||
+                other.transcript == transcript) &&
+            (identical(other.responseText, responseText) ||
+                other.responseText == responseText));
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, transcript, responseText);
+
+  @JsonKey(ignore: true)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$VoiceResponseReceivedEventImplCopyWith<_$VoiceResponseReceivedEventImpl>
+      get copyWith => __$$VoiceResponseReceivedEventImplCopyWithImpl<
+          _$VoiceResponseReceivedEventImpl>(this, _$identity);
+
+  @override
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function(String childId, String? characterId)
+        createSession,
+    required TResult Function(String message, String? characterId) sendMessage,
+    required TResult Function(int? limit) loadHistory,
+    required TResult Function(String sessionId) resumeSession,
+    required TResult Function() deleteSession,
+    required TResult Function() retry,
+    required TResult Function() clearError,
+    required TResult Function(String transcript, String responseText)
+        voiceResponseReceived,
+  }) {
+    return voiceResponseReceived(transcript, responseText);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function(String childId, String? characterId)? createSession,
+    TResult? Function(String message, String? characterId)? sendMessage,
+    TResult? Function(int? limit)? loadHistory,
+    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function()? deleteSession,
+    TResult? Function()? retry,
+    TResult? Function()? clearError,
+    TResult? Function(String transcript, String responseText)?
+        voiceResponseReceived,
+  }) {
+    return voiceResponseReceived?.call(transcript, responseText);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function(String childId, String? characterId)? createSession,
+    TResult Function(String message, String? characterId)? sendMessage,
+    TResult Function(int? limit)? loadHistory,
+    TResult Function(String sessionId)? resumeSession,
+    TResult Function()? deleteSession,
+    TResult Function()? retry,
+    TResult Function()? clearError,
+    TResult Function(String transcript, String responseText)?
+        voiceResponseReceived,
+    required TResult orElse(),
+  }) {
+    if (voiceResponseReceived != null) {
+      return voiceResponseReceived(transcript, responseText);
+    }
+    return orElse();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(CreateSessionEvent value) createSession,
+    required TResult Function(SendMessageEvent value) sendMessage,
+    required TResult Function(LoadHistoryEvent value) loadHistory,
+    required TResult Function(ResumeSessionEvent value) resumeSession,
+    required TResult Function(DeleteSessionEvent value) deleteSession,
+    required TResult Function(RetryEvent value) retry,
+    required TResult Function(ClearErrorEvent value) clearError,
+    required TResult Function(VoiceResponseReceivedEvent value)
+        voiceResponseReceived,
+  }) {
+    return voiceResponseReceived(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(CreateSessionEvent value)? createSession,
+    TResult? Function(SendMessageEvent value)? sendMessage,
+    TResult? Function(LoadHistoryEvent value)? loadHistory,
+    TResult? Function(ResumeSessionEvent value)? resumeSession,
+    TResult? Function(DeleteSessionEvent value)? deleteSession,
+    TResult? Function(RetryEvent value)? retry,
+    TResult? Function(ClearErrorEvent value)? clearError,
+    TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+  }) {
+    return voiceResponseReceived?.call(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(CreateSessionEvent value)? createSession,
+    TResult Function(SendMessageEvent value)? sendMessage,
+    TResult Function(LoadHistoryEvent value)? loadHistory,
+    TResult Function(ResumeSessionEvent value)? resumeSession,
+    TResult Function(DeleteSessionEvent value)? deleteSession,
+    TResult Function(RetryEvent value)? retry,
+    TResult Function(ClearErrorEvent value)? clearError,
+    TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    required TResult orElse(),
+  }) {
+    if (voiceResponseReceived != null) {
+      return voiceResponseReceived(this);
+    }
+    return orElse();
+  }
+}
+
+abstract class VoiceResponseReceivedEvent implements ConversationEvent {
+  const factory VoiceResponseReceivedEvent(
+      {required final String transcript,
+      required final String responseText}) = _$VoiceResponseReceivedEventImpl;
+
+  String get transcript;
+  String get responseText;
+  @JsonKey(ignore: true)
+  _$$VoiceResponseReceivedEventImplCopyWith<_$VoiceResponseReceivedEventImpl>
+      get copyWith => throw _privateConstructorUsedError;
 }

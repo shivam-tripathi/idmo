@@ -14,6 +14,7 @@ class ApiConstants {
   static const String conversationMessage = '/api/v1/conversation/message';
   static const String conversationHistory = '/api/v1/conversation/history';
   static const String conversationSession = '/api/v1/conversation/session/create';
+  static const String voiceTurn = '/api/v1/voice/turn';
   
   // WebSocket endpoint
   static String conversationWebSocket(String sessionId, String childId) {

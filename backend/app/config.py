@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     anthropic_api_key: Optional[str] = None
     anthropic_model: str = "claude-3-5-sonnet-20241022"
 
+    # Gemini API Configuration (for audio transcription)
+    gemini_api_key: Optional[str] = None
+    gemini_audio_model: str = "gemini-2.5-flash"
+
     # API Configuration
     api_host: str = "0.0.0.0"
     api_port: int = 8000
@@ -25,6 +29,11 @@ class Settings(BaseSettings):
     mongo_enabled: bool = False
     mongo_uri: str = "mongodb://localhost:27017"
     mongo_db: str = "idmo"
+
+    # TTS Configuration
+    tts_enabled: bool = True
+    kokoro_voice: str = "af_heart"
+    kokoro_sample_rate: int = 24000
 
     # Model Parameters
     max_tokens: int = 4096

@@ -1,5 +1,12 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
+import '../../../../injection_container.dart';
+import '../../domain/usecases/send_voice_turn.dart';
 import '../bloc/conversation_bloc.dart';
 import '../bloc/conversation_event.dart';
 import '../bloc/conversation_state.dart';
@@ -15,11 +22,16 @@ class MessageInput extends StatefulWidget {
 class _MessageInputState extends State<MessageInput> {
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
+  final Record _recorder = Record();
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  bool _isRecording = false;
 
   @override
   void dispose() {
     _controller.dispose();
     _focusNode.dispose();
+    _recorder.dispose();
+    _audioPlayer.dispose();
     super.dispose();
   }
 
@@ -33,6 +45,88 @@ class _MessageInputState extends State<MessageInput> {
 
     _controller.clear();
     _focusNode.requestFocus();
+  }
+
+  Future<void> _toggleRecording(BuildContext context, ConversationState state) async {
+    if (_isRecording) {
+      final path = await _recorder.stop();
+      setState(() => _isRecording = false);
+      if (path != null) {
+        await _sendVoiceMessage(context, state, path);
+      }
+      return;
+    }
+
+    final hasPermission = await _recorder.hasPermission();
+    if (!hasPermission) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Microphone permission denied')),
+      );
+      return;
+    }
+
+    final tempDir = await getTemporaryDirectory();
+    final filePath = '${tempDir.path}/voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+
+    await _recorder.start(
+      const RecordConfig(
+        encoder: AudioEncoder.aacLc,
+        sampleRate: 16000,
+        bitRate: 64000,
+      ),
+      path: filePath,
+    );
+    setState(() => _isRecording = true);
+  }
+
+  Future<void> _sendVoiceMessage(
+    BuildContext context,
+    ConversationState state,
+    String filePath,
+  ) async {
+    final sessionId = state.sessionId;
+    final childId = state.childId;
+    if (sessionId == null || childId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No active session')),
+      );
+      return;
+    }
+
+    final useCase = sl<SendVoiceTurnUseCase>();
+    final result = await useCase(SendVoiceTurnParams(
+      sessionId: sessionId,
+      childId: childId,
+      filePath: filePath,
+    ));
+
+    result.fold(
+      (failure) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(failure.message)),
+        );
+      },
+      (response) async {
+        // Update UI with transcript + response text.
+        context.read<ConversationBloc>().add(
+              ConversationEvent.voiceResponseReceived(
+                transcript: response.transcript,
+                responseText: response.responseText,
+              ),
+            );
+
+        // Play audio if available.
+        if (response.audioBase64 != null && response.audioBase64!.isNotEmpty) {
+          final bytes = base64Decode(response.audioBase64!);
+          final tempDir = await getTemporaryDirectory();
+          final outPath = '${tempDir.path}/tts_${DateTime.now().millisecondsSinceEpoch}.wav';
+          final file = File(outPath);
+          await file.writeAsBytes(bytes, flush: true);
+          await _audioPlayer.setFilePath(outPath);
+          await _audioPlayer.play();
+        }
+      },
+    );
   }
 
   @override
@@ -85,6 +179,14 @@ class _MessageInputState extends State<MessageInput> {
                       : () => _sendMessage(context),
                   icon: const Icon(Icons.send),
                   color: Theme.of(context).primaryColor,
+                ),
+                const SizedBox(width: 4),
+                IconButton(
+                  onPressed: isLoading || state.sessionId == null
+                      ? null
+                      : () => _toggleRecording(context, state),
+                  icon: Icon(_isRecording ? Icons.stop : Icons.mic),
+                  color: _isRecording ? Colors.red : Theme.of(context).primaryColor,
                 ),
               ],
             ),

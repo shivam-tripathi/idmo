@@ -119,4 +119,23 @@ class ApiClient {
       options: options,
     );
   }
+
+  /// Multipart POST (file upload)
+  Future<Response> postMultipart(
+    String path, {
+    required Map<String, dynamic> fields,
+    required String fileField,
+    required String filePath,
+  }) async {
+    final formData = FormData.fromMap({
+      ...fields,
+      fileField: await MultipartFile.fromFile(filePath),
+    });
+
+    return await _dio.post(
+      path,
+      data: formData,
+      options: Options(contentType: 'multipart/form-data'),
+    );
+  }
 }

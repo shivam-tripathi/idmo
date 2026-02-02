@@ -60,5 +60,7 @@
 			</dict>
 		</dict>
 	</dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>We use the microphone to let you talk to IDMO.</string>
 </dict>
 </plist>

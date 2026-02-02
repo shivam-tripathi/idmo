@@ -17,6 +17,7 @@ import 'features/conversation/domain/repositories/conversation_repository.dart';
 import 'features/conversation/domain/usecases/create_session.dart';
 import 'features/conversation/domain/usecases/load_history.dart';
 import 'features/conversation/domain/usecases/send_message.dart';
+import 'features/conversation/domain/usecases/send_voice_turn.dart';
 import 'features/conversation/presentation/bloc/conversation_bloc.dart';
 
 // Profile
@@ -76,6 +77,7 @@ Future<void> initDependencies() async {
   );
   sl.registerLazySingleton(() => CreateSessionUseCase(sl()));
   sl.registerLazySingleton(() => LoadHistoryUseCase(sl()));
+  sl.registerLazySingleton(() => SendVoiceTurnUseCase(sl()));
   sl.registerLazySingleton(() => SendMessageUseCase(sl()));
 
   // Bloc (Factory for fresh instance per screen)
