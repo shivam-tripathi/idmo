@@ -7,7 +7,6 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import '../../../../core/storage/audio_storage_service.dart';
-import '../../../../core/storage/local_audio_storage_service.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../injection_container.dart';
 import '../../domain/usecases/send_voice_turn.dart';
@@ -41,7 +40,7 @@ class _MessageInputState extends State<MessageInput> {
   @override
   void initState() {
     super.initState();
-    _audioStorage = LocalAudioStorageService();
+    _audioStorage = sl<AudioStorageService>();
   }
 
   @override
