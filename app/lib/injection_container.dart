@@ -42,6 +42,10 @@ import 'features/characters/domain/usecases/get_all_characters.dart';
 import 'features/characters/domain/usecases/select_character.dart';
 import 'features/characters/presentation/bloc/character_bloc.dart';
 
+// Storage
+import 'core/storage/audio_storage_service.dart';
+import 'core/storage/local_audio_storage_service.dart';
+
 final sl = GetIt.instance;
 
 Future<void> initDependencies() async {
@@ -56,6 +60,12 @@ Future<void> initDependencies() async {
   sl.registerLazySingleton<ApiClient>(() => ApiClient());
   sl.registerLazySingleton<WebSocketClient>(() => WebSocketClient());
   sl.registerLazySingleton<NetworkInfo>(() => NetworkInfoImpl(sl()));
+
+  AppLogger.d('Registering storage services...');
+  // Core - Storage
+  sl.registerLazySingleton<AudioStorageService>(
+    () => LocalAudioStorageService(),
+  );
 
   AppLogger.d('Registering Conversation feature...');
   // Conversation Feature

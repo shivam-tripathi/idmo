@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -5,13 +6,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import '../../../../core/storage/audio_storage_service.dart';
+import '../../../../core/storage/local_audio_storage_service.dart';
+import '../../../../core/utils/logger.dart';
 import '../../../../injection_container.dart';
 import '../../domain/usecases/send_voice_turn.dart';
 import '../bloc/conversation_bloc.dart';
 import '../bloc/conversation_event.dart';
 import '../bloc/conversation_state.dart';
 
-/// Message input field with send button
+/// Message input field with text and voice message capabilities
 class MessageInput extends StatefulWidget {
   const MessageInput({Key? key}) : super(key: key);
 
@@ -20,11 +24,25 @@ class MessageInput extends StatefulWidget {
 }
 
 class _MessageInputState extends State<MessageInput> {
+  static const int _maxRecordingDurationMs = 60000; // 60 seconds
+  static const int _timerUpdateIntervalMs = 100;
+
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   final Record _recorder = Record();
   final AudioPlayer _audioPlayer = AudioPlayer();
+  late AudioStorageService _audioStorage;
+
   bool _isRecording = false;
+  int _recordingElapsedMs = 0;
+  Timer? _recordingTimer;
+  String? _currentRecordingPath;
+
+  @override
+  void initState() {
+    super.initState();
+    _audioStorage = LocalAudioStorageService();
+  }
 
   @override
   void dispose() {
@@ -32,9 +50,19 @@ class _MessageInputState extends State<MessageInput> {
     _focusNode.dispose();
     _recorder.dispose();
     _audioPlayer.dispose();
+    _recordingTimer?.cancel();
     super.dispose();
   }
 
+  /// Format milliseconds to MM:SS display
+  String _formatDuration(int ms) {
+    final seconds = (ms / 1000).floor();
+    final minutes = (seconds / 60).floor();
+    final secs = seconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+  }
+
+  /// Send text message
   void _sendMessage(BuildContext context) {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
@@ -47,86 +75,202 @@ class _MessageInputState extends State<MessageInput> {
     _focusNode.requestFocus();
   }
 
-  Future<void> _toggleRecording(BuildContext context, ConversationState state) async {
-    if (_isRecording) {
-      final path = await _recorder.stop();
-      setState(() => _isRecording = false);
-      if (path != null) {
-        await _sendVoiceMessage(context, state, path);
-      }
-      return;
-    }
+  /// Start recording timer
+  void _startRecordingTimer() {
+    _recordingTimer?.cancel();
+    _recordingElapsedMs = 0;
 
-    final hasPermission = await _recorder.hasPermission();
-    if (!hasPermission) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Microphone permission denied')),
-      );
-      return;
-    }
+    _recordingTimer = Timer.periodic(
+      const Duration(milliseconds: _timerUpdateIntervalMs),
+      (timer) {
+        setState(() {
+          _recordingElapsedMs += _timerUpdateIntervalMs;
+        });
 
-    final tempDir = await getTemporaryDirectory();
-    final filePath = '${tempDir.path}/voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
-
-    await _recorder.start(
-      const RecordConfig(
-        encoder: AudioEncoder.aacLc,
-        sampleRate: 16000,
-        bitRate: 64000,
-      ),
-      path: filePath,
-    );
-    setState(() => _isRecording = true);
-  }
-
-  Future<void> _sendVoiceMessage(
-    BuildContext context,
-    ConversationState state,
-    String filePath,
-  ) async {
-    final sessionId = state.sessionId;
-    final childId = state.childId;
-    if (sessionId == null || childId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No active session')),
-      );
-      return;
-    }
-
-    final useCase = sl<SendVoiceTurnUseCase>();
-    final result = await useCase(SendVoiceTurnParams(
-      sessionId: sessionId,
-      childId: childId,
-      filePath: filePath,
-    ));
-
-    result.fold(
-      (failure) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failure.message)),
-        );
-      },
-      (response) async {
-        // Update UI with transcript + response text.
-        context.read<ConversationBloc>().add(
-              ConversationEvent.voiceResponseReceived(
-                transcript: response.transcript,
-                responseText: response.responseText,
-              ),
-            );
-
-        // Play audio if available.
-        if (response.audioBase64 != null && response.audioBase64!.isNotEmpty) {
-          final bytes = base64Decode(response.audioBase64!);
-          final tempDir = await getTemporaryDirectory();
-          final outPath = '${tempDir.path}/tts_${DateTime.now().millisecondsSinceEpoch}.wav';
-          final file = File(outPath);
-          await file.writeAsBytes(bytes, flush: true);
-          await _audioPlayer.setFilePath(outPath);
-          await _audioPlayer.play();
+        // Auto-stop at 60 seconds
+        if (_recordingElapsedMs >= _maxRecordingDurationMs) {
+          AppLogger.i('MessageInput: Recording limit reached, stopping...');
+          _stopRecording(context);
         }
       },
     );
+  }
+
+  /// Stop recording timer
+  void _stopRecordingTimer() {
+    _recordingTimer?.cancel();
+    _recordingTimer = null;
+  }
+
+  /// Toggle recording on/off
+  Future<void> _toggleRecording(BuildContext context, ConversationState state) async {
+    if (_isRecording) {
+      await _stopRecording(context);
+      return;
+    }
+
+    await _startRecording(context, state);
+  }
+
+  /// Start voice recording
+  Future<void> _startRecording(BuildContext context, ConversationState state) async {
+    try {
+      final hasPermission = await _recorder.hasPermission();
+      if (!hasPermission) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Microphone permission denied')),
+          );
+        }
+        return;
+      }
+
+      final tempDir = await getTemporaryDirectory();
+      final filename = 'voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      _currentRecordingPath = '${tempDir.path}/$filename';
+
+      await _recorder.start(
+        const RecordConfig(
+          encoder: AudioEncoder.aacLc,
+          sampleRate: 16000,
+          bitRate: 64000,
+        ),
+        path: _currentRecordingPath,
+      );
+
+      setState(() => _isRecording = true);
+      _startRecordingTimer();
+
+      AppLogger.i('MessageInput: Started recording to $_currentRecordingPath');
+    } catch (e) {
+      AppLogger.e('MessageInput: Error starting recording', e);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error starting recording: $e')),
+        );
+      }
+    }
+  }
+
+  /// Stop voice recording
+  Future<void> _stopRecording(BuildContext context) async {
+    try {
+      final sessionId = context.read<ConversationBloc>().state.sessionId;
+      if (sessionId == null) {
+        AppLogger.w('MessageInput: No active session, discarding recording');
+        return;
+      }
+
+      _stopRecordingTimer();
+      final path = await _recorder.stop();
+
+      setState(() => _isRecording = false);
+
+      if (path != null && _currentRecordingPath != null) {
+        AppLogger.i('MessageInput: Stopped recording, sending voice message');
+        await _sendVoiceMessage(context, sessionId, _currentRecordingPath!);
+      } else {
+        AppLogger.w('MessageInput: Recording stopped but no file path');
+      }
+    } catch (e) {
+      AppLogger.e('MessageInput: Error stopping recording', e);
+      setState(() => _isRecording = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error stopping recording: $e')),
+        );
+      }
+    }
+  }
+
+  /// Send voice message
+  Future<void> _sendVoiceMessage(
+    BuildContext context,
+    String sessionId,
+    String recordingPath,
+  ) async {
+    try {
+      final state = context.read<ConversationBloc>().state;
+      final childId = state.childId;
+
+      if (childId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No child session')),
+        );
+        return;
+      }
+
+      // Save audio file to storage
+      final messageId = DateTime.now().millisecondsSinceEpoch.toString();
+      final recordingFile = File(recordingPath);
+      final storagePath = await _audioStorage.saveAudio(
+        recordingFile,
+        sessionId,
+        messageId,
+      );
+
+      AppLogger.i('MessageInput: Saved audio to storage: $storagePath');
+
+      // Send voice message
+      final useCase = sl<SendVoiceTurnUseCase>();
+      final result = await useCase(SendVoiceTurnParams(
+        sessionId: sessionId,
+        childId: childId,
+        filePath: recordingPath,
+      ));
+
+      result.fold(
+        (failure) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error: ${failure.message}')),
+          );
+        },
+        (response) async {
+          // Update UI with transcript + response text
+          if (mounted) {
+            context.read<ConversationBloc>().add(
+                  ConversationEvent.voiceResponseReceived(
+                    transcript: response.transcript,
+                    responseText: response.responseText,
+                  ),
+                );
+          }
+
+          // Save TTS response audio
+          if (response.audioBase64 != null && response.audioBase64!.isNotEmpty) {
+            try {
+              final bytes = base64Decode(response.audioBase64!);
+              final tempDir = await getTemporaryDirectory();
+              final ttsPath = '${tempDir.path}/tts_$messageId.wav';
+              final ttsFile = File(ttsPath);
+              await ttsFile.writeAsBytes(bytes, flush: true);
+
+              // Save to storage for persistence
+              await _audioStorage.saveAudio(
+                ttsFile,
+                sessionId,
+                'tts_$messageId',
+              );
+
+              // Play audio if mounted
+              if (mounted) {
+                await _audioPlayer.setFilePath(ttsPath);
+                await _audioPlayer.play();
+              }
+            } catch (e) {
+              AppLogger.e('MessageInput: Error handling TTS audio', e);
+            }
+          }
+        },
+      );
+    } catch (e) {
+      AppLogger.e('MessageInput: Error sending voice message', e);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error sending voice message: $e')),
+        );
+      }
+    }
   }
 
   @override
@@ -134,6 +278,7 @@ class _MessageInputState extends State<MessageInput> {
     return BlocBuilder<ConversationBloc, ConversationState>(
       builder: (context, state) {
         final isLoading = state.isLoading || state.isStreaming;
+        final canInteract = !isLoading && state.sessionId != null && !_isRecording;
 
         return Container(
           padding: const EdgeInsets.all(12),
@@ -148,45 +293,101 @@ class _MessageInputState extends State<MessageInput> {
             ],
           ),
           child: SafeArea(
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    focusNode: _focusNode,
-                    enabled: !isLoading && state.sessionId != null,
-                    decoration: InputDecoration(
-                      hintText: isLoading
-                          ? 'Waiting for response...'
-                          : 'Type a message...',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 12,
+                // Recording indicator (shown during recording)
+                if (_isRecording)
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.red.shade300),
+                    ),
+                    child: Row(
+                      children: [
+                        const SizedBox(width: 12),
+                        Icon(Icons.mic, color: Colors.red.shade600, size: 20),
+                        const SizedBox(width: 12),
+                        const Text(
+                          'Recording...',
+                          style: TextStyle(
+                            color: Colors.red,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade600,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            _formatDuration(_recordingElapsedMs),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                    ),
+                  ),
+                if (_isRecording) const SizedBox(height: 8),
+                // Input row
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _controller,
+                        focusNode: _focusNode,
+                        enabled: canInteract,
+                        decoration: InputDecoration(
+                          hintText: _isRecording
+                              ? 'Recording in progress...'
+                              : isLoading
+                                  ? 'Waiting for response...'
+                                  : 'Type a message...',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
+                        ),
+                        maxLines: null,
+                        textCapitalization: TextCapitalization.sentences,
+                        onSubmitted: (_) => canInteract ? _sendMessage(context) : null,
                       ),
                     ),
-                    maxLines: null,
-                    textCapitalization: TextCapitalization.sentences,
-                    onSubmitted: (_) => _sendMessage(context),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton(
-                  onPressed: isLoading || state.sessionId == null
-                      ? null
-                      : () => _sendMessage(context),
-                  icon: const Icon(Icons.send),
-                  color: Theme.of(context).primaryColor,
-                ),
-                const SizedBox(width: 4),
-                IconButton(
-                  onPressed: isLoading || state.sessionId == null
-                      ? null
-                      : () => _toggleRecording(context, state),
-                  icon: Icon(_isRecording ? Icons.stop : Icons.mic),
-                  color: _isRecording ? Colors.red : Theme.of(context).primaryColor,
+                    const SizedBox(width: 8),
+                    IconButton(
+                      onPressed: canInteract ? () => _sendMessage(context) : null,
+                      icon: const Icon(Icons.send),
+                      color: Theme.of(context).primaryColor,
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      onPressed: (!isLoading && state.sessionId != null)
+                          ? () => _toggleRecording(context, state)
+                          : null,
+                      icon: Icon(_isRecording ? Icons.stop_circle : Icons.mic),
+                      color: _isRecording
+                          ? Colors.red.shade600
+                          : Theme.of(context).primaryColor,
+                      iconSize: _isRecording ? 28 : 24,
+                    ),
+                  ],
                 ),
               ],
             ),
