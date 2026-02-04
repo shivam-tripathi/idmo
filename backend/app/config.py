@@ -21,6 +21,15 @@ class Settings(BaseSettings):
     gemini_api_key: Optional[str] = None
     gemini_audio_model: str = "gemini-2.5-flash"
 
+    # OpenAI API Configuration (for speech)
+    openai_api_key: Optional[str] = None
+    openai_base_url: str = "https://api.openai.com/v1"
+    openai_stt_model: str = "gpt-4o-mini-transcribe"
+    openai_tts_model: str = "gpt-4o-mini-tts"
+    openai_tts_voice: str = "alloy"
+    openai_tts_format: str = "wav"
+    openai_tts_sample_rate: int = 24000
+
     # API Configuration
     api_host: str = "0.0.0.0"
     api_port: int = 8000
@@ -34,6 +43,8 @@ class Settings(BaseSettings):
     tts_enabled: bool = True
     kokoro_voice: str = "af_heart"
     kokoro_sample_rate: int = 24000
+    stt_provider: str = "gemini"
+    tts_provider: str = "kokoro"
 
     # Model Parameters
     max_tokens: int = 4096

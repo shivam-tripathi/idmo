@@ -10,6 +10,10 @@ from app.db.mongo import get_db
 from app.logger import get_logger
 from app.services.claude_service import ClaudeService
 from app.services.gemini_audio_service import GeminiAudioService
+from app.services.openai_audio_service import (
+    OpenAISpeechToTextService,
+    OpenAITextToSpeechService,
+)
 from app.services.persistence_service import PersistenceService
 from app.services.safety_service import SafetyService
 from app.services.tts_service import KokoroTTSService
@@ -26,8 +30,6 @@ async def voice_turn(
     audio: UploadFile = File(...),
 ) -> dict:
     settings = get_settings()
-    if not settings.gemini_api_key:
-        raise HTTPException(status_code=503, detail="Gemini API key not configured")
 
     audio_bytes = await audio.read()
     if not audio_bytes:
@@ -43,8 +45,19 @@ async def voice_turn(
         await persistence.ensure_session(session_id, child_id)
 
     # Transcribe
-    gemini = GeminiAudioService(settings)
-    transcript = gemini.transcribe(audio_bytes, mime_type=mime_type)
+    transcript = ""
+    if settings.stt_provider == "gemini":
+        gemini = GeminiAudioService(settings)
+        transcript = gemini.transcribe(audio_bytes, mime_type=mime_type)
+    elif settings.stt_provider == "openai":
+        openai_stt = OpenAISpeechToTextService(settings)
+        transcript = openai_stt.transcribe(
+            audio_bytes,
+            mime_type=mime_type,
+            filename=audio.filename or "audio",
+        )
+    else:
+        raise HTTPException(status_code=400, detail="Unsupported STT provider")
     if not transcript:
         raise HTTPException(status_code=422, detail="Failed to transcribe audio")
 
@@ -103,8 +116,14 @@ async def voice_turn(
     audio_b64 = None
     sample_rate = settings.kokoro_sample_rate
     if settings.tts_enabled:
-        tts = KokoroTTSService(settings)
-        wav_bytes, sample_rate = tts.synthesize(response_text)
+        if settings.tts_provider == "kokoro":
+            tts = KokoroTTSService(settings)
+            wav_bytes, sample_rate = tts.synthesize(response_text)
+        elif settings.tts_provider == "openai":
+            tts = OpenAITextToSpeechService(settings)
+            wav_bytes, sample_rate = tts.synthesize(response_text)
+        else:
+            raise HTTPException(status_code=400, detail="Unsupported TTS provider")
         audio_b64 = base64.b64encode(wav_bytes).decode("ascii")
 
     return {
