@@ -109,7 +109,7 @@ class PersistenceService:
             return await self.get_child(child_id)
         return await self.update_child(child_id, update)
 
-    async def ensure_session(self, session_id: str, child_id: str) -> Dict[str, Any]:
+    async def ensure_session(self, session_id: str, child_id: str, character_id: str = None) -> Dict[str, Any]:
         now = datetime.utcnow()
         existing = await self.db.sessions.find_one({"session_id": session_id})
         if existing:
@@ -118,6 +118,7 @@ class PersistenceService:
         session = {
             "session_id": session_id,
             "child_id": child_id,
+            "character_id": character_id,
             "created_at": now,
             "last_message_at": now,
             "status": "active",

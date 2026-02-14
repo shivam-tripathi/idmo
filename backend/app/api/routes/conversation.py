@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from app.services.claude_service import ClaudeService
 from app.schemas import AgentResponse, ChildProfile, SessionDocument, TurnsResponse, TurnDocument, AssessmentDocument
 from app.db.mongo import get_db
-from app.services.persistence_service import PersistenceService
+from app.services.dependencies import get_persistence_service
 from app.services.dependencies import get_claude_service as get_shared_claude_service
 from app.logger import get_logger
 
@@ -52,7 +52,7 @@ async def send_message(
     claude_service: ClaudeService = Depends(get_claude_service)
 ) -> AgentResponse:
     """Send a message and get response (non-streaming).
-    
+
     For real-time streaming, use WebSocket endpoint instead.
     """
     message_len = len(request.message)
@@ -62,31 +62,44 @@ async def send_message(
         f"len={message_len}, hash={message_hash}"
     )
     try:
-        # TODO: Load conversation history from database
+        # Load conversation history from database
         conversation_history = []
-        
+        db = get_db()
+        if db is not None:
+            persistence = get_persistence_service()
+            conversation_history = await persistence.get_recent_conversation_history(
+                session_id=request.session_id, limit=10
+            )
+
+        # Get character_id from session
+        character_id = None
+        if db is not None:
+            session_doc = await persistence.get_session(request.session_id)
+            character_id = session_doc.get("character_id") if session_doc else None
+
         # TODO: Load child profile from database
         child_profile = None
-        
+
         # Get response (accumulate stream into single response)
         response_data = None
-        
+
         async for chunk in claude_service.stream_conversation(
             child_id=request.child_id,
             user_message=request.message,
             conversation_history=conversation_history,
-            child_profile=child_profile
+            child_profile=child_profile,
+            character_id=character_id,
         ):
             chunk_json = __import__('json').loads(chunk)
-            
+
             if chunk_json.get("type") == "complete":
                 response_data = chunk_json.get("response")
                 break
-        
+
         if not response_data:
             logger.error(f"Failed to get response from Claude for child_id: {request.child_id}")
             raise HTTPException(status_code=500, detail="Failed to get response from Claude")
-        
+
         response_text = response_data.get("response_text", "")
         response_len = len(response_text)
         response_hash = (
@@ -99,7 +112,7 @@ async def send_message(
             f"len={response_len}, hash={response_hash}"
         )
         return AgentResponse(**response_data)
-    
+
     except Exception as e:
         logger.exception(f"Error in send_message for child_id: {request.child_id}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -142,18 +155,18 @@ async def get_conversation_history(
 
 
 @router.post("/session/create")
-async def create_session(child_id: str) -> dict:
+async def create_session(child_id: str, character_id: str = None) -> dict:
     """Create a new conversation session."""
     logger.info(f"Creating new session for child_id: {child_id}")
     import uuid
     session_id = str(uuid.uuid4())
-    
+
     db = get_db()
     if db is not None:
-        persistence = PersistenceService(db)
+        persistence = get_persistence_service()
         await persistence.ensure_child(child_id)
-        await persistence.ensure_session(session_id, child_id)
-    
+        await persistence.ensure_session(session_id, child_id, character_id)
+
     return {
         "session_id": session_id,
         "child_id": child_id,
@@ -167,7 +180,7 @@ async def get_session(session_id: str) -> SessionDocument:
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
-    persistence = PersistenceService(db)
+    persistence = get_persistence_service()
     doc = await persistence.get_session(session_id)
     if not doc:
         raise HTTPException(status_code=404, detail="Session not found")
@@ -181,7 +194,7 @@ async def get_session_summary(session_id: str) -> dict:
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
-    persistence = PersistenceService(db)
+    persistence = get_persistence_service()
     doc = await persistence.get_session(session_id)
     if not doc:
         raise HTTPException(status_code=404, detail="Session not found")
@@ -197,7 +210,7 @@ async def get_turns(session_id: str, limit: int = 50) -> TurnsResponse:
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
-    persistence = PersistenceService(db)
+    persistence = get_persistence_service()
     turns = await persistence.list_turns(session_id=session_id, limit=limit)
     cleaned = []
     for turn in turns:
@@ -212,7 +225,7 @@ async def list_sessions(child_id: str, limit: int = 20) -> dict:
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
-    persistence = PersistenceService(db)
+    persistence = get_persistence_service()
     sessions = await persistence.list_sessions_for_child(child_id, limit=limit)
     for session in sessions:
         session.pop("_id", None)

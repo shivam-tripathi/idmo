@@ -33,7 +33,11 @@ async def voice_turn(
     persistence = get_persistence_service()
     if persistence is not None:
         await persistence.ensure_child(child_id)
-        await persistence.ensure_session(session_id, child_id)
+        await persistence.ensure_session(session_id, child_id, None)  # character_id not provided in voice endpoint
+
+        # Get character_id from session
+        session_doc = await persistence.get_session(session_id)
+        character_id = session_doc.get("character_id") if session_doc else None
 
     # Transcribe
     try:
@@ -66,6 +70,7 @@ async def voice_turn(
         user_message=transcript,
         conversation_history=history,
         child_profile=None,
+        character_id=character_id,
     )
     response_text = response.get("response_text", "")
 
