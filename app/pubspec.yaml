@@ -40,6 +40,7 @@ dependencies:
   logger: ^2.6.2
   record: ^6.0.0
   just_audio: ^0.9.38
+  google_fonts: ^6.1.0
 
 dev_dependencies:
   flutter_test:

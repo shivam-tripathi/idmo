@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'core/utils/bloc_observer.dart';
 import 'core/utils/logger.dart';
 import 'injection_container.dart';
@@ -31,11 +32,12 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'IDMO Engine',
+      title: 'IDMO Adventure',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
         useMaterial3: true,
+        textTheme: GoogleFonts.fredokaTextTheme(),
       ),
       home: const HomePage(),
     );
@@ -48,23 +50,55 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: const Text('IDMO Engine'),
-      ),
-      body: Center(
+      body: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.deepPurple.shade400, Colors.deepPurple.shade900],
+          ),
+        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            const Icon(Icons.chat, size: 80, color: Colors.deepPurple),
-            const SizedBox(height: 24),
-            const Text(
-              'Interest-Driven Microskill Orchestration',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            // App Icon/Mascot with Glow
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.2),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.auto_awesome_rounded, 
+                size: 100, 
+                color: Colors.white,
+              ),
             ),
-            const SizedBox(height: 48),
-            ElevatedButton.icon(
+            const SizedBox(height: 40),
+            const Text(
+              'IDMO Adventure!',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 42, 
+                fontWeight: FontWeight.black,
+                color: Colors.white,
+                letterSpacing: 2.0,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Your learning journey starts here',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 18, 
+                color: Colors.white.withOpacity(0.8),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 60),
+            // Play Button
+            ElevatedButton(
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
@@ -75,16 +109,36 @@ class HomePage extends StatelessWidget {
                   ),
                 );
               },
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('Start Adventure'),
               style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                backgroundColor: Colors.orangeAccent,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 20),
+                elevation: 10,
+                shadowColor: Colors.orange.withOpacity(0.5),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(30),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: const [
+                  Icon(Icons.play_arrow_rounded, size: 32),
+                  SizedBox(width: 10),
+                  Text(
+                    'START ADVENTURE',
+                    style: TextStyle(
+                      fontSize: 22, 
+                      fontWeight: FontWeight.black,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 32),
             Text(
-              'Demo Child ID: demo_child_001',
-              style: TextStyle(color: Colors.grey[600], fontSize: 12),
+              'Demo ID: demo_child_001',
+              style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 12),
             ),
           ],
         ),

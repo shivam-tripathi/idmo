@@ -31,7 +31,7 @@ class ChatPage extends StatefulWidget {
   State<ChatPage> createState() => _ChatPageState();
 }
 
-class _ChatPageState extends State<ChatPage> {
+class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   static const int _maxRecordingDurationMs = 60000; // 60 seconds
   static const int _timerUpdateIntervalMs = 100;
 
@@ -48,6 +48,11 @@ class _ChatPageState extends State<ChatPage> {
   final TextEditingController _textController = TextEditingController();
   late final ConversationBloc _conversationBloc;
 
+  // Animations
+  late AnimationController _pulseController;
+  late Animation<double> _pulseAnimation;
+  late AnimationController _recordingPulseController;
+
   @override
   void initState() {
     super.initState();
@@ -57,6 +62,22 @@ class _ChatPageState extends State<ChatPage> {
         childId: widget.childId,
         characterId: widget.character.id,
       ));
+
+    // Pulse animation for avatar
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2000),
+    )..repeat(reverse: true);
+
+    _pulseAnimation = Tween<double>(begin: 1.0, end: 1.1).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
+    );
+
+    // Faster pulse for recording button
+    _recordingPulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
   }
 
   @override
@@ -68,6 +89,8 @@ class _ChatPageState extends State<ChatPage> {
     _recorder.stop();
     _recorder.dispose();
     _conversationBloc.close();
+    _pulseController.dispose();
+    _recordingPulseController.dispose();
     super.dispose();
   }
 
@@ -143,6 +166,7 @@ class _ChatPageState extends State<ChatPage> {
       );
 
       setState(() => _isRecording = true);
+      _recordingPulseController.repeat(reverse: true);
       _startRecordingTimer();
 
       AppLogger.i('ChatPage: Started recording to $_currentRecordingPath');
@@ -166,6 +190,7 @@ class _ChatPageState extends State<ChatPage> {
         await _recorder.stop();
         if (mounted) {
           setState(() => _isRecording = false);
+          _recordingPulseController.stop();
         }
         return;
       }
@@ -174,6 +199,7 @@ class _ChatPageState extends State<ChatPage> {
       final path = await _recorder.stop();
 
       setState(() => _isRecording = false);
+      _recordingPulseController.stop();
 
       if (path != null && _currentRecordingPath.isNotEmpty) {
         AppLogger.i('ChatPage: Stopped recording, sending voice message');
@@ -184,6 +210,7 @@ class _ChatPageState extends State<ChatPage> {
     } catch (e) {
       AppLogger.e('ChatPage: Error stopping recording', e);
       setState(() => _isRecording = false);
+      _recordingPulseController.stop();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error stopping recording: $e')),
@@ -355,7 +382,7 @@ class _ChatPageState extends State<ChatPage> {
   MaterialColor _getGradientColor(String charId) {
     if (charId.contains('sparky')) return Colors.indigo;
     if (charId.contains('luna')) return Colors.purple;
-    if (charId.contains('dexter')) return Colors.orange;
+    if (charId.contains('dexter')) return Colors.deepOrange;
     return Colors.indigo;
   }
 
@@ -412,73 +439,137 @@ class _ChatPageState extends State<ChatPage> {
                 : ''
             : character.greetingMessage);
 
+    // Determine if character is "talking" (streaming or loading)
+    final isTalking = streamingText != null || isLoading;
+
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         const Spacer(),
-        // Character Avatar with Glow
-        Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              width: 220,
-              height: 220,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.white.withOpacity(0.2),
-                    blurRadius: 40,
-                    spreadRadius: 10,
+        // Character Avatar with Pulsing Glow
+        ScaleTransition(
+          scale: _pulseAnimation,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // Glow effect that pulses
+              AnimatedBuilder(
+                animation: _pulseAnimation,
+                builder: (context, child) {
+                  return Container(
+                    width: 220,
+                    height: 220,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: isTalking 
+                            ? Colors.white.withOpacity(0.4) 
+                            : Colors.white.withOpacity(0.2),
+                          blurRadius: isTalking ? 60 * _pulseAnimation.value : 40,
+                          spreadRadius: isTalking ? 20 * _pulseAnimation.value : 10,
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              Container(
+                width: 180,
+                height: 180,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withOpacity(0.8), 
+                    width: 6,
                   ),
-                ],
-              ),
-            ),
-            Container(
-              width: 180,
-              height: 180,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                border:
-                    Border.all(color: Colors.white.withOpacity(0.5), width: 8),
-              ),
-              child: ClipOval(
-                child: Image.network(
-                  character.avatarUrl ?? '',
-                  fit: BoxFit.cover,
+                ),
+                child: ClipOval(
+                  child: Image.network(
+                    character.avatarUrl ?? '',
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) =>
+                        const Icon(Icons.person, size: 100, color: Colors.grey),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 40),
-        // Speech Bubble
+        // Playful Speech Bubble
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.9),
-              borderRadius: BorderRadius.circular(30),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  blurRadius: 10,
-                  offset: const Offset(0, 5),
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // Bubble Tail
+              Positioned(
+                top: -15,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Transform.rotate(
+                    angle: 0.785, // 45 degrees
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.95),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
                 ),
-              ],
-            ),
-            child: Text(
-              lastAssistantMessage,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 20,
-                color: Colors.indigo,
-                fontWeight: FontWeight.w500,
-                height: 1.4,
               ),
-            ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.95),
+                  borderRadius: BorderRadius.circular(30),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.15),
+                      blurRadius: 15,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      lastAssistantMessage,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 22,
+                        color: _getGradientColor(character.id).shade900,
+                        fontWeight: FontWeight.bold,
+                        height: 1.3,
+                      ),
+                    ),
+                    if (isLoading && (streamingText == null || streamingText.isEmpty))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: List.generate(3, (index) => 
+                            Container(
+                              margin: const EdgeInsets.symmetric(horizontal: 2),
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: _getGradientColor(character.id).withOpacity(0.5),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
         const Spacer(),
@@ -544,42 +635,48 @@ class _ChatPageState extends State<ChatPage> {
           // Recording indicator (shown during recording)
           if (_isRecording)
             Container(
-              margin: const EdgeInsets.only(bottom: 16),
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+              margin: const EdgeInsets.only(bottom: 24),
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
               decoration: BoxDecoration(
-                color: Colors.red.shade50,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.red.shade300),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(25),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.red.withOpacity(0.3),
+                    blurRadius: 10,
+                    spreadRadius: 2,
+                  ),
+                ],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.mic, color: Colors.red.shade600, size: 20),
-                  const SizedBox(width: 8),
+                  const Icon(Icons.mic, color: Colors.red, size: 24),
+                  const SizedBox(width: 12),
                   const Text(
-                    'Recording...',
+                    'Listening...',
                     style: TextStyle(
                       color: Colors.red,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 12),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
+                      horizontal: 10,
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.red.shade600,
-                      borderRadius: BorderRadius.circular(12),
+                      color: Colors.red,
+                      borderRadius: BorderRadius.circular(15),
                     ),
                     child: Text(
                       _formatDuration(_recordingElapsedMs),
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
-                        fontSize: 12,
+                        fontSize: 14,
                         fontFamily: 'monospace',
                       ),
                     ),
@@ -596,30 +693,41 @@ class _ChatPageState extends State<ChatPage> {
               ),
               GestureDetector(
                 onTap: _toggleRecording,
-                child: Container(
-                  width: 90,
-                  height: 90,
-                  decoration: BoxDecoration(
-                    color: _isRecording ? Colors.red : Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: (_isRecording ? Colors.red : Colors.white)
-                            .withOpacity(0.3),
-                        blurRadius: 20,
-                        spreadRadius: 5,
+                child: AnimatedBuilder(
+                  animation: _recordingPulseController,
+                  builder: (context, child) {
+                    final scale = _isRecording 
+                      ? 1.0 + (0.1 * _recordingPulseController.value) 
+                      : 1.0;
+                    return Transform.scale(
+                      scale: scale,
+                      child: Container(
+                        width: 100,
+                        height: 100,
+                        decoration: BoxDecoration(
+                          color: _isRecording ? Colors.red : Colors.white,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: (_isRecording ? Colors.red : Colors.white)
+                                  .withOpacity(0.4),
+                              blurRadius: _isRecording ? 30 : 20,
+                              spreadRadius: _isRecording ? 10 : 5,
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          _isRecording ? Icons.stop_rounded : Icons.mic_rounded,
+                          size: 55,
+                          color: _isRecording ? Colors.white : _getGradientColor(widget.character.id),
+                        ),
                       ),
-                    ],
-                  ),
-                  child: Icon(
-                    _isRecording ? Icons.stop : Icons.mic,
-                    size: 45,
-                    color: _isRecording ? Colors.white : Colors.indigo,
-                  ),
+                    );
+                  },
                 ),
               ),
               _buildSmallButton(
-                _isMuted ? Icons.volume_off_outlined : Icons.volume_up_outlined,
+                _isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
                 () {
                   setState(() => _isMuted = !_isMuted);
                   _audioPlayer.setVolume(_isMuted ? 0.0 : 1.0);
