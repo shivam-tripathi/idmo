@@ -15,7 +15,6 @@ import '../bloc/conversation_bloc.dart';
 import '../bloc/conversation_event.dart';
 import '../bloc/conversation_state.dart';
 import '../../../characters/domain/entities/character.dart';
-import '../widgets/message_input.dart';
 
 /// Immersive, voice-first chat screen for student experience
 class ChatPage extends StatefulWidget {
@@ -41,9 +40,12 @@ class _ChatPageState extends State<ChatPage> {
   late AudioStorageService _audioStorage;
 
   bool _isRecording = false;
+  bool _showTextInput = false;
+  bool _isMuted = false;
   int _recordingElapsedMs = 0;
   Timer? _recordingTimer;
   String _currentRecordingPath = '';
+  final TextEditingController _textController = TextEditingController();
 
   @override
   void initState() {
@@ -53,6 +55,7 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   void dispose() {
+    _textController.dispose();
     _recorder.dispose();
     _audioPlayer.dispose();
     _recordingTimer?.cancel();
@@ -241,8 +244,8 @@ class _ChatPageState extends State<ChatPage> {
                 'tts_$messageId',
               );
 
-              // Play audio if mounted
-              if (mounted) {
+              // Play audio if mounted and not muted
+              if (mounted && !_isMuted) {
                 await _audioPlayer.setFilePath(ttsPath);
                 await _audioPlayer.play();
               }
@@ -329,8 +332,8 @@ class _ChatPageState extends State<ChatPage> {
                     },
                   ),
                 ),
-                _buildVoiceControls(context),
-                const MessageInput(),
+                if (_showTextInput) _buildTextInputBar(context),
+                if (!_showTextInput) _buildVoiceControls(context),
               ],
             ),
           ),
@@ -473,6 +476,55 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  void _sendTextMessage(BuildContext context) {
+    final text = _textController.text.trim();
+    if (text.isEmpty) return;
+
+    context.read<ConversationBloc>().add(
+          ConversationEvent.sendMessage(message: text),
+        );
+
+    _textController.clear();
+  }
+
+  Widget _buildTextInputBar(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20, left: 16, right: 16),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: () => setState(() => _showTextInput = false),
+            icon: const Icon(Icons.mic_outlined, color: Colors.white),
+          ),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.9),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: TextField(
+                controller: _textController,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  hintText: 'Type a message...',
+                  border: InputBorder.none,
+                ),
+                textCapitalization: TextCapitalization.sentences,
+                onSubmitted: (_) => _sendTextMessage(context),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            onPressed: () => _sendTextMessage(context),
+            icon: const Icon(Icons.send, color: Colors.white),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildVoiceControls(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 40),
@@ -528,9 +580,10 @@ class _ChatPageState extends State<ChatPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _buildSmallButton(Icons.keyboard_outlined, () {
-                // Show keyboard input - could show MessageInput or a text input dialog
-              }),
+              _buildSmallButton(
+                _showTextInput ? Icons.mic_outlined : Icons.keyboard_outlined,
+                () => setState(() => _showTextInput = !_showTextInput),
+              ),
               GestureDetector(
                 onTap: _toggleRecording,
                 child: Container(
@@ -555,9 +608,13 @@ class _ChatPageState extends State<ChatPage> {
                   ),
                 ),
               ),
-              _buildSmallButton(Icons.volume_up_outlined, () {
-                // Toggle sound - could control TTS playback
-              }),
+              _buildSmallButton(
+                _isMuted ? Icons.volume_off_outlined : Icons.volume_up_outlined,
+                () {
+                  setState(() => _isMuted = !_isMuted);
+                  _audioPlayer.setVolume(_isMuted ? 0.0 : 1.0);
+                },
+              ),
             ],
           ),
         ],

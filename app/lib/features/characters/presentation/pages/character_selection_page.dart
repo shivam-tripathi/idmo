@@ -11,50 +11,6 @@ class CharacterSelectionPage extends StatefulWidget {
 
   const CharacterSelectionPage({super.key, required this.childId});
 
-  // Mock data for demo/fallback
-  static const List<Character> mockCharacters = [
-    Character(
-      id: "sparky_001",
-      name: "Sparky",
-      description: "A friendly robot who loves space and science.",
-      personaPrompt: "...",
-      greetingMessage: "Beep boop! I'm Sparky! Want to explore the stars?",
-      avatarUrl: "https://api.dicebear.com/7.x/bottts/svg?seed=sparky",
-      ageBandMin: 6,
-      ageBandMax: 10,
-      baseEnergyLevel: 8,
-      specializedInterests: ["space", "robots"],
-      preferredSkills: ["causal_reasoning"],
-    ),
-    Character(
-      id: "luna_001",
-      name: "Luna",
-      description: "A magical cat who knows everything about nature.",
-      personaPrompt: "...",
-      greetingMessage:
-          "Meow! I'm Luna. What beautiful things shall we find today?",
-      avatarUrl: "https://api.dicebear.com/7.x/adventurer/svg?seed=luna",
-      ageBandMin: 6,
-      ageBandMax: 10,
-      baseEnergyLevel: 6,
-      specializedInterests: ["animals", "forests"],
-      preferredSkills: ["prediction"],
-    ),
-    Character(
-      id: "dexter_001",
-      name: "Dexter",
-      description: "A brave explorer who loves solving mysteries.",
-      personaPrompt: "...",
-      greetingMessage: "Aha! A new mystery! I'm Dexter, ready for action!",
-      avatarUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=dexter",
-      ageBandMin: 7,
-      ageBandMax: 11,
-      baseEnergyLevel: 9,
-      specializedInterests: ["mysteries", "puzzles"],
-      preferredSkills: ["comparison"],
-    ),
-  ];
-
   @override
   State<CharacterSelectionPage> createState() => _CharacterSelectionPageState();
 }
