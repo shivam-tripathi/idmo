@@ -1,10 +1,16 @@
 /// API configuration and constants
 class ApiConstants {
   // Base URL - update this to your backend URL
-  static const String baseUrl = 'http://localhost:8000';
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://localhost:8000',
+  );
   
   // WebSocket URL
-  static const String wsBaseUrl = 'ws://localhost:8000';
+  static const String wsBaseUrl = String.fromEnvironment(
+    'WS_BASE_URL',
+    defaultValue: 'ws://localhost:8000',
+  );
   
   // API Endpoints
   static const String health = '/health';

@@ -116,13 +116,14 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
     String? characterId,
   }) async* {
     try {
-      // Connect to WebSocket if not connected
-      if (!webSocketClient.isConnected) {
-        await webSocketClient.connect(sessionId, childId,
-            characterId: characterId);
-        await Future.delayed(
-            const Duration(milliseconds: 500)); // Give time to connect
-      }
+      // Always reconnect for the provided session/child to avoid stale sockets.
+      await webSocketClient.connect(
+        sessionId,
+        childId,
+        characterId: characterId,
+      );
+      await Future.delayed(
+          const Duration(milliseconds: 500)); // Give time to connect
 
       // Create a buffered controller and subscribe BEFORE sending
       final controller = StreamController<Map<String, dynamic>>();
@@ -149,7 +150,11 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
         webSocketClient.sendMessage(message, messageId: messageId);
       } catch (e) {
         AppLogger.w('[DataSource] Send failed, retrying connect: $e');
-        await webSocketClient.connect(sessionId, childId);
+        await webSocketClient.connect(
+          sessionId,
+          childId,
+          characterId: characterId,
+        );
         await Future.delayed(const Duration(milliseconds: 300));
         webSocketClient.sendMessage(message, messageId: messageId);
       }
@@ -183,7 +188,7 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
               displayText = displayText
                   .replaceAll(r'\"', '"')
                   .replaceAll(r'\n', '\n')
-                  .replaceAll(r'\\', r'\');
+                  .replaceAll(r'\\', '\\');
             }
           } catch (_) {
             // Ignore parse errors, just show what we have

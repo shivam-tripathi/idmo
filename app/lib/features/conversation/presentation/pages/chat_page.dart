@@ -46,11 +46,17 @@ class _ChatPageState extends State<ChatPage> {
   Timer? _recordingTimer;
   String _currentRecordingPath = '';
   final TextEditingController _textController = TextEditingController();
+  late final ConversationBloc _conversationBloc;
 
   @override
   void initState() {
     super.initState();
     _audioStorage = sl<AudioStorageService>();
+    _conversationBloc = sl<ConversationBloc>()
+      ..add(ConversationEvent.createSession(
+        childId: widget.childId,
+        characterId: widget.character.id,
+      ));
   }
 
   @override
@@ -61,6 +67,7 @@ class _ChatPageState extends State<ChatPage> {
     _audioPlayer.dispose();
     _recorder.stop();
     _recorder.dispose();
+    _conversationBloc.close();
     super.dispose();
   }
 
@@ -155,6 +162,11 @@ class _ChatPageState extends State<ChatPage> {
       final sessionId = context.read<ConversationBloc>().state.sessionId;
       if (sessionId == null) {
         AppLogger.w('ChatPage: No active session, discarding recording');
+        _stopRecordingTimer();
+        await _recorder.stop();
+        if (mounted) {
+          setState(() => _isRecording = false);
+        }
         return;
       }
 
@@ -269,12 +281,8 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => sl<ConversationBloc>()
-        ..add(ConversationEvent.createSession(
-          childId: widget.childId,
-          characterId: widget.character.id,
-        )),
+    return BlocProvider.value(
+      value: _conversationBloc,
       child: Scaffold(
         body: Container(
           decoration: BoxDecoration(

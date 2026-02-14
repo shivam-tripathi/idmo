@@ -159,6 +159,11 @@ class _MessageInputState extends State<MessageInput> {
       final sessionId = context.read<ConversationBloc>().state.sessionId;
       if (sessionId == null) {
         AppLogger.w('MessageInput: No active session, discarding recording');
+        _stopRecordingTimer();
+        await _recorder.stop();
+        if (mounted) {
+          setState(() => _isRecording = false);
+        }
         return;
       }
 

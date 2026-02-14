@@ -22,7 +22,7 @@ mixin _$ConversationEvent {
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
-    required TResult Function(String sessionId) resumeSession,
+    required TResult Function(String sessionId, String childId, String? characterId) resumeSession,
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
@@ -35,7 +35,7 @@ mixin _$ConversationEvent {
     TResult? Function(String childId, String? characterId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
-    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
@@ -48,7 +48,7 @@ mixin _$ConversationEvent {
     TResult Function(String childId, String? characterId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
-    TResult Function(String sessionId)? resumeSession,
+    TResult Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
@@ -193,7 +193,7 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
-    required TResult Function(String sessionId) resumeSession,
+    required TResult Function(String sessionId, String childId, String? characterId) resumeSession,
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
@@ -209,7 +209,7 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     TResult? Function(String childId, String? characterId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
-    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
@@ -225,7 +225,7 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     TResult Function(String childId, String? characterId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
-    TResult Function(String sessionId)? resumeSession,
+    TResult Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
@@ -380,7 +380,7 @@ class _$SendMessageEventImpl implements SendMessageEvent {
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
-    required TResult Function(String sessionId) resumeSession,
+    required TResult Function(String sessionId, String childId, String? characterId) resumeSession,
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
@@ -396,7 +396,7 @@ class _$SendMessageEventImpl implements SendMessageEvent {
     TResult? Function(String childId, String? characterId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
-    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
@@ -412,7 +412,7 @@ class _$SendMessageEventImpl implements SendMessageEvent {
     TResult Function(String childId, String? characterId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
-    TResult Function(String sessionId)? resumeSession,
+    TResult Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
@@ -558,7 +558,7 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
-    required TResult Function(String sessionId) resumeSession,
+    required TResult Function(String sessionId, String childId, String? characterId) resumeSession,
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
@@ -574,7 +574,7 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
     TResult? Function(String childId, String? characterId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
-    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
@@ -590,7 +590,7 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
     TResult Function(String childId, String? characterId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
-    TResult Function(String sessionId)? resumeSession,
+    TResult Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
@@ -670,7 +670,7 @@ abstract class _$$ResumeSessionEventImplCopyWith<$Res> {
           $Res Function(_$ResumeSessionEventImpl) then) =
       __$$ResumeSessionEventImplCopyWithImpl<$Res>;
   @useResult
-  $Res call({String sessionId});
+  $Res call({String sessionId, String childId, String? characterId});
 }
 
 /// @nodoc
@@ -685,12 +685,22 @@ class __$$ResumeSessionEventImplCopyWithImpl<$Res>
   @override
   $Res call({
     Object? sessionId = null,
+    Object? childId = null,
+    Object? characterId = freezed,
   }) {
     return _then(_$ResumeSessionEventImpl(
       sessionId: null == sessionId
           ? _value.sessionId
           : sessionId // ignore: cast_nullable_to_non_nullable
               as String,
+      childId: null == childId
+          ? _value.childId
+          : childId // ignore: cast_nullable_to_non_nullable
+              as String,
+      characterId: freezed == characterId
+          ? _value.characterId
+          : characterId // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -698,14 +708,19 @@ class __$$ResumeSessionEventImplCopyWithImpl<$Res>
 /// @nodoc
 
 class _$ResumeSessionEventImpl implements ResumeSessionEvent {
-  const _$ResumeSessionEventImpl({required this.sessionId});
+  const _$ResumeSessionEventImpl(
+      {required this.sessionId, required this.childId, this.characterId});
 
   @override
   final String sessionId;
+  @override
+  final String childId;
+  @override
+  final String? characterId;
 
   @override
   String toString() {
-    return 'ConversationEvent.resumeSession(sessionId: $sessionId)';
+    return 'ConversationEvent.resumeSession(sessionId: $sessionId, childId: $childId, characterId: $characterId)';
   }
 
   @override
@@ -714,11 +729,14 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
         (other.runtimeType == runtimeType &&
             other is _$ResumeSessionEventImpl &&
             (identical(other.sessionId, sessionId) ||
-                other.sessionId == sessionId));
+                other.sessionId == sessionId) &&
+            (identical(other.childId, childId) || other.childId == childId) &&
+            (identical(other.characterId, characterId) ||
+                other.characterId == characterId));
   }
 
   @override
-  int get hashCode => Object.hash(runtimeType, sessionId);
+  int get hashCode => Object.hash(runtimeType, sessionId, childId, characterId);
 
   @JsonKey(ignore: true)
   @override
@@ -734,14 +752,14 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
-    required TResult Function(String sessionId) resumeSession,
+    required TResult Function(String sessionId, String childId, String? characterId) resumeSession,
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
     required TResult Function(String transcript, String responseText)
         voiceResponseReceived,
   }) {
-    return resumeSession(sessionId);
+    return resumeSession(sessionId, childId, characterId);
   }
 
   @override
@@ -750,14 +768,14 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
     TResult? Function(String childId, String? characterId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
-    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
     TResult? Function(String transcript, String responseText)?
         voiceResponseReceived,
   }) {
-    return resumeSession?.call(sessionId);
+    return resumeSession?.call(sessionId, childId, characterId);
   }
 
   @override
@@ -766,7 +784,7 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
     TResult Function(String childId, String? characterId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
-    TResult Function(String sessionId)? resumeSession,
+    TResult Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
@@ -775,7 +793,7 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
     required TResult orElse(),
   }) {
     if (resumeSession != null) {
-      return resumeSession(sessionId);
+      return resumeSession(sessionId, childId, characterId);
     }
     return orElse();
   }
@@ -832,10 +850,15 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
 }
 
 abstract class ResumeSessionEvent implements ConversationEvent {
-  const factory ResumeSessionEvent({required final String sessionId}) =
+  const factory ResumeSessionEvent(
+      {required final String sessionId,
+      required final String childId,
+      final String? characterId}) =
       _$ResumeSessionEventImpl;
 
   String get sessionId;
+  String get childId;
+  String? get characterId;
   @JsonKey(ignore: true)
   _$$ResumeSessionEventImplCopyWith<_$ResumeSessionEventImpl> get copyWith =>
       throw _privateConstructorUsedError;
@@ -883,7 +906,7 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
-    required TResult Function(String sessionId) resumeSession,
+    required TResult Function(String sessionId, String childId, String? characterId) resumeSession,
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
@@ -899,7 +922,7 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
     TResult? Function(String childId, String? characterId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
-    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
@@ -915,7 +938,7 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
     TResult Function(String childId, String? characterId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
-    TResult Function(String sessionId)? resumeSession,
+    TResult Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
@@ -1026,7 +1049,7 @@ class _$RetryEventImpl implements RetryEvent {
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
-    required TResult Function(String sessionId) resumeSession,
+    required TResult Function(String sessionId, String childId, String? characterId) resumeSession,
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
@@ -1042,7 +1065,7 @@ class _$RetryEventImpl implements RetryEvent {
     TResult? Function(String childId, String? characterId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
-    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
@@ -1058,7 +1081,7 @@ class _$RetryEventImpl implements RetryEvent {
     TResult Function(String childId, String? characterId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
-    TResult Function(String sessionId)? resumeSession,
+    TResult Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
@@ -1169,7 +1192,7 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
-    required TResult Function(String sessionId) resumeSession,
+    required TResult Function(String sessionId, String childId, String? characterId) resumeSession,
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
@@ -1185,7 +1208,7 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
     TResult? Function(String childId, String? characterId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
-    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
@@ -1201,7 +1224,7 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
     TResult Function(String childId, String? characterId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
-    TResult Function(String sessionId)? resumeSession,
+    TResult Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
@@ -1353,7 +1376,7 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
-    required TResult Function(String sessionId) resumeSession,
+    required TResult Function(String sessionId, String childId, String? characterId) resumeSession,
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
@@ -1369,7 +1392,7 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
     TResult? Function(String childId, String? characterId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
-    TResult? Function(String sessionId)? resumeSession,
+    TResult? Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
@@ -1385,7 +1408,7 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
     TResult Function(String childId, String? characterId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
-    TResult Function(String sessionId)? resumeSession,
+    TResult Function(String sessionId, String childId, String? characterId)? resumeSession,
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,

@@ -10,6 +10,9 @@ class WebSocketClient {
   StreamController<Map<String, dynamic>>? _controller;
   bool _isConnected = false;
   int _deltaCount = 0;
+  String? _currentSessionId;
+  String? _currentChildId;
+  String? _currentCharacterId;
 
   bool get isConnected => _isConnected;
   bool get isReady =>
@@ -19,13 +22,30 @@ class WebSocketClient {
       !_controller!.isClosed;
 
   /// Connect to WebSocket
-  Future<void> connect(String sessionId, String childId, {String? characterId}) async {
-    if (_isConnected) {
+  Future<void> connect(
+    String sessionId,
+    String childId, {
+    String? characterId,
+    bool forceReconnect = false,
+  }) async {
+    if (_isConnected &&
+        !forceReconnect &&
+        _currentSessionId == sessionId &&
+        _currentChildId == childId &&
+        _currentCharacterId == characterId) {
       AppLogger.d('[WebSocket] Already connected');
       return;
     }
 
     try {
+      if (_isConnected) {
+        await disconnect();
+      }
+
+      _currentSessionId = sessionId;
+      _currentChildId = childId;
+      _currentCharacterId = characterId;
+
       var wsUrl = ApiConstants.wsBaseUrl +
           ApiConstants.conversationWebSocket(sessionId, childId);
       
@@ -129,14 +149,26 @@ class WebSocketClient {
     _channel = null;
     _controller = null;
     _isConnected = false;
+    _currentSessionId = null;
+    _currentChildId = null;
+    _currentCharacterId = null;
 
     AppLogger.i('[WebSocket] Disconnected');
   }
 
   /// Auto-reconnect logic (optional)
-  Future<void> reconnect(String sessionId, String childId) async {
+  Future<void> reconnect(
+    String sessionId,
+    String childId, {
+    String? characterId,
+  }) async {
     await disconnect();
     await Future.delayed(const Duration(seconds: 2));
-    await connect(sessionId, childId);
+    await connect(
+      sessionId,
+      childId,
+      characterId: characterId,
+      forceReconnect: true,
+    );
   }
 }

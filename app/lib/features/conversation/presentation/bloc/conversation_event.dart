@@ -25,6 +25,8 @@ class ConversationEvent with _$ConversationEvent {
   /// Resume existing session
   const factory ConversationEvent.resumeSession({
     required String sessionId,
+    required String childId,
+    String? characterId,
   }) = ResumeSessionEvent;
 
   /// Delete current session

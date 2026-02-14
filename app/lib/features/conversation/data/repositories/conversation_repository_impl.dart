@@ -4,7 +4,6 @@ import '../../../../core/error/failures.dart';
 import '../../../../core/network/network_info.dart';
 import '../../domain/entities/agent_response.dart';
 import '../../domain/entities/voice_turn_response.dart';
-import '../../domain/entities/conversation.dart';
 import '../../domain/entities/message.dart';
 import '../../domain/repositories/conversation_repository.dart';
 import '../datasources/conversation_local_data_source.dart';
@@ -180,48 +179,4 @@ class ConversationRepositoryImpl implements ConversationRepository {
     }
   }
 
-  @override
-  Future<Either<Failure, Conversation>> getConversation(
-      String sessionId) async {
-    try {
-      final historyResult = await getHistory(sessionId: sessionId);
-      return historyResult.fold(
-        (failure) => Left(failure),
-        (messages) {
-          // Build conversation from messages
-          final conversation = Conversation(
-            id: sessionId,
-            childId: messages.isNotEmpty ? messages.first.sessionId : '',
-            messages: messages,
-            state: ConversationState.active,
-            createdAt:
-                messages.isNotEmpty ? messages.first.timestamp : DateTime.now(),
-            lastMessageAt:
-                messages.isNotEmpty ? messages.last.timestamp : DateTime.now(),
-            context: ConversationContext(
-              activeSkills: [],
-              currentTopic: null,
-              currentModuleId: null,
-              turnsSinceSkillInjection: 0,
-              turnsSinceModule: 0,
-              recentEnergyLevels: [],
-            ),
-          );
-          return Right(conversation);
-        },
-      );
-    } catch (e) {
-      return Left(ConversationFailure('Failed to get conversation: $e'));
-    }
-  }
-
-  @override
-  Future<Either<Failure, Unit>> clearHistory(String childId) async {
-    try {
-      await localDataSource.clearAll();
-      return const Right(unit);
-    } on CacheException catch (e) {
-      return Left(ConversationFailure(e.message));
-    }
-  }
 }

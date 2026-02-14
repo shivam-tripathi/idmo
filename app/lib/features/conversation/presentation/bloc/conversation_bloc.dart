@@ -311,6 +311,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     Emitter<ConversationState> emit,
   ) async {
     _currentSessionId = event.sessionId;
+    _currentChildId = event.childId;
+    _currentCharacterId = event.characterId ?? _currentCharacterId;
     emit(ConversationState.loadingHistory(
       sessionId: event.sessionId,
       childId: _currentChildId ?? 'unknown',
