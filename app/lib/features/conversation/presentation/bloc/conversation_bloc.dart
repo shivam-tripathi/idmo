@@ -42,7 +42,10 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
   ) async {
     emit(const ConversationState.creatingSession());
 
-    final result = await createSession(event.childId);
+    final result = await createSession(CreateSessionParams(
+      childId: event.childId,
+      characterId: event.characterId,
+    ));
 
     result.fold(
       (failure) => emit(ConversationState.error(
@@ -129,7 +132,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
             streamingText = agentResponse.responseText;
             lastEnergyLevel = agentResponse.energyLevel.toDouble();
 
-            AppLogger.d('[Bloc] Got response text (${streamingText.length} chars), emitting streaming state');
+            AppLogger.d(
+                '[Bloc] Got response text (${streamingText.length} chars), emitting streaming state');
             if (!emit.isDone) {
               emit(ConversationState.streaming(
                 sessionId: _currentSessionId!,
@@ -139,14 +143,15 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
                 energyLevel: lastEnergyLevel,
               ));
             }
-            
+
             // If this response has high confidence (>0.7), it's likely the final complete response
             // Add the message immediately instead of waiting for onDone
             if (!finalEmitted &&
                 agentResponse.confidence > 0.7 &&
                 streamingText.isNotEmpty &&
                 !emit.isDone) {
-              AppLogger.i('[Bloc] High confidence response, adding message immediately');
+              AppLogger.i(
+                  '[Bloc] High confidence response, adding message immediately');
               final assistantMessage = Message(
                 id: DateTime.now().millisecondsSinceEpoch.toString(),
                 sessionId: _currentSessionId!,
@@ -173,7 +178,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       },
       onDone: () {
         streamDone = true;
-        AppLogger.i('[Bloc] Stream onDone called, streamingText length=${streamingText.length}');
+        AppLogger.i(
+            '[Bloc] Stream onDone called, streamingText length=${streamingText.length}');
         final finalText = streamingText.isNotEmpty
             ? streamingText
             : (lastResponse?.responseText ?? '');
@@ -194,7 +200,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
           _currentMessages = [..._currentMessages, assistantMessage];
           finalEmitted = true;
 
-          AppLogger.i('[Bloc] Emitting messageSuccess with ${_currentMessages.length} messages');
+          AppLogger.i(
+              '[Bloc] Emitting messageSuccess with ${_currentMessages.length} messages');
           emit(ConversationState.messageSuccess(
             sessionId: _currentSessionId!,
             childId: _currentChildId!,
@@ -202,7 +209,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
             lastResponse: lastResponse,
           ));
         } else {
-          AppLogger.w('[Bloc] onDone called with empty response; clearing loading state');
+          AppLogger.w(
+              '[Bloc] onDone called with empty response; clearing loading state');
           if (!emit.isDone) {
             emit(ConversationState.messageSuccess(
               sessionId: _currentSessionId!,
@@ -231,7 +239,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     await _streamSubscription?.asFuture<void>().catchError((_) {});
     AppLogger.i('[Bloc] Message stream completed');
     if (!emit.isDone && !streamDone) {
-      AppLogger.w('[Bloc] Stream completed without onDone; forcing success state');
+      AppLogger.w(
+          '[Bloc] Stream completed without onDone; forcing success state');
       final finalText = streamingText.isNotEmpty
           ? streamingText
           : (lastResponse?.responseText ?? '');
@@ -301,7 +310,6 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     ResumeSessionEvent event,
     Emitter<ConversationState> emit,
   ) async {
-    _currentSessionId = event.sessionId;
     _currentSessionId = event.sessionId;
     emit(ConversationState.loadingHistory(
       sessionId: event.sessionId,

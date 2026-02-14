@@ -4,10 +4,11 @@ import '../entities/message.dart';
 import '../entities/agent_response.dart';
 import '../entities/voice_turn_response.dart';
 
-/// Repository interface for conversation operations  
+/// Repository interface for conversation operations
 abstract class ConversationRepository {
   /// Create a new conversation session (returns session ID)
-  Future<Either<Failure, String>> createSession(String childId);
+  Future<Either<Failure, String>> createSession(
+      String childId, String? characterId);
 
   /// Send a message and get streaming response
   Stream<Either<Failure, AgentResponse>> sendMessage({

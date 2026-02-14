@@ -23,10 +23,12 @@ class ConversationRepositoryImpl implements ConversationRepository {
   });
 
   @override
-  Future<Either<Failure, String>> createSession(String childId) async {
+  Future<Either<Failure, String>> createSession(
+      String childId, String? characterId) async {
     if (await networkInfo.isConnected) {
       try {
-        final sessionId = await remoteDataSource.createSession(childId);
+        final sessionId =
+            await remoteDataSource.createSession(childId, characterId);
         await localDataSource.cacheLastSession(childId, sessionId);
         return Right(sessionId);
       } on ServerException catch (e) {
@@ -132,7 +134,8 @@ class ConversationRepositoryImpl implements ConversationRepository {
       } on ServerException catch (e) {
         // Try to get from cache
         try {
-          final cachedModels = await localDataSource.getCachedMessages(sessionId);
+          final cachedModels =
+              await localDataSource.getCachedMessages(sessionId);
           return Right(cachedModels.map((m) => m.toDomain()).toList());
         } on CacheException {
           return Left(ConversationFailure(e.message));
@@ -178,7 +181,8 @@ class ConversationRepositoryImpl implements ConversationRepository {
   }
 
   @override
-  Future<Either<Failure, Conversation>> getConversation(String sessionId) async {
+  Future<Either<Failure, Conversation>> getConversation(
+      String sessionId) async {
     try {
       final historyResult = await getHistory(sessionId: sessionId);
       return historyResult.fold(
@@ -190,12 +194,10 @@ class ConversationRepositoryImpl implements ConversationRepository {
             childId: messages.isNotEmpty ? messages.first.sessionId : '',
             messages: messages,
             state: ConversationState.active,
-            createdAt: messages.isNotEmpty 
-                ? messages.first.timestamp 
-                : DateTime.now(),
-            lastMessageAt: messages.isNotEmpty 
-                ? messages.last.timestamp 
-                : DateTime.now(),
+            createdAt:
+                messages.isNotEmpty ? messages.first.timestamp : DateTime.now(),
+            lastMessageAt:
+                messages.isNotEmpty ? messages.last.timestamp : DateTime.now(),
             context: ConversationContext(
               activeSkills: [],
               currentTopic: null,

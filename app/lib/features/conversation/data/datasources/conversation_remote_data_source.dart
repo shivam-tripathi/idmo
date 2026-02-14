@@ -11,7 +11,7 @@ import '../models/voice_turn_response_model.dart';
 
 abstract class ConversationRemoteDataSource {
   /// Create a new conversation session
-  Future<String> createSession(String childId);
+  Future<String> createSession(String childId, String? characterId);
 
   /// Send message via REST API (non-streaming)
   Future<AgentResponseModel> sendMessageRest({
@@ -56,18 +56,24 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
   });
 
   @override
-  Future<String> createSession(String childId) async {
+  Future<String> createSession(String childId, String? characterId) async {
     try {
+      final queryParams = {'child_id': childId};
+      if (characterId != null) {
+        queryParams['character_id'] = characterId;
+      }
+
       final response = await apiClient.post(
         ApiConstants.conversationSession,
-        queryParameters: {'child_id': childId},
+        queryParameters: queryParams,
       );
 
       if (response.statusCode == 200) {
         final data = response.data as Map<String, dynamic>;
         return data['session_id'] as String;
       } else {
-        throw ServerException('Failed to create session: ${response.statusCode}');
+        throw ServerException(
+            'Failed to create session: ${response.statusCode}');
       }
     } catch (e) {
       throw ServerException('Failed to create session: $e');
@@ -91,7 +97,8 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
       );
 
       if (response.statusCode == 200) {
-        return AgentResponseModel.fromJson(response.data as Map<String, dynamic>);
+        return AgentResponseModel.fromJson(
+            response.data as Map<String, dynamic>);
       } else {
         throw ServerException('Failed to send message: ${response.statusCode}');
       }
@@ -111,13 +118,15 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
     try {
       // Connect to WebSocket if not connected
       if (!webSocketClient.isConnected) {
-        await webSocketClient.connect(sessionId, childId, characterId: characterId);
-        await Future.delayed(const Duration(milliseconds: 500)); // Give time to connect
+        await webSocketClient.connect(sessionId, childId,
+            characterId: characterId);
+        await Future.delayed(
+            const Duration(milliseconds: 500)); // Give time to connect
       }
 
       // Create a buffered controller and subscribe BEFORE sending
       final controller = StreamController<Map<String, dynamic>>();
-      
+
       final subscription = webSocketClient.stream?.listen(
         (data) {
           AppLogger.d('[DataSource] Forwarding ${data['type']} to controller');
@@ -129,7 +138,7 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
           controller.close();
         },
       );
-      
+
       if (subscription == null) {
         throw ServerException('Failed to subscribe to WebSocket stream');
       }
@@ -152,7 +161,7 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
         if (incomingMessageId != null && incomingMessageId != messageId) {
           continue;
         }
-        
+
         if (type == 'content_delta') {
           AppLogger.d('[DataSource] Received content_delta chunk');
         } else {
@@ -166,7 +175,8 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
           String displayText = '';
           try {
             // Look for the response_text value in the accumulated JSON
-            final match = RegExp(r'"response_text"\s*:\s*"([^"]*)"').firstMatch(accumulated);
+            final match = RegExp(r'"response_text"\s*:\s*"([^"]*)"')
+                .firstMatch(accumulated);
             if (match != null) {
               displayText = match.group(1) ?? '';
               // Unescape common JSON escapes
@@ -178,7 +188,7 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
           } catch (_) {
             // Ignore parse errors, just show what we have
           }
-          
+
           if (displayText.isNotEmpty) {
             yield AgentResponseModel(
               responseText: displayText,
@@ -217,13 +227,14 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
           await subscription.cancel();
           throw ServerException('WebSocket error: $errorMessage');
         } else if (type == 'safety_block') {
-          final errorMessage = data['message'] as String? ?? 'Message blocked for safety';
+          final errorMessage =
+              data['message'] as String? ?? 'Message blocked for safety';
           AppLogger.w('[DataSource] Safety block: $errorMessage');
           await subscription.cancel();
           throw ServerException('Safety block: $errorMessage');
         }
       }
-      
+
       // Clean up subscription
       AppLogger.i('[DataSource] Stream complete, cleaning up');
       await subscription.cancel();
@@ -253,9 +264,11 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
       );
 
       if (response.statusCode == 200) {
-        return VoiceTurnResponseModel.fromJson(response.data as Map<String, dynamic>);
+        return VoiceTurnResponseModel.fromJson(
+            response.data as Map<String, dynamic>);
       } else {
-        throw ServerException('Failed to send voice message: ${response.statusCode}');
+        throw ServerException(
+            'Failed to send voice message: ${response.statusCode}');
       }
     } catch (e) {
       throw ServerException('Failed to send voice message: $e');
@@ -296,7 +309,8 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
       );
 
       if (response.statusCode != 200) {
-        throw ServerException('Failed to delete session: ${response.statusCode}');
+        throw ServerException(
+            'Failed to delete session: ${response.statusCode}');
       }
     } catch (e) {
       throw ServerException('Failed to delete session: $e');
