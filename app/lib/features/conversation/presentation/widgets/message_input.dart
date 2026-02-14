@@ -175,6 +175,15 @@ class _MessageInputState extends State<MessageInput> {
     }
   }
 
+  /// Delete the current recording temp file, ignoring errors.
+  void _deleteRecordingFile() {
+    if (_currentRecordingPath.isNotEmpty) {
+      try {
+        File(_currentRecordingPath).delete();
+      } catch (_) {}
+    }
+  }
+
   /// Stop voice recording
   Future<void> _stopRecording(BuildContext context) async {
     if (!_isRecording || _isStopping) return;
@@ -188,6 +197,7 @@ class _MessageInputState extends State<MessageInput> {
         AppLogger.w('MessageInput: No active session, discarding recording');
         _stopRecordingTimer();
         await _recorder.stop();
+        _deleteRecordingFile();
         if (mounted) {
           setState(() => _isRecording = false);
         }
@@ -204,9 +214,7 @@ class _MessageInputState extends State<MessageInput> {
         if (!_silenceDetector.speechDetected) {
           AppLogger.i(
               'MessageInput: No speech detected, discarding recording');
-          try {
-            await File(_currentRecordingPath).delete();
-          } catch (_) {}
+          _deleteRecordingFile();
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(

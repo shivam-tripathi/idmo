@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'package:flutter/services.dart';
 import '../../../../core/audio/silence_detector.dart';
 import '../../../../core/storage/audio_storage_service.dart';
 import '../../../../core/utils/logger.dart';
@@ -46,6 +48,8 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
 
   bool _isRecording = false;
   bool _isStopping = false;
+  bool _isSending = false;
+  double _currentAmplitude = -40.0;
   bool _showTextInput = false;
   bool _isMuted = false;
   int _recordingElapsedMs = 0;
@@ -138,6 +142,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
 
   /// Toggle recording on/off
   Future<void> _toggleRecording() async {
+    HapticFeedback.lightImpact();
     if (_isRecording) {
       await _stopRecording();
       return;
@@ -149,6 +154,11 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   /// Start voice recording
   Future<void> _startRecording() async {
     try {
+      // Interruption: stop existing audio if character is talking
+      if (_audioPlayer.playing) {
+        await _audioPlayer.stop();
+      }
+
       final hasPermission = await _recorder.hasPermission();
       if (!hasPermission) {
         if (mounted) {
@@ -172,7 +182,13 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
         path: _currentRecordingPath,
       );
 
-      setState(() => _isRecording = true);
+      // Haptic confirmation
+      HapticFeedback.mediumImpact();
+
+      setState(() {
+        _isRecording = true;
+        _currentAmplitude = -40.0;
+      });
       _recordingPulseController.repeat(reverse: true);
       _startRecordingTimer();
 
@@ -184,6 +200,9 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
               const Duration(milliseconds: _amplitudeIntervalMs))
           .listen((amp) {
         if (!mounted) return;
+        setState(() {
+          _currentAmplitude = amp.current;
+        });
         _silenceDetector.update(amp.current,
             sampleIntervalMs: _amplitudeIntervalMs);
         if (_silenceDetector.shouldAutoStop) {
@@ -203,6 +222,15 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     }
   }
 
+  /// Delete the current recording temp file, ignoring errors.
+  void _deleteRecordingFile() {
+    if (_currentRecordingPath.isNotEmpty) {
+      try {
+        File(_currentRecordingPath).delete();
+      } catch (_) {}
+    }
+  }
+
   /// Stop voice recording
   Future<void> _stopRecording() async {
     if (!_isRecording || _isStopping) return;
@@ -216,6 +244,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
         AppLogger.w('ChatPage: No active session, discarding recording');
         _stopRecordingTimer();
         await _recorder.stop();
+        _deleteRecordingFile();
         if (mounted) {
           setState(() => _isRecording = false);
           _recordingPulseController.stop();
@@ -226,16 +255,20 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
       _stopRecordingTimer();
       final path = await _recorder.stop();
 
-      setState(() => _isRecording = false);
+      // Haptic confirmation
+      HapticFeedback.mediumImpact();
+
+      setState(() {
+        _isRecording = false;
+        _currentAmplitude = -40.0;
+      });
       _recordingPulseController.stop();
 
       if (path != null && _currentRecordingPath.isNotEmpty) {
         // Discard recording if no meaningful speech was detected
         if (!_silenceDetector.speechDetected) {
           AppLogger.i('ChatPage: No speech detected, discarding recording');
-          try {
-            await File(_currentRecordingPath).delete();
-          } catch (_) {}
+          _deleteRecordingFile();
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
@@ -268,14 +301,18 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
 
   /// Send voice message
   Future<void> _sendVoiceMessage(String sessionId, String recordingPath) async {
+    if (mounted) setState(() => _isSending = true);
     try {
       final state = context.read<ConversationBloc>().state;
       final childId = state.childId;
 
       if (childId == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No child session')),
-        );
+        if (mounted) setState(() => _isSending = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('No child session')),
+          );
+        }
         return;
       }
 
@@ -300,11 +337,15 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
 
       result.fold(
         (failure) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: ${failure.message}')),
-          );
+          if (mounted) setState(() => _isSending = false);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Error: ${failure.message}')),
+            );
+          }
         },
         (response) async {
+          if (mounted) setState(() => _isSending = false);
           // Update UI with transcript + response text
           if (mounted) {
             context.read<ConversationBloc>().add(
@@ -344,6 +385,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
         },
       );
     } catch (e) {
+      if (mounted) setState(() => _isSending = false);
       AppLogger.e('ChatPage: Error sending voice message', e);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -497,61 +539,92 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
 
     // Determine if character is "talking" (streaming or loading)
     final isTalking = streamingText != null || isLoading;
+    
+    // Determine if we should show thinking state
+    final isThinking = (isLoading || _isSending) && (streamingText == null || streamingText.isEmpty);
 
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         const Spacer(),
-        // Character Avatar with Pulsing Glow
-        ScaleTransition(
-          scale: _pulseAnimation,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // Glow effect that pulses
-              AnimatedBuilder(
-                animation: _pulseAnimation,
-                builder: (context, child) {
-                  return Container(
-                    width: 220,
-                    height: 220,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: isTalking 
-                            ? Colors.white.withOpacity(0.4) 
-                            : Colors.white.withOpacity(0.2),
-                          blurRadius: isTalking ? 60 * _pulseAnimation.value : 40,
-                          spreadRadius: isTalking ? 20 * _pulseAnimation.value : 10,
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-              Container(
-                width: 180,
-                height: 180,
+        // Character Avatar with Pulsing Glow and Voice Orb
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            // Voice Orb (shown when recording)
+            if (_isRecording)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 100),
+                width: 200 + (100 * ((_currentAmplitude + 60).clamp(0, 60) / 60)),
+                height: 200 + (100 * ((_currentAmplitude + 60).clamp(0, 60) / 60)),
                 decoration: BoxDecoration(
-                  color: Colors.white,
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withOpacity(0.8), 
-                    width: 6,
-                  ),
-                ),
-                child: ClipOval(
-                  child: Image.network(
-                    character.avatarUrl ?? '',
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const Icon(Icons.person, size: 100, color: Colors.grey),
-                  ),
+                  color: Colors.white.withOpacity(0.15),
                 ),
               ),
-            ],
-          ),
+            if (_isRecording)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                width: 190 + (60 * ((_currentAmplitude + 60).clamp(0, 60) / 60)),
+                height: 190 + (60 * ((_currentAmplitude + 60).clamp(0, 60) / 60)),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withOpacity(0.2),
+                ),
+              ),
+            
+            // Character Avatar
+            ScaleTransition(
+              scale: _pulseAnimation,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Glow effect that pulses
+                  AnimatedBuilder(
+                    animation: _pulseAnimation,
+                    builder: (context, child) {
+                      return Container(
+                        width: 220,
+                        height: 220,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: isTalking 
+                                ? Colors.white.withOpacity(0.4) 
+                                : Colors.white.withOpacity(0.2),
+                              blurRadius: isTalking ? 60 * _pulseAnimation.value : 40,
+                              spreadRadius: isTalking ? 20 * _pulseAnimation.value : 10,
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                  Container(
+                    width: 180,
+                    height: 180,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withOpacity(0.8), 
+                        width: 6,
+                      ),
+                    ),
+                    child: ClipOval(
+                      child: Image.network(
+                        character.avatarUrl ?? '',
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const Icon(Icons.person, size: 100, color: Colors.grey),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 40),
         // Playful Speech Bubble
@@ -595,7 +668,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                 child: Column(
                   children: [
                     Text(
-                      lastAssistantMessage,
+                      isThinking ? 'Thinking...' : lastAssistantMessage,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 22,
@@ -604,20 +677,27 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                         height: 1.3,
                       ),
                     ),
-                    if (isLoading && (streamingText == null || streamingText.isEmpty))
+                    if (isThinking)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: List.generate(3, (index) => 
-                            Container(
-                              margin: const EdgeInsets.symmetric(horizontal: 2),
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: _primaryColor(character).withOpacity(0.5),
-                                shape: BoxShape.circle,
-                              ),
+                            AnimatedBuilder(
+                              animation: _pulseController,
+                              builder: (context, child) {
+                                final delay = index * 0.2;
+                                final value = (math.sin((_pulseController.value * 2 * math.pi) - (delay * math.pi)) + 1) / 2;
+                                return Container(
+                                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    color: _primaryColor(character).withOpacity(0.3 + (0.7 * value)),
+                                    shape: BoxShape.circle,
+                                  ),
+                                );
+                              },
                             ),
                           ),
                         ),
