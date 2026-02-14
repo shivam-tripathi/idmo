@@ -1,37 +1,274 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
+import '../../../../core/storage/audio_storage_service.dart';
+import '../../../../core/utils/logger.dart';
 import '../../../../injection_container.dart';
 import '../../domain/entities/message.dart';
+import '../../domain/usecases/send_voice_turn.dart';
 import '../bloc/conversation_bloc.dart';
 import '../bloc/conversation_event.dart';
 import '../bloc/conversation_state.dart';
 import '../../../characters/domain/entities/character.dart';
-import '../../../characters/presentation/pages/character_selection_page.dart';
+import '../widgets/message_input.dart';
 
 /// Immersive, voice-first chat screen for student experience
-class ChatPage extends StatelessWidget {
+class ChatPage extends StatefulWidget {
   final String childId;
-  final String? characterId;
+  final Character character;
 
   const ChatPage({
     Key? key,
     required this.childId,
-    this.characterId,
+    required this.character,
   }) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
-    // Get character info from mock data (in real app, use a repository)
-    final character = CharacterSelectionPage.mockCharacters.firstWhere(
-      (c) => c.id == characterId,
-      orElse: () => CharacterSelectionPage.mockCharacters.first,
-    );
+  State<ChatPage> createState() => _ChatPageState();
+}
 
+class _ChatPageState extends State<ChatPage> {
+  static const int _maxRecordingDurationMs = 60000; // 60 seconds
+  static const int _timerUpdateIntervalMs = 100;
+
+  final AudioRecorder _recorder = AudioRecorder();
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  late AudioStorageService _audioStorage;
+
+  bool _isRecording = false;
+  int _recordingElapsedMs = 0;
+  Timer? _recordingTimer;
+  String _currentRecordingPath = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _audioStorage = sl<AudioStorageService>();
+  }
+
+  @override
+  void dispose() {
+    _recorder.dispose();
+    _audioPlayer.dispose();
+    _recordingTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Format milliseconds to MM:SS display
+  String _formatDuration(int ms) {
+    final seconds = (ms / 1000).floor();
+    final minutes = (seconds / 60).floor();
+    final secs = seconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+  }
+
+  /// Start recording timer
+  void _startRecordingTimer() {
+    _recordingTimer?.cancel();
+    _recordingElapsedMs = 0;
+
+    _recordingTimer = Timer.periodic(
+      const Duration(milliseconds: _timerUpdateIntervalMs),
+      (timer) {
+        setState(() {
+          _recordingElapsedMs += _timerUpdateIntervalMs;
+        });
+
+        // Auto-stop at 60 seconds
+        if (_recordingElapsedMs >= _maxRecordingDurationMs) {
+          AppLogger.i('ChatPage: Recording limit reached, stopping...');
+          _stopRecording();
+        }
+      },
+    );
+  }
+
+  /// Stop recording timer
+  void _stopRecordingTimer() {
+    _recordingTimer?.cancel();
+    _recordingTimer = null;
+  }
+
+  /// Toggle recording on/off
+  Future<void> _toggleRecording() async {
+    if (_isRecording) {
+      await _stopRecording();
+      return;
+    }
+
+    await _startRecording();
+  }
+
+  /// Start voice recording
+  Future<void> _startRecording() async {
+    try {
+      final hasPermission = await _recorder.hasPermission();
+      if (!hasPermission) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Microphone permission denied')),
+          );
+        }
+        return;
+      }
+
+      final tempDir = await getTemporaryDirectory();
+      final filename = 'voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      _currentRecordingPath = '${tempDir.path}/$filename';
+
+      await _recorder.start(
+        const RecordConfig(
+          encoder: AudioEncoder.aacLc,
+          sampleRate: 16000,
+          bitRate: 64000,
+        ),
+        path: _currentRecordingPath,
+      );
+
+      setState(() => _isRecording = true);
+      _startRecordingTimer();
+
+      AppLogger.i('ChatPage: Started recording to $_currentRecordingPath');
+    } catch (e) {
+      AppLogger.e('ChatPage: Error starting recording', e);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error starting recording: $e')),
+        );
+      }
+    }
+  }
+
+  /// Stop voice recording
+  Future<void> _stopRecording() async {
+    try {
+      final sessionId = context.read<ConversationBloc>().state.sessionId;
+      if (sessionId == null) {
+        AppLogger.w('ChatPage: No active session, discarding recording');
+        return;
+      }
+
+      _stopRecordingTimer();
+      final path = await _recorder.stop();
+
+      setState(() => _isRecording = false);
+
+      if (path != null && _currentRecordingPath.isNotEmpty) {
+        AppLogger.i('ChatPage: Stopped recording, sending voice message');
+        await _sendVoiceMessage(sessionId, _currentRecordingPath);
+      } else {
+        AppLogger.w('ChatPage: Recording stopped but no file path');
+      }
+    } catch (e) {
+      AppLogger.e('ChatPage: Error stopping recording', e);
+      setState(() => _isRecording = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error stopping recording: $e')),
+        );
+      }
+    }
+  }
+
+  /// Send voice message
+  Future<void> _sendVoiceMessage(String sessionId, String recordingPath) async {
+    try {
+      final state = context.read<ConversationBloc>().state;
+      final childId = state.childId;
+
+      if (childId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No child session')),
+        );
+        return;
+      }
+
+      // Save audio file to storage
+      final messageId = DateTime.now().millisecondsSinceEpoch.toString();
+      final recordingFile = File(recordingPath);
+      final storagePath = await _audioStorage.saveAudio(
+        recordingFile,
+        sessionId,
+        messageId,
+      );
+
+      AppLogger.i('ChatPage: Saved audio to storage: $storagePath');
+
+      // Send voice message
+      final useCase = sl<SendVoiceTurnUseCase>();
+      final result = await useCase(SendVoiceTurnParams(
+        sessionId: sessionId,
+        childId: childId,
+        filePath: recordingPath,
+      ));
+
+      result.fold(
+        (failure) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error: ${failure.message}')),
+          );
+        },
+        (response) async {
+          // Update UI with transcript + response text
+          if (mounted) {
+            context.read<ConversationBloc>().add(
+                  ConversationEvent.voiceResponseReceived(
+                    transcript: response.transcript,
+                    responseText: response.responseText,
+                  ),
+                );
+          }
+
+          // Save TTS response audio
+          if (response.audioBase64 != null &&
+              response.audioBase64!.isNotEmpty) {
+            try {
+              final bytes = base64Decode(response.audioBase64!);
+              final tempDir = await getTemporaryDirectory();
+              final ttsPath = '${tempDir.path}/tts_$messageId.wav';
+              final ttsFile = File(ttsPath);
+              await ttsFile.writeAsBytes(bytes, flush: true);
+
+              // Save to storage for persistence
+              await _audioStorage.saveAudio(
+                ttsFile,
+                sessionId,
+                'tts_$messageId',
+              );
+
+              // Play audio if mounted
+              if (mounted) {
+                await _audioPlayer.setFilePath(ttsPath);
+                await _audioPlayer.play();
+              }
+            } catch (e) {
+              AppLogger.e('ChatPage: Error handling TTS audio', e);
+            }
+          }
+        },
+      );
+    } catch (e) {
+      AppLogger.e('ChatPage: Error sending voice message', e);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error sending voice message: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return BlocProvider(
       create: (context) => sl<ConversationBloc>()
         ..add(ConversationEvent.createSession(
-          childId: childId,
-          characterId: characterId,
+          childId: widget.childId,
+          characterId: widget.character.id,
         )),
       child: Scaffold(
         body: Container(
@@ -40,15 +277,15 @@ class ChatPage extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                _getGradientColor(character.id).shade900,
-                _getGradientColor(character.id).shade800,
+                _getGradientColor(widget.character.id).shade900,
+                _getGradientColor(widget.character.id).shade800,
               ],
             ),
           ),
           child: SafeArea(
             child: Column(
               children: [
-                _buildHeader(context, character),
+                _buildHeader(context, widget.character),
                 Expanded(
                   child: BlocConsumer<ConversationBloc, ConversationState>(
                     listener: (context, state) {
@@ -84,7 +321,7 @@ class ChatPage extends StatelessWidget {
 
                       return _buildImmersiveContent(
                         context,
-                        character: character,
+                        character: widget.character,
                         messages: messages,
                         streamingText: streamingText,
                         isLoading: isLoading,
@@ -93,6 +330,7 @@ class ChatPage extends StatelessWidget {
                   ),
                 ),
                 _buildVoiceControls(context),
+                const MessageInput(),
               ],
             ),
           ),
@@ -189,7 +427,8 @@ class ChatPage extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white,
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withOpacity(0.5), width: 8),
+                border:
+                    Border.all(color: Colors.white.withOpacity(0.5), width: 8),
               ),
               child: ClipOval(
                 child: Image.network(
@@ -237,40 +476,90 @@ class ChatPage extends StatelessWidget {
   Widget _buildVoiceControls(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 40),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          _buildSmallButton(Icons.keyboard_outlined, () {
-            // Show keyboard input
-          }),
-          GestureDetector(
-            onTap: () {
-              // Start voice recognition
-            },
-            child: Container(
-              width: 90,
-              height: 90,
+          // Recording indicator (shown during recording)
+          if (_isRecording)
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
               decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.white.withOpacity(0.3),
-                    blurRadius: 20,
-                    spreadRadius: 5,
+                color: Colors.red.shade50,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.red.shade300),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.mic, color: Colors.red.shade600, size: 20),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Recording...',
+                    style: TextStyle(
+                      color: Colors.red,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade600,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      _formatDuration(_recordingElapsedMs),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
                   ),
                 ],
               ),
-              child: const Icon(
-                Icons.mic,
-                size: 45,
-                color: Colors.indigo,
-              ),
             ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _buildSmallButton(Icons.keyboard_outlined, () {
+                // Show keyboard input - could show MessageInput or a text input dialog
+              }),
+              GestureDetector(
+                onTap: _toggleRecording,
+                child: Container(
+                  width: 90,
+                  height: 90,
+                  decoration: BoxDecoration(
+                    color: _isRecording ? Colors.red : Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: (_isRecording ? Colors.red : Colors.white)
+                            .withOpacity(0.3),
+                        blurRadius: 20,
+                        spreadRadius: 5,
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    _isRecording ? Icons.stop : Icons.mic,
+                    size: 45,
+                    color: _isRecording ? Colors.white : Colors.indigo,
+                  ),
+                ),
+              ),
+              _buildSmallButton(Icons.volume_up_outlined, () {
+                // Toggle sound - could control TTS playback
+              }),
+            ],
           ),
-          _buildSmallButton(Icons.volume_up_outlined, () {
-            // Toggle sound
-          }),
         ],
       ),
     );

@@ -31,7 +31,8 @@ class CharacterSelectionPage extends StatefulWidget {
       name: "Luna",
       description: "A magical cat who knows everything about nature.",
       personaPrompt: "...",
-      greetingMessage: "Meow! I'm Luna. What beautiful things shall we find today?",
+      greetingMessage:
+          "Meow! I'm Luna. What beautiful things shall we find today?",
       avatarUrl: "https://api.dicebear.com/7.x/adventurer/svg?seed=luna",
       ageBandMin: 6,
       ageBandMax: 10,
@@ -77,7 +78,7 @@ class _CharacterSelectionPageState extends State<CharacterSelectionPage> {
               MaterialPageRoute(
                 builder: (_) => ChatPage(
                   childId: widget.childId,
-                  characterId: selectedCharacter.id,
+                  character: selectedCharacter,
                 ),
               ),
             );
@@ -128,27 +129,29 @@ class _CharacterSelectionPageState extends State<CharacterSelectionPage> {
                   child: BlocBuilder<CharacterBloc, CharacterState>(
                     builder: (context, state) {
                       return state.whenOrNull(
-                        initial: () => _buildLoadingState(),
-                        loading: () => _buildLoadingState(),
-                        loaded: (characters, selectedCharacterId) =>
-                            _CharacterList(
-                          characters: characters,
-                          selectedCharacterId: selectedCharacterId,
-                          childId: widget.childId,
-                        ),
-                        selecting: (characters, characterId) =>
-                            _buildSelectingState(characters, characterId),
-                        selected: (characters, selectedCharacter) =>
-                            _CharacterList(
-                          characters: characters,
-                          selectedCharacterId: selectedCharacter.id,
-                          childId: widget.childId,
-                        ),
-                        error: (message, cachedCharacters) => _buildErrorState(
-                          message,
-                          cachedCharacters,
-                        ),
-                      ) ?? _buildLoadingState();
+                            initial: () => _buildLoadingState(),
+                            loading: () => _buildLoadingState(),
+                            loaded: (characters, selectedCharacterId) =>
+                                _CharacterList(
+                              characters: characters,
+                              selectedCharacterId: selectedCharacterId,
+                              childId: widget.childId,
+                            ),
+                            selecting: (characters, characterId) =>
+                                _buildSelectingState(characters, characterId),
+                            selected: (characters, selectedCharacter) =>
+                                _CharacterList(
+                              characters: characters,
+                              selectedCharacterId: selectedCharacter.id,
+                              childId: widget.childId,
+                            ),
+                            error: (message, cachedCharacters) =>
+                                _buildErrorState(
+                              message,
+                              cachedCharacters,
+                            ),
+                          ) ??
+                          _buildLoadingState();
                     },
                   ),
                 ),
@@ -224,7 +227,9 @@ class _CharacterSelectionPageState extends State<CharacterSelectionPage> {
           else
             ElevatedButton(
               onPressed: () {
-                context.read<CharacterBloc>().add(const CharacterEvent.refreshCharacters());
+                context
+                    .read<CharacterBloc>()
+                    .add(const CharacterEvent.refreshCharacters());
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.indigo,

@@ -28,14 +28,14 @@ class _MessageInputState extends State<MessageInput> {
 
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
-  final Record _recorder = Record();
+  final AudioRecorder _recorder = AudioRecorder();
   final AudioPlayer _audioPlayer = AudioPlayer();
   late AudioStorageService _audioStorage;
 
   bool _isRecording = false;
   int _recordingElapsedMs = 0;
   Timer? _recordingTimer;
-  String? _currentRecordingPath;
+  String _currentRecordingPath = '';
 
   @override
   void initState() {
@@ -102,7 +102,8 @@ class _MessageInputState extends State<MessageInput> {
   }
 
   /// Toggle recording on/off
-  Future<void> _toggleRecording(BuildContext context, ConversationState state) async {
+  Future<void> _toggleRecording(
+      BuildContext context, ConversationState state) async {
     if (_isRecording) {
       await _stopRecording(context);
       return;
@@ -112,7 +113,8 @@ class _MessageInputState extends State<MessageInput> {
   }
 
   /// Start voice recording
-  Future<void> _startRecording(BuildContext context, ConversationState state) async {
+  Future<void> _startRecording(
+      BuildContext context, ConversationState state) async {
     try {
       final hasPermission = await _recorder.hasPermission();
       if (!hasPermission) {
@@ -165,9 +167,9 @@ class _MessageInputState extends State<MessageInput> {
 
       setState(() => _isRecording = false);
 
-      if (path != null && _currentRecordingPath != null) {
+      if (path != null && _currentRecordingPath.isNotEmpty) {
         AppLogger.i('MessageInput: Stopped recording, sending voice message');
-        await _sendVoiceMessage(context, sessionId, _currentRecordingPath!);
+        await _sendVoiceMessage(context, sessionId, _currentRecordingPath);
       } else {
         AppLogger.w('MessageInput: Recording stopped but no file path');
       }
@@ -236,7 +238,8 @@ class _MessageInputState extends State<MessageInput> {
           }
 
           // Save TTS response audio
-          if (response.audioBase64 != null && response.audioBase64!.isNotEmpty) {
+          if (response.audioBase64 != null &&
+              response.audioBase64!.isNotEmpty) {
             try {
               final bytes = base64Decode(response.audioBase64!);
               final tempDir = await getTemporaryDirectory();
@@ -277,7 +280,8 @@ class _MessageInputState extends State<MessageInput> {
     return BlocBuilder<ConversationBloc, ConversationState>(
       builder: (context, state) {
         final isLoading = state.isLoading || state.isStreaming;
-        final canInteract = !isLoading && state.sessionId != null && !_isRecording;
+        final canInteract =
+            !isLoading && state.sessionId != null && !_isRecording;
 
         return Container(
           padding: const EdgeInsets.all(12),
@@ -366,12 +370,14 @@ class _MessageInputState extends State<MessageInput> {
                         ),
                         maxLines: null,
                         textCapitalization: TextCapitalization.sentences,
-                        onSubmitted: (_) => canInteract ? _sendMessage(context) : null,
+                        onSubmitted: (_) =>
+                            canInteract ? _sendMessage(context) : null,
                       ),
                     ),
                     const SizedBox(width: 8),
                     IconButton(
-                      onPressed: canInteract ? () => _sendMessage(context) : null,
+                      onPressed:
+                          canInteract ? () => _sendMessage(context) : null,
                       icon: const Icon(Icons.send),
                       color: Theme.of(context).primaryColor,
                     ),
