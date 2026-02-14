@@ -6,17 +6,9 @@ import uuid
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.config import get_settings
-from app.db.mongo import get_db
 from app.logger import get_logger
-from app.services.claude_service import ClaudeService
-from app.services.gemini_audio_service import GeminiAudioService
-from app.services.openai_audio_service import (
-    OpenAISpeechToTextService,
-    OpenAITextToSpeechService,
-)
-from app.services.persistence_service import PersistenceService
-from app.services.safety_service import SafetyService
-from app.services.tts_service import KokoroTTSService
+from app.services.audio_factory import get_stt_service, get_tts_service
+from app.services.dependencies import get_claude_service, get_persistence_service
 
 logger = get_logger(__name__)
 
@@ -38,26 +30,21 @@ async def voice_turn(
     mime_type = audio.content_type or "audio/wav"
     message_id = str(uuid.uuid4())
 
-    db = get_db()
-    persistence = PersistenceService(db) if db is not None else None
+    persistence = get_persistence_service()
     if persistence is not None:
         await persistence.ensure_child(child_id)
         await persistence.ensure_session(session_id, child_id)
 
     # Transcribe
-    transcript = ""
-    if settings.stt_provider == "gemini":
-        gemini = GeminiAudioService(settings)
-        transcript = gemini.transcribe(audio_bytes, mime_type=mime_type)
-    elif settings.stt_provider == "openai":
-        openai_stt = OpenAISpeechToTextService(settings)
-        transcript = openai_stt.transcribe(
-            audio_bytes,
-            mime_type=mime_type,
-            filename=audio.filename or "audio",
-        )
-    else:
-        raise HTTPException(status_code=400, detail="Unsupported STT provider")
+    try:
+        stt = get_stt_service()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    transcript = stt.transcribe(
+        audio_bytes,
+        mime_type=mime_type,
+        filename=audio.filename or "audio",
+    )
     if not transcript:
         raise HTTPException(status_code=422, detail="Failed to transcribe audio")
 
@@ -70,8 +57,7 @@ async def voice_turn(
         )
 
     # Claude response
-    safety_service = SafetyService()
-    claude_service = ClaudeService(settings, safety_service)
+    claude_service = get_claude_service()
     history = []
     if persistence is not None:
         history = await persistence.get_recent_conversation_history(session_id=session_id, limit=10)
@@ -116,14 +102,11 @@ async def voice_turn(
     audio_b64 = None
     sample_rate = settings.kokoro_sample_rate
     if settings.tts_enabled:
-        if settings.tts_provider == "kokoro":
-            tts = KokoroTTSService(settings)
-            wav_bytes, sample_rate = tts.synthesize(response_text)
-        elif settings.tts_provider == "openai":
-            tts = OpenAITextToSpeechService(settings)
-            wav_bytes, sample_rate = tts.synthesize(response_text)
-        else:
-            raise HTTPException(status_code=400, detail="Unsupported TTS provider")
+        try:
+            tts = get_tts_service()
+        except RuntimeError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        wav_bytes, sample_rate = tts.synthesize(response_text)
         audio_b64 = base64.b64encode(wav_bytes).decode("ascii")
 
     return {

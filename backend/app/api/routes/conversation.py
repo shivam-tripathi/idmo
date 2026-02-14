@@ -7,10 +7,10 @@ from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
 
 from app.services.claude_service import ClaudeService
-from app.services.safety_service import SafetyService
 from app.schemas import AgentResponse, ChildProfile, SessionDocument, TurnsResponse, TurnDocument, AssessmentDocument
 from app.db.mongo import get_db
 from app.services.persistence_service import PersistenceService
+from app.services.dependencies import get_claude_service as get_shared_claude_service
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -43,11 +43,7 @@ class ConversationHistoryResponse(BaseModel):
 # Dependency injection (to be configured in main.py)
 async def get_claude_service() -> ClaudeService:
     """Get Claude service instance."""
-    # TODO: Implement proper DI
-    from app.config import get_settings
-    settings = get_settings()
-    safety_service = SafetyService()
-    return ClaudeService(settings, safety_service)
+    return get_shared_claude_service()
 
 
 @router.post("/message", response_model=AgentResponse)
