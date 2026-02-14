@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import base64
 import uuid
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app.config import get_settings
 from app.logger import get_logger
 from app.services.audio_factory import get_stt_service, get_tts_service
 from app.services.dependencies import get_claude_service, get_persistence_service
+from app.api.deps import get_current_parent, verify_child_ownership
 
 logger = get_logger(__name__)
 
@@ -20,7 +21,10 @@ async def voice_turn(
     child_id: str = Form(...),
     session_id: str = Form(...),
     audio: UploadFile = File(...),
+    parent: dict = Depends(get_current_parent),
 ) -> dict:
+    verify_child_ownership(parent, child_id)
+
     settings = get_settings()
 
     audio_bytes = await audio.read()
@@ -31,12 +35,18 @@ async def voice_turn(
     message_id = str(uuid.uuid4())
 
     persistence = get_persistence_service()
+    character_id = None
     if persistence is not None:
-        await persistence.ensure_child(child_id)
-        await persistence.ensure_session(session_id, child_id, None)  # character_id not provided in voice endpoint
-
-        # Get character_id from session
+        # Verify session actually belongs to the claimed child
         session_doc = await persistence.get_session(session_id)
+        if session_doc and session_doc.get("child_id") != child_id:
+            raise HTTPException(status_code=403, detail="Session does not belong to this child")
+
+        await persistence.ensure_child(child_id)
+        await persistence.ensure_session(session_id, child_id, None)
+
+        if session_doc is None:
+            session_doc = await persistence.get_session(session_id)
         character_id = session_doc.get("character_id") if session_doc else None
 
     # Transcribe

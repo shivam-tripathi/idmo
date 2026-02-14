@@ -60,8 +60,13 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
         expireAfterSeconds=0,
     )
 
-    # Children: unique child id
+    # Parents: unique parent_id and email
+    await db.parents.create_index([("parent_id", 1)], unique=True)
+    await db.parents.create_index([("email", 1)], unique=True)
+
+    # Children: unique child id + parent lookup
     await db.children.create_index([("child_id", 1)], unique=True)
+    await db.children.create_index([("parent_id", 1)])
 
     # Characters: unique id, active filtering, name search, age-based queries
     await db.characters.create_index([("id", 1)], unique=True)

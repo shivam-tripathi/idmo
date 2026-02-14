@@ -16,6 +16,16 @@ from .db_models import (
     TurnsResponse,
     AssessmentDocument,
 )
+from .auth_models import (
+    RegisterRequest,
+    LoginRequest,
+    RefreshRequest,
+    CreateChildRequest,
+    TokenResponse,
+    ParentResponse,
+    ChildSummary,
+    ParentDocument,
+)
 
 __all__ = [
     "AgentResponse",
@@ -30,4 +40,12 @@ __all__ = [
     "TurnDocument",
     "TurnsResponse",
     "AssessmentDocument",
+    "RegisterRequest",
+    "LoginRequest",
+    "RefreshRequest",
+    "CreateChildRequest",
+    "TokenResponse",
+    "ParentResponse",
+    "ChildSummary",
+    "ParentDocument",
 ]

@@ -12,6 +12,7 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 from app.config import get_settings
 from app.db.mongo import connect_mongo, disconnect_mongo
 from app.services.persistence_service import PersistenceService
+from app.services.auth_service import hash_password
 
 
 def _character_docs(now: datetime) -> list[dict]:
@@ -93,6 +94,43 @@ async def seed_characters(db) -> int:
     return count
 
 
+async def seed_parent(db) -> None:
+    """Seed a demo parent account."""
+    now = datetime.utcnow()
+    parent_id = "demo_parent_001"
+    email = "demo@idmo.dev"
+
+    doc = {
+        "parent_id": parent_id,
+        "email": email,
+        "hashed_password": hash_password("demo1234"),
+        "name": "Demo Parent",
+        "relationship": "parent",
+        "preferred_language": "en",
+        "timezone": "Asia/Kolkata",
+        "is_admin": True,
+        "is_active": True,
+        "child_ids": ["demo_child_001"],
+        "created_at": now,
+        "updated_at": now,
+    }
+
+    updatable = {k: v for k, v in doc.items() if k != "created_at"}
+    await db.parents.update_one(
+        {"parent_id": parent_id},
+        {"$set": updatable, "$setOnInsert": {"created_at": now}},
+        upsert=True,
+    )
+
+    # Ensure demo child has parent_id set
+    await db.children.update_one(
+        {"child_id": "demo_child_001"},
+        {"$set": {"parent_id": parent_id}},
+    )
+
+    print(f"Seeded demo parent: {email} / demo1234 (admin={True})")
+
+
 async def seed_conversation(db) -> None:
     persistence = PersistenceService(db)
     child_id = "demo_child_001"
@@ -168,6 +206,8 @@ async def main(seed_only: str) -> None:
         if seed_only in ("conversation", "all"):
             await seed_conversation(db)
             print("Seeded demo child/session/turn/assessment data.")
+        if seed_only in ("parent", "all"):
+            await seed_parent(db)
     finally:
         await disconnect_mongo()
 
@@ -176,7 +216,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Seed demo MongoDB data for backend collections.")
     parser.add_argument(
         "--only",
-        choices=["all", "characters", "conversation"],
+        choices=["all", "characters", "conversation", "parent"],
         default="all",
         help="Seed only a subset of demo data.",
     )

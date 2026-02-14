@@ -46,6 +46,12 @@ class Settings(BaseSettings):
     stt_provider: str = "gemini"
     tts_provider: str = "kokoro"
 
+    # JWT / Auth
+    jwt_secret: str = "change-me-in-production"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 30
+    refresh_token_expire_days: int = 7
+
     # Model Parameters
     max_tokens: int = 4096
     temperature: float = 0.7

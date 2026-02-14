@@ -1,13 +1,14 @@
 """Child profile API routes."""
 
 from typing import List
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Depends
 from pydantic import BaseModel, Field
 from datetime import datetime
 
 from app.schemas import ChildProfile, SkillLedgerEntry, ChildDocument
 from app.db.mongo import get_db
 from app.services.persistence_service import PersistenceService
+from app.api.deps import get_current_parent, verify_child_ownership
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -52,7 +53,10 @@ class MemoryPolicyResponse(BaseModel):
 
 
 @router.post("/create", response_model=ChildProfile)
-async def create_profile(request: CreateProfileRequest) -> ChildProfile:
+async def create_profile(
+    request: CreateProfileRequest,
+    parent: dict = Depends(get_current_parent),
+) -> ChildProfile:
     """Create a new child profile."""
     logger.info(f"Creating new profile for child_id: {request.child_id}")
     db = get_db()
@@ -66,6 +70,7 @@ async def create_profile(request: CreateProfileRequest) -> ChildProfile:
 
     await persistence.ensure_child(request.child_id)
     await persistence.update_child(request.child_id, {
+        "parent_id": parent["parent_id"],
         "age": request.age,
         "interest_graph": {
             "core_obsessions": request.interests,
@@ -73,7 +78,13 @@ async def create_profile(request: CreateProfileRequest) -> ChildProfile:
             "entry_points": [],
         }
     })
-    
+
+    # Link child to parent
+    await db.parents.update_one(
+        {"parent_id": parent["parent_id"]},
+        {"$addToSet": {"child_ids": request.child_id}},
+    )
+
     profile = ChildProfile(
         child_id=request.child_id,
         age=request.age,
@@ -83,13 +94,18 @@ async def create_profile(request: CreateProfileRequest) -> ChildProfile:
         active_skills=[],
         energy_history=[],
     )
-    
+
     return profile
 
 
 @router.get("/{child_id}", response_model=ChildDocument)
-async def get_profile(child_id: str) -> ChildDocument:
+async def get_profile(
+    child_id: str,
+    parent: dict = Depends(get_current_parent),
+) -> ChildDocument:
     """Get child profile by ID."""
+    verify_child_ownership(parent, child_id)
+
     logger.debug(f"Getting profile for child_id: {child_id}")
     db = get_db()
     if db is None:
@@ -103,8 +119,14 @@ async def get_profile(child_id: str) -> ChildDocument:
 
 
 @router.put("/{child_id}/interests")
-async def update_interests(child_id: str, request: UpdateInterestsRequest) -> dict:
+async def update_interests(
+    child_id: str,
+    request: UpdateInterestsRequest,
+    parent: dict = Depends(get_current_parent),
+) -> dict:
     """Update child's interests."""
+    verify_child_ownership(parent, child_id)
+
     logger.info(f"Updating interests for child_id: {child_id}")
     db = get_db()
     if db is None:
@@ -123,8 +145,13 @@ async def update_interests(child_id: str, request: UpdateInterestsRequest) -> di
 
 
 @router.get("/{child_id}/skills", response_model=SkillLedgerResponse)
-async def get_skill_ledger(child_id: str) -> SkillLedgerResponse:
+async def get_skill_ledger(
+    child_id: str,
+    parent: dict = Depends(get_current_parent),
+) -> SkillLedgerResponse:
     """Get child's skill ledger."""
+    verify_child_ownership(parent, child_id)
+
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
@@ -146,9 +173,11 @@ async def update_skill(
     child_id: str,
     skill_id: str,
     level: int = Query(..., ge=1, le=10),
-    evidence: str = Query(default="")
+    evidence: str = Query(default=""),
+    parent: dict = Depends(get_current_parent),
 ) -> dict:
     """Manually update a skill level (for testing/admin)."""
+    verify_child_ownership(parent, child_id)
     # TODO: Load profile, update skill ledger, save
     return {
         "success": True,
@@ -159,8 +188,13 @@ async def update_skill(
 
 
 @router.get("/{child_id}/memory", response_model=MemoryPolicyResponse)
-async def get_memory_policy(child_id: str) -> MemoryPolicyResponse:
+async def get_memory_policy(
+    child_id: str,
+    parent: dict = Depends(get_current_parent),
+) -> MemoryPolicyResponse:
     """Get memory policy for a child."""
+    verify_child_ownership(parent, child_id)
+
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
@@ -180,8 +214,11 @@ async def get_memory_policy(child_id: str) -> MemoryPolicyResponse:
 async def update_memory_policy(
     child_id: str,
     request: MemoryPolicyRequest,
+    parent: dict = Depends(get_current_parent),
 ) -> MemoryPolicyResponse:
     """Update memory policy for a child."""
+    verify_child_ownership(parent, child_id)
+
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
@@ -203,14 +240,26 @@ async def update_memory_policy(
 
 
 @router.delete("/{child_id}")
-async def delete_profile(child_id: str) -> dict:
+async def delete_profile(
+    child_id: str,
+    parent: dict = Depends(get_current_parent),
+) -> dict:
     """Delete child profile and all associated data."""
+    verify_child_ownership(parent, child_id)
+
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
     await db.children.delete_one({"child_id": child_id})
     await db.sessions.delete_many({"child_id": child_id})
     await db.turns.delete_many({"child_id": child_id})
+
+    # Remove child_id from parent's child_ids
+    await db.parents.update_one(
+        {"parent_id": parent["parent_id"]},
+        {"$pull": {"child_ids": child_id}},
+    )
+
     return {
         "success": True,
         "message": f"Profile {child_id} deleted"

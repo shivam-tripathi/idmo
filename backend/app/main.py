@@ -1,16 +1,19 @@
 """
 FastAPI Application Entry Point
 """
-from fastapi import FastAPI, WebSocket
+from typing import Optional
+
+from fastapi import FastAPI, WebSocket, Query
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.api.routes import health, conversation, profile, admin, voice
+from app.api.routes import health, conversation, profile, admin, voice, auth, children
 from app.api.websocket import ConnectionManager, ConversationWebSocketHandler
 from app.services.claude_service import ClaudeService
 from app.services.safety_service import SafetyService
 from app.services.persistence_service import PersistenceService
 from app.services.character_service import character_service
-from app.db.mongo import connect_mongo, disconnect_mongo
+from app.services.auth_service import decode_token
+from app.db.mongo import connect_mongo, disconnect_mongo, get_db
 from app.logger import setup_logging, get_logger
 
 # Initialize logging
@@ -34,6 +37,8 @@ app.add_middleware(
 
 # Include routers
 app.include_router(health.router)
+app.include_router(auth.router)
+app.include_router(children.router)
 app.include_router(conversation.router)
 app.include_router(profile.router)
 app.include_router(voice.router)
@@ -48,13 +53,13 @@ ws_handler = None
 async def startup_event():
     """Initialize services on startup"""
     global ws_handler
-    
+
     logger.info(f"Starting IDMO Backend on {settings.api_host}:{settings.api_port}")
     if settings.use_ollama:
         logger.info(f"🦙 Using Ollama at {settings.ollama_base_url} with model {settings.ollama_model}")
     else:
         logger.info(f"🤖 Using Anthropic API with model {settings.anthropic_model}")
-    
+
     # Initialize services
     safety_service = SafetyService()
     claude_service = ClaudeService(settings, safety_service)
@@ -88,23 +93,52 @@ async def shutdown_event():
     await disconnect_mongo()
 
 
-from typing import Optional
-
 @app.websocket("/ws/conversation/{session_id}")
 async def websocket_conversation(
-    websocket: WebSocket, 
-    session_id: str, 
+    websocket: WebSocket,
+    session_id: str,
     child_id: str,
-    character_id: Optional[str] = None
+    character_id: Optional[str] = None,
+    token: Optional[str] = Query(default=None),
 ):
     """WebSocket endpoint for streaming conversations.
-    
-    Usage: ws://localhost:8000/ws/conversation/{session_id}?child_id={child_id}&character_id={character_id}
+
+    Usage: ws://localhost:8000/ws/conversation/{session_id}?child_id={child_id}&character_id={character_id}&token={jwt}
     """
     if ws_handler is None:
         await websocket.close(code=1011, reason="Service not initialized")
         return
-    
+
+    # Authenticate via token query param
+    if not token:
+        await websocket.close(code=4001, reason="Missing token")
+        return
+
+    payload = decode_token(token)
+    if payload is None or payload.get("type") != "access":
+        await websocket.close(code=4001, reason="Invalid or expired token")
+        return
+
+    db = get_db()
+    if db is None:
+        await websocket.close(code=1011, reason="Database not configured")
+        return
+
+    parent = await db.parents.find_one({"parent_id": payload["sub"]})
+    if parent is None or not parent.get("is_active", True):
+        await websocket.close(code=4001, reason="Parent not found or inactive")
+        return
+
+    if child_id not in parent.get("child_ids", []):
+        await websocket.close(code=4003, reason="Not authorized for this child")
+        return
+
+    # Verify session belongs to the claimed child
+    session_doc = await db.sessions.find_one({"session_id": session_id})
+    if session_doc and session_doc.get("child_id") != child_id:
+        await websocket.close(code=4003, reason="Session does not belong to this child")
+        return
+
     await ws_handler.handle_connection(websocket, session_id, child_id, character_id)
 
 

@@ -11,6 +11,7 @@ from app.schemas import AgentResponse, ChildProfile, SessionDocument, TurnsRespo
 from app.db.mongo import get_db
 from app.services.dependencies import get_persistence_service
 from app.services.dependencies import get_claude_service as get_shared_claude_service
+from app.api.deps import get_current_parent, verify_child_ownership
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -46,15 +47,41 @@ async def get_claude_service() -> ClaudeService:
     return get_shared_claude_service()
 
 
+# ── Helper: fetch session and verify ownership ──────────────────
+
+async def _get_session_and_verify(
+    session_id: str, parent: dict, *, expected_child_id: str | None = None,
+) -> dict:
+    """Load session doc, verify parent owns the child, return the doc.
+
+    If *expected_child_id* is provided the function also confirms the session
+    actually belongs to that child, closing the session/child mismatch vector.
+    """
+    db = get_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    persistence = get_persistence_service()
+    doc = await persistence.get_session(session_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if expected_child_id is not None and doc["child_id"] != expected_child_id:
+        raise HTTPException(status_code=403, detail="Session does not belong to this child")
+    verify_child_ownership(parent, doc["child_id"])
+    return doc
+
+
 @router.post("/message", response_model=AgentResponse)
 async def send_message(
     request: MessageRequest,
-    claude_service: ClaudeService = Depends(get_claude_service)
+    parent: dict = Depends(get_current_parent),
+    claude_service: ClaudeService = Depends(get_claude_service),
 ) -> AgentResponse:
-    """Send a message and get response (non-streaming).
+    """Send a message and get response (non-streaming)."""
+    # Verify parent owns the child AND the session belongs to that child
+    await _get_session_and_verify(
+        request.session_id, parent, expected_child_id=request.child_id,
+    )
 
-    For real-time streaming, use WebSocket endpoint instead.
-    """
     message_len = len(request.message)
     message_hash = hashlib.sha256(request.message.encode("utf-8")).hexdigest()[:12]
     logger.info(
@@ -113,6 +140,8 @@ async def send_message(
         )
         return AgentResponse(**response_data)
 
+    except HTTPException:
+        raise
     except Exception as e:
         logger.exception(f"Error in send_message for child_id: {request.child_id}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -122,13 +151,17 @@ async def send_message(
 async def get_conversation_history(
     session_id: str,
     child_id: str,
-    limit: int = 50
+    limit: int = 50,
+    parent: dict = Depends(get_current_parent),
 ) -> ConversationHistoryResponse:
     """Get conversation history for a session."""
+    await _get_session_and_verify(session_id, parent, expected_child_id=child_id)
+
     logger.debug(f"Getting conversation history for session_id: {session_id}")
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
+    from app.services.persistence_service import PersistenceService
     persistence = PersistenceService(db)
     turns = await persistence.list_turns(session_id=session_id, limit=limit)
     messages = []
@@ -155,8 +188,14 @@ async def get_conversation_history(
 
 
 @router.post("/session/create")
-async def create_session(child_id: str, character_id: str = None) -> dict:
+async def create_session(
+    child_id: str,
+    character_id: str = None,
+    parent: dict = Depends(get_current_parent),
+) -> dict:
     """Create a new conversation session."""
+    verify_child_ownership(parent, child_id)
+
     logger.info(f"Creating new session for child_id: {child_id}")
     import uuid
     session_id = str(uuid.uuid4())
@@ -175,29 +214,23 @@ async def create_session(child_id: str, character_id: str = None) -> dict:
 
 
 @router.get("/session/{session_id}", response_model=SessionDocument)
-async def get_session(session_id: str) -> SessionDocument:
+async def get_session(
+    session_id: str,
+    parent: dict = Depends(get_current_parent),
+) -> SessionDocument:
     """Get session details."""
-    db = get_db()
-    if db is None:
-        raise HTTPException(status_code=503, detail="MongoDB not configured")
-    persistence = get_persistence_service()
-    doc = await persistence.get_session(session_id)
-    if not doc:
-        raise HTTPException(status_code=404, detail="Session not found")
+    doc = await _get_session_and_verify(session_id, parent)
     doc.pop("_id", None)
     return SessionDocument(**doc)
 
 
 @router.get("/session/{session_id}/summary")
-async def get_session_summary(session_id: str) -> dict:
+async def get_session_summary(
+    session_id: str,
+    parent: dict = Depends(get_current_parent),
+) -> dict:
     """Get session summary (redacted)."""
-    db = get_db()
-    if db is None:
-        raise HTTPException(status_code=503, detail="MongoDB not configured")
-    persistence = get_persistence_service()
-    doc = await persistence.get_session(session_id)
-    if not doc:
-        raise HTTPException(status_code=404, detail="Session not found")
+    doc = await _get_session_and_verify(session_id, parent)
     return {
         "session_id": session_id,
         "summary": doc.get("summary"),
@@ -205,8 +238,14 @@ async def get_session_summary(session_id: str) -> dict:
 
 
 @router.get("/session/{session_id}/turns", response_model=TurnsResponse)
-async def get_turns(session_id: str, limit: int = 50) -> TurnsResponse:
+async def get_turns(
+    session_id: str,
+    limit: int = 50,
+    parent: dict = Depends(get_current_parent),
+) -> TurnsResponse:
     """Get turns for a session."""
+    await _get_session_and_verify(session_id, parent)
+
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
@@ -220,8 +259,14 @@ async def get_turns(session_id: str, limit: int = 50) -> TurnsResponse:
 
 
 @router.get("/child/{child_id}/sessions")
-async def list_sessions(child_id: str, limit: int = 20) -> dict:
+async def list_sessions(
+    child_id: str,
+    limit: int = 20,
+    parent: dict = Depends(get_current_parent),
+) -> dict:
     """List recent sessions for a child."""
+    verify_child_ownership(parent, child_id)
+
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
@@ -238,8 +283,11 @@ async def list_assessments(
     limit: int = 50,
     skill_id: Optional[str] = None,
     before: Optional[str] = None,
+    parent: dict = Depends(get_current_parent),
 ) -> dict:
     """List assessments for a child."""
+    verify_child_ownership(parent, child_id)
+
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
@@ -267,8 +315,11 @@ async def list_session_assessments(
     limit: int = 50,
     skill_id: Optional[str] = None,
     before: Optional[str] = None,
+    parent: dict = Depends(get_current_parent),
 ) -> dict:
     """List assessments for a session."""
+    await _get_session_and_verify(session_id, parent)
+
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
@@ -291,8 +342,13 @@ async def list_session_assessments(
 
 
 @router.delete("/session/{session_id}")
-async def delete_session(session_id: str, child_id: str) -> dict:
+async def delete_session(
+    session_id: str,
+    child_id: str,
+    parent: dict = Depends(get_current_parent),
+) -> dict:
     """Delete a conversation session."""
+    await _get_session_and_verify(session_id, parent, expected_child_id=child_id)
     # TODO: Implement database deletion
     return {
         "success": True,
