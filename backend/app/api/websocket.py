@@ -81,7 +81,7 @@ class ConversationWebSocketHandler:
 
         if self.persistence_service is not None:
             await self.persistence_service.ensure_child(child_id)
-            await self.persistence_service.ensure_session(session_id, child_id)
+            await self.persistence_service.ensure_session(session_id, child_id, character_id)
         
         # Initialize in-memory session only when persistence is disabled
         if self.persistence_service is None:
@@ -173,7 +173,8 @@ class ConversationWebSocketHandler:
                 session_id=session_id,
                 limit=10,
             )
-            # TODO: Get character_id from session in DB
+            session_doc = await self.persistence_service.get_session(session_id)
+            character_id = session_doc.get("character_id") if session_doc else None
         else:
             session = (self.sessions or {}).get(session_id, {})
             conversation_history = session.get("conversation_history", [])

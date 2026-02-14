@@ -55,10 +55,12 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   void dispose() {
-    _textController.dispose();
-    _recorder.dispose();
-    _audioPlayer.dispose();
     _recordingTimer?.cancel();
+    _textController.dispose();
+    _audioPlayer.stop();
+    _audioPlayer.dispose();
+    _recorder.stop();
+    _recorder.dispose();
     super.dispose();
   }
 
