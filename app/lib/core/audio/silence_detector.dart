@@ -1,61 +1,74 @@
 import 'package:app/core/utils/logger.dart';
 
-/// Simple silence detector using amplitude-based voice activity detection
-/// Detects when audio level drops below threshold for consecutive frames
+/// dBFS-based voice activity detector for use with the `record` package's
+/// amplitude stream.  Tracks whether meaningful speech was detected and
+/// whether recording should auto-stop after a sustained silence.
 class SilenceDetector {
-  final int silenceDurationMs;
-  final double silenceThreshold;
-  final int sampleRate;
+  /// dBFS level above which a sample counts as speech (typical speech is
+  /// -30 to -10 dBFS; ambient noise sits around -50 to -40).
+  static const double speechThresholdDb = -35.0;
 
-  DateTime? _lastAudioTime;
-  bool _isSilent = true;
+  /// Milliseconds of continuous silence after speech before auto-stopping.
+  static const int autoStopSilenceMs = 2500;
 
-  SilenceDetector({
-    this.silenceDurationMs = 1500,
-    this.silenceThreshold = 0.01,
-    this.sampleRate = 16000,
-  });
+  /// Minimum cumulative speech duration (ms) required to consider the
+  /// recording valid (filters out taps / bumps).
+  static const int minSpeechDurationMs = 500;
 
-  /// Check if audio buffer contains sound
-  /// Returns true if silence is detected
-  bool detectSilence(List<int> audioBuffer) {
-    if (audioBuffer.isEmpty) return true;
+  // ── internal state ──────────────────────────────────────────────────
 
-    // Calculate RMS (Root Mean Square) amplitude
-    double sum = 0;
-    for (final sample in audioBuffer) {
-      final normalized = sample / 32768.0;
-      sum += normalized * normalized;
-    }
+  bool _speechDetected = false;
+  int _cumulativeSpeechMs = 0;
+  int _silenceSinceMs = 0;
 
-    final rms = (sum / audioBuffer.length).toDouble();
-    final amplitude = rms.abs();
+  /// Approximate interval between amplitude samples (set by caller).
+  int _sampleIntervalMs = 200;
 
-    // Check if above threshold
-    final hasSound = amplitude > silenceThreshold;
+  // ── public API ──────────────────────────────────────────────────────
 
-    if (hasSound) {
-      _lastAudioTime = DateTime.now();
-      _isSilent = false;
+  /// Call this with each amplitude sample from
+  /// `recorder.onAmplitudeChanged(interval)`.
+  ///
+  /// [dBFS] is the current amplitude in dBFS (negative values, where 0 is
+  /// maximum loudness).
+  /// [sampleIntervalMs] should match the Duration passed to
+  /// `onAmplitudeChanged`.
+  void update(double dBFS, {int sampleIntervalMs = 200}) {
+    _sampleIntervalMs = sampleIntervalMs;
+
+    if (dBFS > speechThresholdDb) {
+      // Speech detected in this sample.
+      _cumulativeSpeechMs += _sampleIntervalMs;
+      _silenceSinceMs = 0;
+
+      if (_cumulativeSpeechMs >= minSpeechDurationMs && !_speechDetected) {
+        _speechDetected = true;
+        AppLogger.d(
+          'SilenceDetector: Speech confirmed '
+          '(${_cumulativeSpeechMs}ms cumulative)',
+        );
+      }
     } else {
-      if (_lastAudioTime != null) {
-        final silenceDuration = DateTime.now().difference(_lastAudioTime!);
-        if (silenceDuration.inMilliseconds >= silenceDurationMs) {
-          _isSilent = true;
-          AppLogger.d('SilenceDetector: Silence detected (${silenceDuration.inMilliseconds}ms)');
-        }
+      // Silence in this sample.
+      if (_speechDetected) {
+        _silenceSinceMs += _sampleIntervalMs;
       }
     }
-
-    return _isSilent;
   }
 
-  /// Reset detector state
+  /// Whether enough cumulative speech was detected to consider the
+  /// recording worth sending.
+  bool get speechDetected => _speechDetected;
+
+  /// Whether the recording should be automatically stopped (silence has
+  /// persisted for [autoStopSilenceMs] after speech was detected).
+  bool get shouldAutoStop =>
+      _speechDetected && _silenceSinceMs >= autoStopSilenceMs;
+
+  /// Reset all state for a new recording session.
   void reset() {
-    _lastAudioTime = null;
-    _isSilent = true;
+    _speechDetected = false;
+    _cumulativeSpeechMs = 0;
+    _silenceSinceMs = 0;
   }
-
-  /// Get current state
-  bool get isSilent => _isSilent;
 }

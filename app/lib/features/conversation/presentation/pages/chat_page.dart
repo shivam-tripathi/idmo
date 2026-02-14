@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import '../../../../core/audio/silence_detector.dart';
 import '../../../../core/storage/audio_storage_service.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../injection_container.dart';
@@ -35,11 +36,16 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   static const int _maxRecordingDurationMs = 60000; // 60 seconds
   static const int _timerUpdateIntervalMs = 100;
 
+  static const int _amplitudeIntervalMs = 200;
+
   final AudioRecorder _recorder = AudioRecorder();
   final AudioPlayer _audioPlayer = AudioPlayer();
+  final SilenceDetector _silenceDetector = SilenceDetector();
   late AudioStorageService _audioStorage;
+  StreamSubscription? _amplitudeSubscription;
 
   bool _isRecording = false;
+  bool _isStopping = false;
   bool _showTextInput = false;
   bool _isMuted = false;
   int _recordingElapsedMs = 0;
@@ -82,6 +88,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _amplitudeSubscription?.cancel();
     _recordingTimer?.cancel();
     _textController.dispose();
     _audioPlayer.stop();
@@ -169,6 +176,22 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
       _recordingPulseController.repeat(reverse: true);
       _startRecordingTimer();
 
+      // Voice activity detection via amplitude stream
+      _silenceDetector.reset();
+      _amplitudeSubscription?.cancel();
+      _amplitudeSubscription = _recorder
+          .onAmplitudeChanged(
+              const Duration(milliseconds: _amplitudeIntervalMs))
+          .listen((amp) {
+        if (!mounted) return;
+        _silenceDetector.update(amp.current,
+            sampleIntervalMs: _amplitudeIntervalMs);
+        if (_silenceDetector.shouldAutoStop) {
+          AppLogger.i('ChatPage: Auto-stopping after silence');
+          _stopRecording();
+        }
+      });
+
       AppLogger.i('ChatPage: Started recording to $_currentRecordingPath');
     } catch (e) {
       AppLogger.e('ChatPage: Error starting recording', e);
@@ -182,7 +205,12 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
 
   /// Stop voice recording
   Future<void> _stopRecording() async {
+    if (!_isRecording || _isStopping) return;
+    _isStopping = true;
     try {
+      _amplitudeSubscription?.cancel();
+      _amplitudeSubscription = null;
+
       final sessionId = context.read<ConversationBloc>().state.sessionId;
       if (sessionId == null) {
         AppLogger.w('ChatPage: No active session, discarding recording');
@@ -202,6 +230,23 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
       _recordingPulseController.stop();
 
       if (path != null && _currentRecordingPath.isNotEmpty) {
+        // Discard recording if no meaningful speech was detected
+        if (!_silenceDetector.speechDetected) {
+          AppLogger.i('ChatPage: No speech detected, discarding recording');
+          try {
+            await File(_currentRecordingPath).delete();
+          } catch (_) {}
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('No voice detected, try again'),
+                duration: Duration(seconds: 2),
+              ),
+            );
+          }
+          return;
+        }
+
         AppLogger.i('ChatPage: Stopped recording, sending voice message');
         await _sendVoiceMessage(sessionId, _currentRecordingPath);
       } else {
@@ -216,6 +261,8 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
           SnackBar(content: Text('Error stopping recording: $e')),
         );
       }
+    } finally {
+      _isStopping = false;
     }
   }
 

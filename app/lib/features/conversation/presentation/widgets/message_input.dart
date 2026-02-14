@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import '../../../../core/audio/silence_detector.dart';
 import '../../../../core/storage/audio_storage_service.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../injection_container.dart';
@@ -25,14 +26,18 @@ class MessageInput extends StatefulWidget {
 class _MessageInputState extends State<MessageInput> {
   static const int _maxRecordingDurationMs = 60000; // 60 seconds
   static const int _timerUpdateIntervalMs = 100;
+  static const int _amplitudeIntervalMs = 200;
 
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   final AudioRecorder _recorder = AudioRecorder();
   final AudioPlayer _audioPlayer = AudioPlayer();
+  final SilenceDetector _silenceDetector = SilenceDetector();
   late AudioStorageService _audioStorage;
+  StreamSubscription? _amplitudeSubscription;
 
   bool _isRecording = false;
+  bool _isStopping = false;
   int _recordingElapsedMs = 0;
   Timer? _recordingTimer;
   String _currentRecordingPath = '';
@@ -45,6 +50,7 @@ class _MessageInputState extends State<MessageInput> {
 
   @override
   void dispose() {
+    _amplitudeSubscription?.cancel();
     _controller.dispose();
     _focusNode.dispose();
     _recorder.dispose();
@@ -142,6 +148,22 @@ class _MessageInputState extends State<MessageInput> {
       setState(() => _isRecording = true);
       _startRecordingTimer();
 
+      // Voice activity detection via amplitude stream
+      _silenceDetector.reset();
+      _amplitudeSubscription?.cancel();
+      _amplitudeSubscription = _recorder
+          .onAmplitudeChanged(
+              const Duration(milliseconds: _amplitudeIntervalMs))
+          .listen((amp) {
+        if (!mounted) return;
+        _silenceDetector.update(amp.current,
+            sampleIntervalMs: _amplitudeIntervalMs);
+        if (_silenceDetector.shouldAutoStop) {
+          AppLogger.i('MessageInput: Auto-stopping after silence');
+          _stopRecording(context);
+        }
+      });
+
       AppLogger.i('MessageInput: Started recording to $_currentRecordingPath');
     } catch (e) {
       AppLogger.e('MessageInput: Error starting recording', e);
@@ -155,7 +177,12 @@ class _MessageInputState extends State<MessageInput> {
 
   /// Stop voice recording
   Future<void> _stopRecording(BuildContext context) async {
+    if (!_isRecording || _isStopping) return;
+    _isStopping = true;
     try {
+      _amplitudeSubscription?.cancel();
+      _amplitudeSubscription = null;
+
       final sessionId = context.read<ConversationBloc>().state.sessionId;
       if (sessionId == null) {
         AppLogger.w('MessageInput: No active session, discarding recording');
@@ -173,6 +200,24 @@ class _MessageInputState extends State<MessageInput> {
       setState(() => _isRecording = false);
 
       if (path != null && _currentRecordingPath.isNotEmpty) {
+        // Discard recording if no meaningful speech was detected
+        if (!_silenceDetector.speechDetected) {
+          AppLogger.i(
+              'MessageInput: No speech detected, discarding recording');
+          try {
+            await File(_currentRecordingPath).delete();
+          } catch (_) {}
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('No voice detected, try again'),
+                duration: Duration(seconds: 2),
+              ),
+            );
+          }
+          return;
+        }
+
         AppLogger.i('MessageInput: Stopped recording, sending voice message');
         await _sendVoiceMessage(context, sessionId, _currentRecordingPath);
       } else {
@@ -186,6 +231,8 @@ class _MessageInputState extends State<MessageInput> {
           SnackBar(content: Text('Error stopping recording: $e')),
         );
       }
+    } finally {
+      _isStopping = false;
     }
   }
 
