@@ -1,6 +1,6 @@
 # IDMO Backend Makefile
 
-.PHONY: setup install clean start dev help
+.PHONY: setup install clean start dev help seed seed-characters seed-conversation
 
 # Default target
 help:
@@ -10,6 +10,9 @@ help:
 	@echo "  make clean    - Clear Python cache files"
 	@echo "  make start    - Start the server (production mode)"
 	@echo "  make dev      - Start the server with auto-reload (development mode)"
+	@echo "  make seed     - Seed all demo collections into MongoDB"
+	@echo "  make seed-characters   - Seed only demo characters"
+	@echo "  make seed-conversation - Seed only demo child/session/turn data"
 	@echo ""
 	@echo "Quick start:"
 	@echo "  make setup && make dev"
@@ -53,3 +56,18 @@ kill:
 
 # Restart server
 restart: kill dev
+
+# Seed all demo data collections
+seed:
+	@echo "Seeding all demo data..."
+	python3 scripts/seed_demo_data.py --only all
+
+# Seed only characters collection
+seed-characters:
+	@echo "Seeding demo characters..."
+	python3 scripts/seed_demo_data.py --only characters
+
+# Seed child/session/turn/assessment demo collections
+seed-conversation:
+	@echo "Seeding demo conversation data..."
+	python3 scripts/seed_demo_data.py --only conversation
