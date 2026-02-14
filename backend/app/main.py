@@ -64,6 +64,11 @@ async def startup_event():
     # Initialize character service with database connection
     if db is not None:
         character_service.db = db
+        character_count = await db.characters.count_documents({"is_active": True})
+        if character_count == 0:
+            logger.warning(
+                "No active characters found in MongoDB. Run `make seed-characters` to load initial character data."
+            )
 
     # Initialize WebSocket handler
     ws_handler = ConversationWebSocketHandler(

@@ -9,6 +9,8 @@ class Character extends Equatable {
   final String greetingMessage;
   final String? avatarUrl;
   final String? voiceId;
+  final String? uiPrimaryColor;
+  final String? uiSecondaryColor;
   final int ageBandMin;
   final int ageBandMax;
   final int baseEnergyLevel;
@@ -24,6 +26,8 @@ class Character extends Equatable {
     required this.greetingMessage,
     this.avatarUrl,
     this.voiceId,
+    this.uiPrimaryColor,
+    this.uiSecondaryColor,
     required this.ageBandMin,
     required this.ageBandMax,
     required this.baseEnergyLevel,
@@ -41,6 +45,8 @@ class Character extends Equatable {
         greetingMessage,
         avatarUrl,
         voiceId,
+        uiPrimaryColor,
+        uiSecondaryColor,
         ageBandMin,
         ageBandMax,
         baseEnergyLevel,

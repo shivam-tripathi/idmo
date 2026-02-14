@@ -16,6 +16,15 @@ cp .env.example .env
 uvicorn app.main:app --reload
 ```
 
+## Character Data Requirement
+
+Character records are fully DB-driven and are not auto-seeded at startup.  
+If your environment is empty, seed characters before using the app:
+
+```bash
+make seed-characters
+```
+
 ## Documentation
 
 See `/plan/v1_implementation/phase_02_backend_integration.md` for complete implementation guide.

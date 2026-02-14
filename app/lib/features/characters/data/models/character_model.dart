@@ -16,6 +16,10 @@ class CharacterModel {
   final String? avatarUrl;
   @JsonKey(name: 'voice_id')
   final String? voiceId;
+  @JsonKey(name: 'ui_primary_color')
+  final String? uiPrimaryColor;
+  @JsonKey(name: 'ui_secondary_color')
+  final String? uiSecondaryColor;
   @JsonKey(name: 'age_band_min')
   final int ageBandMin;
   @JsonKey(name: 'age_band_max')
@@ -37,6 +41,8 @@ class CharacterModel {
     required this.greetingMessage,
     this.avatarUrl,
     this.voiceId,
+    this.uiPrimaryColor,
+    this.uiSecondaryColor,
     required this.ageBandMin,
     required this.ageBandMax,
     required this.baseEnergyLevel,
@@ -60,6 +66,8 @@ class CharacterModel {
       greetingMessage: greetingMessage,
       avatarUrl: avatarUrl,
       voiceId: voiceId,
+      uiPrimaryColor: uiPrimaryColor,
+      uiSecondaryColor: uiSecondaryColor,
       ageBandMin: ageBandMin,
       ageBandMax: ageBandMax,
       baseEnergyLevel: baseEnergyLevel,
@@ -79,6 +87,8 @@ class CharacterModel {
       greetingMessage: character.greetingMessage,
       avatarUrl: character.avatarUrl,
       voiceId: character.voiceId,
+      uiPrimaryColor: character.uiPrimaryColor,
+      uiSecondaryColor: character.uiSecondaryColor,
       ageBandMin: character.ageBandMin,
       ageBandMax: character.ageBandMax,
       baseEnergyLevel: character.baseEnergyLevel,

@@ -21,37 +21,17 @@ def character_service_with_mock_db():
 
 
 class TestCharacterServiceWithoutDB:
-    """Test CharacterService fallback behavior when DB is None."""
+    """Test CharacterService behavior when DB is None."""
 
     @pytest.mark.asyncio
-    async def test_get_all_returns_fallback_characters(self, character_service_no_db):
-        """get_all() should return fallback characters when DB is None."""
+    async def test_get_all_returns_empty_list(self, character_service_no_db):
+        """get_all() should return empty list when DB is None."""
         characters = await character_service_no_db.get_all()
-        assert len(characters) == 2
-        assert characters[0].id == "sparky_001"
-        assert characters[1].id == "luna_001"
-
-    @pytest.mark.asyncio
-    async def test_get_by_id_returns_active_character(self, character_service_no_db):
-        """get_by_id() should return character from fallback when DB is None."""
-        char = await character_service_no_db.get_by_id("sparky_001")
-        assert char is not None
-        assert char.name == "Sparky"
-        assert char.is_active is True
-
-    @pytest.mark.asyncio
-    async def test_get_by_id_returns_none_for_inactive(self, character_service_no_db):
-        """get_by_id() should not return inactive characters."""
-        # Mark character as inactive
-        character_service_no_db._fallback_characters[0].is_active = False
-        char = await character_service_no_db.get_by_id("sparky_001")
-        assert char is None
-        # Restore state
-        character_service_no_db._fallback_characters[0].is_active = True
+        assert len(characters) == 0
 
     @pytest.mark.asyncio
     async def test_get_by_id_returns_none_for_nonexistent(self, character_service_no_db):
-        """get_by_id() should return None for non-existent character."""
+        """get_by_id() should return None when DB is None."""
         char = await character_service_no_db.get_by_id("nonexistent_id")
         assert char is None
 
@@ -75,30 +55,14 @@ class TestCharacterServiceWithoutDB:
         assert char.updated_at is not None
 
     @pytest.mark.asyncio
-    async def test_update_modifies_character(self, character_service_no_db):
-        """update() should modify character and update timestamp."""
-        char = await character_service_no_db.update("sparky_001", {"name": "UpdatedSparky"})
-        assert char is not None
-        assert char.name == "UpdatedSparky"
-        assert char.updated_at is not None
-
-    @pytest.mark.asyncio
     async def test_update_returns_none_for_nonexistent(self, character_service_no_db):
-        """update() should return None for non-existent character."""
+        """update() should return None when DB is None."""
         char = await character_service_no_db.update("nonexistent", {"name": "Test"})
         assert char is None
 
     @pytest.mark.asyncio
-    async def test_delete_soft_deletes_character(self, character_service_no_db):
-        """delete() should mark character as inactive."""
-        # Note: This doesn't test soft delete properly in memory
-        # But we verify the deletion logic runs
-        result = await character_service_no_db.delete("sparky_001")
-        assert result is True
-
-    @pytest.mark.asyncio
     async def test_delete_returns_false_for_nonexistent(self, character_service_no_db):
-        """delete() should return False for non-existent character."""
+        """delete() should return False when DB is None."""
         result = await character_service_no_db.delete("nonexistent")
         assert result is False
 
@@ -140,15 +104,13 @@ class TestCharacterServiceWithMockDB:
         mock_db.characters.find.assert_called_once_with({"is_active": True})
 
     @pytest.mark.asyncio
-    async def test_get_all_returns_fallback_on_error(self, character_service_with_mock_db):
-        """get_all() should return fallback if database raises error."""
+    async def test_get_all_returns_empty_on_error(self, character_service_with_mock_db):
+        """get_all() should return empty list if database raises error."""
         mock_db = character_service_with_mock_db.db
         mock_db.characters.find.side_effect = Exception("Database error")
 
         characters = await character_service_with_mock_db.get_all()
-        # Should fallback to in-memory characters
-        assert len(characters) == 2
-        assert characters[0].id == "sparky_001"
+        assert len(characters) == 0
 
     @pytest.mark.asyncio
     async def test_get_by_id_queries_database(self, character_service_with_mock_db):
@@ -233,29 +195,13 @@ class TestCharacterServiceWithMockDB:
         assert "deleted_at" in call_args[0][1]["$set"]
 
     @pytest.mark.asyncio
-    async def test_ensure_seed_data_seeds_empty_collection(self, character_service_with_mock_db):
-        """ensure_seed_data() should seed collection if empty."""
+    async def test_ensure_seed_data_does_nothing_with_db(self, character_service_with_mock_db):
+        """ensure_seed_data() should be a no-op."""
         mock_db = character_service_with_mock_db.db
-        mock_db.characters.count_documents = AsyncMock(return_value=0)
+        mock_db.characters.count_documents = AsyncMock()
         mock_db.characters.insert_many = AsyncMock()
 
         await character_service_with_mock_db.ensure_seed_data()
 
-        # Verify count was checked
-        mock_db.characters.count_documents.assert_called_once_with({})
-        # Verify insert was called
-        mock_db.characters.insert_many.assert_called_once()
-
-    @pytest.mark.asyncio
-    async def test_ensure_seed_data_skips_if_not_empty(self, character_service_with_mock_db):
-        """ensure_seed_data() should skip if collection already has data."""
-        mock_db = character_service_with_mock_db.db
-        mock_db.characters.count_documents = AsyncMock(return_value=5)
-        mock_db.characters.insert_many = AsyncMock()
-
-        await character_service_with_mock_db.ensure_seed_data()
-
-        # Verify count was checked
-        mock_db.characters.count_documents.assert_called_once_with({})
-        # Verify insert was NOT called
+        mock_db.characters.count_documents.assert_not_called()
         mock_db.characters.insert_many.assert_not_called()

@@ -11,41 +11,7 @@ logger = get_logger(__name__)
 class CharacterService:
     def __init__(self, db: Optional[AsyncIOMotorDatabase] = None):
         self.db = db
-        # Initial mock data for fallback when DB is disabled
-        self._fallback_characters: List[Character] = [
-            Character(
-                id="sparky_001",
-                name="Sparky",
-                description="A bubbly robot from the future.",
-                persona_prompt="You are Sparky, a small, bubbly robot floating in zero-gravity. You use robot sound words like 'Beep boop!' and 'Zzt!' occasionally. You love explaining how things work in the universe.",
-                greeting_message="Beep boop! I'm Sparky! Are we going to explore the stars today?",
-                avatar_url="https://api.dicebear.com/7.x/bottts/svg?seed=sparky",
-                voice_id="en-US-Neural2-A",
-                age_band_min=6,
-                age_band_max=9,
-                base_energy_level=8,
-                specialized_interests=["space", "robots", "planets"],
-                preferred_skills=["causal_reasoning"],
-                is_active=True,
-                tags=[]
-            ),
-            Character(
-                id="luna_001",
-                name="Luna",
-                description="A magical cat who knows everything about nature.",
-                persona_prompt="You are Luna, a wise and gentle magical cat. You speak softly and use words like 'purr-fect' and 'meow' occasionally. You are deeply connected to nature and the forest.",
-                greeting_message="Meow! I'm Luna. What beautiful things shall we find today?",
-                avatar_url="https://api.dicebear.com/7.x/adventurer/svg?seed=luna",
-                voice_id="en-US-Neural2-B",
-                age_band_min=6,
-                age_band_max=10,
-                base_energy_level=6,
-                specialized_interests=["animals", "forests"],
-                preferred_skills=["prediction"],
-                is_active=True,
-                tags=[]
-            )
-        ]
+        self._fallback_characters: List[Character] = []
 
     async def get_all(self) -> List[Character]:
         """Get all active characters."""
@@ -62,9 +28,6 @@ class CharacterService:
     async def get_by_id(self, char_id: str) -> Optional[Character]:
         """Get a character by ID."""
         if self.db is None:
-            for char in self._fallback_characters:
-                if char.id == char_id and char.is_active:
-                    return char
             return None
 
         try:
@@ -74,9 +37,6 @@ class CharacterService:
             return None
         except Exception as e:
             logger.error(f"Error fetching character {char_id} from database: {e}")
-            for char in self._fallback_characters:
-                if char.id == char_id and char.is_active:
-                    return char
             return None
 
     async def create(self, character_data: dict) -> Character:
@@ -103,12 +63,6 @@ class CharacterService:
     async def update(self, char_id: str, update_data: dict) -> Optional[Character]:
         """Update an existing character."""
         if self.db is None:
-            for char in self._fallback_characters:
-                if char.id == char_id:
-                    updated_dict = char.model_dump()
-                    updated_dict.update(update_data)
-                    updated_dict["updated_at"] = datetime.utcnow()
-                    return Character(**updated_dict)
             return None
 
         try:
@@ -128,9 +82,7 @@ class CharacterService:
     async def delete(self, char_id: str) -> bool:
         """Soft delete a character (mark as inactive)."""
         if self.db is None:
-            initial_len = len(self._fallback_characters)
-            self._fallback_characters = [c for c in self._fallback_characters if c.id != char_id]
-            return len(self._fallback_characters) < initial_len
+            return False
 
         try:
             result = await self.db.characters.find_one_and_update(
@@ -148,30 +100,8 @@ class CharacterService:
             return False
 
     async def ensure_seed_data(self) -> None:
-        """Ensure initial characters (Sparky & Luna) are seeded if collection is empty."""
-        if self.db is None:
-            logger.info("Database disabled, skipping character seed data")
-            return
-
-        try:
-            count = await self.db.characters.count_documents({})
-            if count > 0:
-                logger.info(f"Characters collection already has {count} documents, skipping seed")
-                return
-
-            # Seed with initial characters
-            seed_characters = []
-            now = datetime.utcnow()
-            for char in self._fallback_characters:
-                doc = char.model_dump(mode='json')
-                doc["created_at"] = now
-                doc["updated_at"] = now
-                seed_characters.append(doc)
-
-            await self.db.characters.insert_many(seed_characters)
-            logger.info(f"Seeded {len(seed_characters)} default characters (Sparky, Luna)")
-        except Exception as e:
-            logger.error(f"Error seeding character data: {e}")
+        """No-op. Character data should be managed via DB/admin tooling."""
+        logger.info("Automatic character seeding is disabled")
 
 
 # Singleton instance

@@ -15,6 +15,12 @@ class Character(BaseModel):
     # Visuals & Audio
     avatar_url: Optional[str] = Field(None, description="URL to character image")
     voice_id: Optional[str] = Field(None, description="ID for Text-to-Speech voice")
+    ui_primary_color: Optional[str] = Field(
+        None, description="Primary UX color hex (e.g. #3F51B5)"
+    )
+    ui_secondary_color: Optional[str] = Field(
+        None, description="Secondary UX color hex (e.g. #5C6BC0)"
+    )
     
     # Behavioral Config
     age_band_min: int = Field(default=6, ge=4, le=12)
@@ -42,6 +48,8 @@ class CharacterCreate(BaseModel):
     greeting_message: str
     avatar_url: Optional[str] = None
     voice_id: Optional[str] = None
+    ui_primary_color: Optional[str] = None
+    ui_secondary_color: Optional[str] = None
     age_band_min: int = 6
     age_band_max: int = 10
     specialized_interests: List[str] = []
@@ -55,4 +63,6 @@ class CharacterUpdate(BaseModel):
     greeting_message: Optional[str] = None
     avatar_url: Optional[str] = None
     voice_id: Optional[str] = None
+    ui_primary_color: Optional[str] = None
+    ui_secondary_color: Optional[str] = None
     is_active: Optional[bool] = None

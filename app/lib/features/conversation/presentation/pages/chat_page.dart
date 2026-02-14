@@ -317,8 +317,8 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                _getGradientColor(widget.character.id).shade900,
-                _getGradientColor(widget.character.id).shade800,
+                _primaryColor(widget.character),
+                _secondaryColor(widget.character),
               ],
             ),
           ),
@@ -379,11 +379,20 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     );
   }
 
-  MaterialColor _getGradientColor(String charId) {
-    if (charId.contains('sparky')) return Colors.indigo;
-    if (charId.contains('luna')) return Colors.purple;
-    if (charId.contains('dexter')) return Colors.deepOrange;
-    return Colors.indigo;
+  Color _parseHexColor(String? hex, Color fallback) {
+    if (hex == null || hex.isEmpty) return fallback;
+    final normalized = hex.replaceAll('#', '');
+    if (normalized.length != 6) return fallback;
+    final value = int.tryParse('FF$normalized', radix: 16);
+    return value == null ? fallback : Color(value);
+  }
+
+  Color _primaryColor(Character character) {
+    return _parseHexColor(character.uiPrimaryColor, Colors.indigo.shade900);
+  }
+
+  Color _secondaryColor(Character character) {
+    return _parseHexColor(character.uiSecondaryColor, Colors.indigo.shade800);
   }
 
   Widget _buildHeader(BuildContext context, Character character) {
@@ -543,7 +552,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 22,
-                        color: _getGradientColor(character.id).shade900,
+                        color: _primaryColor(character),
                         fontWeight: FontWeight.bold,
                         height: 1.3,
                       ),
@@ -559,7 +568,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                               width: 8,
                               height: 8,
                               decoration: BoxDecoration(
-                                color: _getGradientColor(character.id).withOpacity(0.5),
+                                color: _primaryColor(character).withOpacity(0.5),
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -719,7 +728,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                         child: Icon(
                           _isRecording ? Icons.stop_rounded : Icons.mic_rounded,
                           size: 55,
-                          color: _isRecording ? Colors.white : _getGradientColor(widget.character.id),
+                          color: _isRecording ? Colors.white : _primaryColor(widget.character),
                         ),
                       ),
                     );
