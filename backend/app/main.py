@@ -10,12 +10,14 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from app.config import settings
 from app.limiter import limiter
-from app.api.routes import health, conversation, profile, admin, voice, auth, children
+from app.api.routes import health, conversation, profile, admin, voice, auth, children, admin_tracks, tracks
 from app.api.websocket import ConnectionManager, ConversationWebSocketHandler
 from app.services.orchestration import build_orchestration_service
 from app.services.safety_service import SafetyService
 from app.services.persistence_service import PersistenceService
 from app.services.character_service import character_service
+from app.services.learning_track_service import learning_track_service
+from app.services.academic_assessment_service import academic_assessment_service
 from app.services.auth_service import decode_token
 from app.db.mongo import connect_mongo, disconnect_mongo, get_db
 from app.logger import setup_logging, get_logger
@@ -60,6 +62,8 @@ app.include_router(conversation.router)
 app.include_router(profile.router)
 app.include_router(voice.router)
 app.include_router(admin.router)
+app.include_router(admin_tracks.router)
+app.include_router(tracks.router)
 
 # WebSocket connection manager
 connection_manager = ConnectionManager()
@@ -90,6 +94,15 @@ async def startup_event():
         if character_count == 0:
             logger.warning(
                 "No active characters found in MongoDB. Run `make seed-characters` to load initial character data."
+            )
+
+        # Initialize learning track services
+        learning_track_service.db = db
+        academic_assessment_service.db = db
+        track_count = await db.learning_tracks.count_documents({"is_active": True})
+        if track_count == 0:
+            logger.warning(
+                "No active learning tracks found in MongoDB. Run seed script to load initial track data."
             )
 
     # Initialize WebSocket handler

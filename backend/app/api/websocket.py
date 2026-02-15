@@ -10,7 +10,8 @@ from datetime import datetime
 from app.services.orchestration import OrchestrationService
 from app.services.safety_service import SafetyService
 from app.services.persistence_service import PersistenceService
-from app.schemas import ChildProfile
+from app.services.academic_assessment_service import academic_assessment_service
+from app.schemas import ChildProfile, AcademicAttempt
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -289,7 +290,7 @@ class ConversationWebSocketHandler:
                     session["conversation_history"] = conversation_history
                     session["last_message_at"] = datetime.utcnow().isoformat()
                 
-                # Trigger assessment if needed
+                # Trigger cognitive assessment if needed (Layer 1)
                 if response.get("should_assess"):
                     skill_attempted = response.get("skill_attempted")
                     if skill_attempted:
@@ -309,3 +310,23 @@ class ConversationWebSocketHandler:
                                 confidence=float(skill_attempted.get("confidence", 0.0) or 0.0),
                                 evidence=skill_attempted.get("context"),
                             )
+
+                # Process academic assessment if present (Layer 2)
+                academic_assessment = response.get("academic_assessment")
+                if academic_assessment:
+                    logger.info(
+                        f"Processing academic assessment: track={academic_assessment.get('track_id')}, "
+                        f"objective={academic_assessment.get('objective_id')}, "
+                        f"correct={academic_assessment.get('is_correct')}"
+                    )
+                    if self.persistence_service is not None:
+                        try:
+                            academic_attempt = AcademicAttempt(**academic_assessment)
+                            await academic_assessment_service.process_academic_assessment(
+                                child_id=child_id,
+                                session_id=session_id,
+                                message_id=message_id,
+                                academic_attempt=academic_attempt,
+                            )
+                        except Exception as e:
+                            logger.error(f"Error processing academic assessment: {str(e)}")

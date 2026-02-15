@@ -44,6 +44,7 @@ class ChildDocument(BaseModel):
     module_affinities: ModuleAffinities
     skill_ledger: SkillLedger
     relationship_history: RelationshipHistory
+    active_track_ids: List[str] = Field(default_factory=list, description="Active track assignment IDs")
 
 
 class SessionDocument(BaseModel):
@@ -55,6 +56,10 @@ class SessionDocument(BaseModel):
     summary: Optional[str] = None
     active_skills_snapshot: List[str] = Field(default_factory=list)
     module_context: Optional[Dict[str, Any]] = None
+    academic_context_snapshot: Optional[Dict[str, Any]] = Field(
+        None,
+        description="Academic track context at session start: track_id, objective_id, objective_title"
+    )
 
 
 class TurnIO(BaseModel):

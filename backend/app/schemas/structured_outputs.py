@@ -12,6 +12,7 @@ class Mode(str, Enum):
     PREPARED_MODULE = "prepared_module"
     ASSESSMENT = "assessment"
     SAFETY_REDIRECT = "safety_redirect"
+    ACADEMIC_FOCUSED = "academic_focused"
 
 
 class SkillAttempt(BaseModel):
@@ -32,14 +33,29 @@ class SafetyFlags(BaseModel):
     redirect_suggestion: Optional[str] = Field(None, description="Suggested redirect message")
 
 
+class AcademicAttempt(BaseModel):
+    """Academic assessment attempt (Layer 2 - correctness-based)."""
+    track_id: str = Field(..., description="Track ID")
+    objective_id: str = Field(..., description="Objective ID being assessed")
+    is_correct: bool = Field(..., description="Whether the response was correct")
+    partial_credit: float = Field(default=0.0, ge=0.0, le=1.0, description="Partial credit 0-1")
+    confidence: float = Field(..., ge=0.0, le=1.0, description="Confidence in assessment")
+    evidence: str = Field(..., description="Evidence supporting the assessment")
+    misconception: Optional[str] = Field(None, description="Detected misconception if incorrect")
+
+
 class AssessmentResult(BaseModel):
     """Result from async assessment agent."""
     skill_id: str
     skill_name: str
-    demonstrated: bool = Field(..., description="Whether skill was successfully demonstrated")
+    assessment_category: str  # [refusal, scaffolded, independent, spontaneous, uncertain]
+    score: float = Field(..., ge=0.0, le=1.0)
     confidence: float = Field(..., ge=0.0, le=1.0)
     evidence: str = Field(..., description="Evidence from conversation supporting the assessment")
-    should_update_ledger: bool = Field(..., description="Whether to update skill ledger (>70% confidence)")
+    reasoning: str = Field(..., description="Reasoning behind the assessment")
+    should_update_ledger: bool = Field(..., description="Whether to update skill ledger (score >= 0.7 AND confidence >= 0.7)")
+    suggested_level_change: int = Field(default=0, ge=-1, le=1)
+    next_steps: Optional[str] = None
     timestamp: datetime = Field(default_factory=datetime.utcnow)
 
 
@@ -98,7 +114,13 @@ class AgentResponse(BaseModel):
         default_factory=list,
         description="Currently active skill IDs (max 3)"
     )
-    
+
+    # Academic assessment (Layer 2)
+    academic_assessment: Optional[AcademicAttempt] = Field(
+        None,
+        description="Academic correctness assessment if academic track is active"
+    )
+
     @field_validator("active_skills")
     @classmethod
     def validate_active_skills_count(cls, v: List[str]) -> List[str]:

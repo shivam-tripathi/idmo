@@ -79,4 +79,26 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     await db.refresh_tokens.create_index([("token_hash", 1)], unique=True)
     await db.refresh_tokens.create_index([("expires_at", 1)], expireAfterSeconds=0)
 
+    # Learning Tracks: unique track_id and slug, filtering by subject/active/age
+    await db.learning_tracks.create_index([("track_id", 1)], unique=True)
+    await db.learning_tracks.create_index([("slug", 1)], unique=True)
+    await db.learning_tracks.create_index([("subject", 1), ("is_active", 1)])
+    await db.learning_tracks.create_index([("age_range", 1)])
+
+    # Track Assignments: unique assignment_id, child+status lookup, child+track partial uniqueness
+    await db.track_assignments.create_index([("assignment_id", 1)], unique=True)
+    await db.track_assignments.create_index([("child_id", 1), ("status", 1)])
+    
+    # Partial unique index: only one active/paused assignment per child+track. 
+    # Also serves as a regular index for (child_id, track_id) queries.
+    await db.track_assignments.create_index(
+        [("child_id", 1), ("track_id", 1)],
+        unique=True,
+        partialFilterExpression={"status": {"$in": ["active", "paused"]}}
+    )
+
+    # Academic Assessments: query by child+track+objective
+    await db.academic_assessments.create_index([("child_id", 1), ("track_id", 1), ("objective_id", 1)])
+    await db.academic_assessments.create_index([("session_id", 1)])
+
     logger.info("Character seeding is managed externally")

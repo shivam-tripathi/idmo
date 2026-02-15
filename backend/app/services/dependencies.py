@@ -11,8 +11,12 @@ from app.services.orchestration import (
     OrchestrationService,
     build_orchestration_service,
 )
+from app.services.claude_service import ClaudeService
 from app.services.persistence_service import PersistenceService
 from app.services.safety_service import SafetyService
+from app.services.assessment_service import AssessmentService
+from app.services.learning_track_service import learning_track_service
+from app.services.academic_assessment_service import academic_assessment_service
 
 
 @lru_cache(maxsize=1)
@@ -27,8 +31,19 @@ def get_orchestration_service() -> OrchestrationService:
 
 
 @lru_cache(maxsize=1)
-def get_claude_service() -> OrchestrationService:
-    return get_orchestration_service()
+def get_claude_service() -> ClaudeService:
+    settings = get_settings()
+    # We want the actual ClaudeService for assessment and other internal calls
+    return ClaudeService(settings, get_safety_service())
+
+
+@lru_cache(maxsize=1)
+def get_assessment_service() -> AssessmentService:
+    settings = get_settings()
+    # Circular dependency protection: use get_db here
+    db = get_db()
+    persistence = PersistenceService(db) if db is not None else None
+    return AssessmentService(settings, get_claude_service(), persistence)
 
 
 def get_persistence_service() -> PersistenceService:
@@ -39,3 +54,21 @@ def get_persistence_service() -> PersistenceService:
             detail="MongoDB not configured",
         )
     return PersistenceService(db)
+
+
+@lru_cache(maxsize=1)
+def get_learning_track_service():
+    """Get singleton learning track service."""
+    db = get_db()
+    if learning_track_service.db is None and db is not None:
+        learning_track_service.db = db
+    return learning_track_service
+
+
+@lru_cache(maxsize=1)
+def get_academic_assessment_service():
+    """Get singleton academic assessment service."""
+    db = get_db()
+    if academic_assessment_service.db is None and db is not None:
+        academic_assessment_service.db = db
+    return academic_assessment_service

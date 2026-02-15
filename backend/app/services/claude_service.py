@@ -12,6 +12,7 @@ from app.config import Settings
 from app.schemas import AgentResponse, ChildProfile, SafetyFlags
 from app.services.safety_service import SafetyService
 from app.services.character_service import character_service, CharacterService
+from app.services.learning_track_service import learning_track_service
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -240,21 +241,54 @@ You MUST respond ONLY with JSON in this exact format:
   "should_assess": false,
   "mode": "free_conversation",
   "confidence": 0.9,
-  "active_skills": ["skill_id_1", "skill_id_2"]
-}"""
+  "active_skills": ["skill_id_1", "skill_id_2"],
+  "academic_assessment": {
+    "track_id": "track_id",
+    "objective_id": "objective_id",
+    "is_correct": true,
+    "partial_credit": 0.0,
+    "confidence": 0.85,
+    "evidence": "Evidence from response",
+    "misconception": null
+  }
+}
+
+Note: academic_assessment is OPTIONAL and only included when a track is active."""
 
         # 3. Skill & Child Context (The "What")
         context_section = "\n\n## CHILD CONTEXT\n"
+        child_id = None
         if child_profile:
+            child_id = child_profile.child_id
             context_section += f"- Age: {child_profile.age}\n"
             if child_profile.interests:
                 context_section += f"- Interests: {', '.join(child_profile.interests)}\n"
-            
+
+            # Layer 1: Cognitive Skills (Always On)
             if child_profile.active_skills:
-                context_section += "\n## ACTIVE SKILLS (COACH THESE)\n"
-                context_section += f"You must naturally weave these skills into the conversation: {', '.join(child_profile.active_skills)}\n"
+                context_section += "\n## COGNITIVE SKILLS (LAYER 1 — ALWAYS ON)\n"
+                context_section += f"Coach these invisibly: {', '.join(child_profile.active_skills)}\n"
+                context_section += "Signal observations in `skill_attempted`.\n"
         else:
             context_section += "- Age: 8 (Default)\n"
+
+        # Layer 2: Academic Objective (Active Track)
+        academic_context = None
+        if child_id:
+            academic_context = await learning_track_service.get_current_academic_context(child_id)
+
+        if academic_context:
+            context_section += "\n## ACADEMIC OBJECTIVE (LAYER 2 — ACTIVE TRACK)\n"
+            context_section += f"Track: {academic_context['track_title']}\n"
+            context_section += f"Current Objective: {academic_context['objective_title']}\n"
+            context_section += f"Concept: {academic_context['concept']}\n"
+            context_section += f"Assessment Criteria: {academic_context['assessment_criteria']}\n"
+            context_section += f"Difficulty: {academic_context['difficulty']}/5\n"
+            if academic_context.get('hints'):
+                context_section += f"Hints: {', '.join(academic_context['hints'])}\n"
+            context_section += f"Progress: {academic_context['attempts']} attempts, {academic_context['correct_attempts']}/{academic_context['needed_correct']} to master\n\n"
+            context_section += "Weave this concept into conversation naturally.\n"
+            context_section += "Signal correctness in `academic_assessment`.\n"
 
         return f"{persona_section}\n{engine_rules}\n{context_section}"
     
