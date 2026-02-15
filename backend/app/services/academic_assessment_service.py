@@ -8,7 +8,9 @@ from typing import Optional
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.schemas.structured_outputs import AcademicAttempt
+from app.schemas.analytics import ConversationSnippet, ConversationTurn, AgentCorrection
 from app.services.learning_track_service import learning_track_service
+from app.services.misconception_service import misconception_service
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -90,6 +92,54 @@ class AcademicAssessmentService:
             is_correct=academic_attempt.is_correct,
             evidence=academic_attempt.evidence,
         )
+
+        # 4. Record misconception if incorrect and detected
+        if not academic_attempt.is_correct and academic_attempt.misconception:
+            try:
+                # Get conversation context for evidence
+                turns = await self.db.turns.find(
+                    {"session_id": session_id}
+                ).sort("created_at", -1).limit(4).to_list(4)
+
+                # Build conversation snippet
+                conversation_turns = []
+                for turn in reversed(turns):
+                    if turn.get("input", {}).get("text_redacted"):
+                        conversation_turns.append(ConversationTurn(
+                            role="user",
+                            content=turn["input"]["text_redacted"],
+                            timestamp=turn["created_at"]
+                        ))
+                    if turn.get("output", {}).get("text_redacted"):
+                        conversation_turns.append(ConversationTurn(
+                            role="assistant",
+                            content=turn["output"]["text_redacted"],
+                            timestamp=turn.get("timestamps", {}).get("completed_at", turn["created_at"])
+                        ))
+
+                snippet = ConversationSnippet(
+                    session_id=session_id,
+                    turns=conversation_turns[-4:],  # Last 2 exchanges
+                    context=academic_attempt.evidence
+                )
+
+                # Infer correction approach from evidence
+                correction = AgentCorrection(
+                    approach="scaffolding",  # Default, could be smarter
+                    explanation=academic_attempt.evidence,
+                    effectiveness=None
+                )
+
+                await misconception_service.record_misconception(
+                    child_id=child_id,
+                    track_id=academic_attempt.track_id,
+                    objective_id=academic_attempt.objective_id,
+                    description=academic_attempt.misconception,
+                    evidence=snippet,
+                    agent_correction=correction
+                )
+            except Exception as e:
+                logger.error(f"Error recording misconception: {str(e)}")
 
     async def get_recent_assessments(
         self, child_id: str, track_id: Optional[str] = None, limit: int = 20

@@ -10,12 +10,14 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from app.config import settings
 from app.limiter import limiter
-from app.api.routes import health, conversation, profile, admin, voice, auth, children, admin_tracks, tracks
+from app.api.routes import health, conversation, profile, admin, voice, auth, children, admin_tracks, tracks, analytics
 from app.api.websocket import ConnectionManager, ConversationWebSocketHandler
 from app.services.dependencies import get_safety_service, get_orchestration_service, get_persistence_service
 from app.services.character_service import character_service
 from app.services.learning_track_service import learning_track_service
 from app.services.academic_assessment_service import academic_assessment_service
+from app.services.analytics_service import analytics_service
+from app.services.misconception_service import misconception_service
 from app.services.auth_service import decode_token
 from app.db.mongo import connect_mongo, disconnect_mongo, get_db
 from app.logger import setup_logging, get_logger
@@ -62,6 +64,7 @@ app.include_router(voice.router)
 app.include_router(admin.router)
 app.include_router(admin_tracks.router)
 app.include_router(tracks.router)
+app.include_router(analytics.router)
 
 # WebSocket connection manager
 connection_manager = ConnectionManager()
@@ -102,6 +105,10 @@ async def startup_event():
             logger.warning(
                 "No active learning tracks found in MongoDB. Run seed script to load initial track data."
             )
+
+        # Initialize analytics services
+        analytics_service.db = db
+        misconception_service.db = db
 
     # Initialize WebSocket handler
     ws_handler = ConversationWebSocketHandler(

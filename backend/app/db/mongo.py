@@ -101,4 +101,23 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     await db.academic_assessments.create_index([("child_id", 1), ("track_id", 1), ("objective_id", 1)])
     await db.academic_assessments.create_index([("session_id", 1)])
 
+    # Session Summaries: unique session_id, query by child+date
+    await db.session_summaries.create_index([("session_id", 1)], unique=True)
+    await db.session_summaries.create_index([("child_id", 1), ("generated_at", -1)])
+
+    # Misconceptions: unique id, query by child+status+detected_at
+    await db.misconceptions.create_index([("id", 1)], unique=True)
+    await db.misconceptions.create_index([("child_id", 1), ("status", 1)])
+    await db.misconceptions.create_index([("child_id", 1), ("detected_at", -1)])
+    await db.misconceptions.create_index([("track_id", 1), ("objective_id", 1)])
+
+    # Weekly Reports: unique report_id, query by child+week
+    await db.weekly_reports.create_index([("report_id", 1)], unique=True)
+    await db.weekly_reports.create_index([("child_id", 1), ("week", -1)])
+
+    # Notifications: unique notification_id, query by parent+sent_at
+    await db.notifications.create_index([("notification_id", 1)], unique=True)
+    await db.notifications.create_index([("parent_id", 1), ("sent_at", -1)])
+    await db.notifications.create_index([("parent_id", 1), ("read_at", 1)])
+
     logger.info("Character seeding is managed externally")
