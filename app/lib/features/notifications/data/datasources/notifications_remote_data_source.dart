@@ -1,4 +1,5 @@
 import '../../../../core/api/api_client.dart';
+import '../../../../core/error/exceptions.dart';
 import '../models/notification_model.dart';
 import '../models/notification_preferences_model.dart';
 
@@ -48,6 +49,7 @@ class NotificationsRemoteDataSourceImpl
     final response = await apiClient.put(
       '/api/v1/parents/$parentId/notification-preferences',
       data: {
+        'parent_id': parentId,
         'daily_summary': preferences.dailySummary,
         'weekly_digest': preferences.weeklyDigest,
         'milestone_alerts': preferences.milestoneAlerts,
@@ -68,8 +70,8 @@ class NotificationsRemoteDataSourceImpl
     bool unreadOnly = false,
   }) async {
     final queryParams = <String, dynamic>{
-      'limit': limit.toString(),
-      if (unreadOnly) 'unread_only': 'true',
+      'limit': limit,
+      if (unreadOnly) 'unread_only': true,
     };
 
     final response = await apiClient.get(
@@ -77,8 +79,18 @@ class NotificationsRemoteDataSourceImpl
       queryParameters: queryParams,
     );
 
-    final List<dynamic> data = response.data;
-    return data.map((json) => NotificationModel.fromJson(json)).toList();
+    final data = response.data;
+    if (data is! Map<String, dynamic>) {
+      throw const ServerException('Invalid response format for notifications');
+    }
+    final notifications = data['notifications'];
+    if (notifications is! List<dynamic>) {
+      throw const ServerException(
+          'Invalid response format: missing or invalid "notifications"');
+    }
+    return notifications
+        .map((json) => NotificationModel.fromJson(json as Map<String, dynamic>))
+        .toList();
   }
 
   @override

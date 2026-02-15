@@ -5,6 +5,7 @@ part 'notification_preferences_model.freezed.dart';
 part 'notification_preferences_model.g.dart';
 
 @freezed
+@JsonSerializable(fieldRename: FieldRename.snake)
 class NotificationPreferencesModel with _$NotificationPreferencesModel {
   const factory NotificationPreferencesModel({
     required String parentId,
