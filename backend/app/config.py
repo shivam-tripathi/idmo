@@ -3,6 +3,7 @@ IDMO Backend Configuration
 """
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional, List
+from pydantic import model_validator
 
 
 class Settings(BaseSettings):
@@ -47,7 +48,7 @@ class Settings(BaseSettings):
     tts_provider: str = "kokoro"
 
     # JWT / Auth
-    jwt_secret: Optional[str] = None
+    jwt_secret: str
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
@@ -78,12 +79,16 @@ class Settings(BaseSettings):
         """Get active model name"""
         return self.ollama_model if self.use_ollama else self.anthropic_model
 
+    @model_validator(mode='after')
+    def validate_jwt_secret(self) -> 'Settings':
+        if not self.jwt_secret or self.jwt_secret == "change-me-in-production":
+            raise ValueError("JWT_SECRET must be set to a strong value in .env")
+        return self
+
 
 settings = Settings()
 
 
 def get_settings() -> Settings:
     """Get settings instance"""
-    if not settings.jwt_secret or settings.jwt_secret == "change-me-in-production":
-        raise RuntimeError("JWT_SECRET must be set to a strong value")
     return settings
