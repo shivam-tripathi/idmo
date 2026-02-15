@@ -253,14 +253,15 @@ async def delete_profile(
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
-    await db.children.delete_one({"child_id": child_id})
-    await db.sessions.delete_many({"child_id": child_id})
-    await db.turns.delete_many({"child_id": child_id})
+    child_id_str = str(child_id)
+    await db.children.delete_one({"child_id": child_id_str})
+    await db.sessions.delete_many({"child_id": child_id_str})
+    await db.turns.delete_many({"child_id": child_id_str})
 
     # Remove child_id from parent's child_ids
     await db.parents.update_one(
         {"parent_id": parent["parent_id"]},
-        {"$pull": {"child_ids": child_id}},
+        {"$pull": {"child_ids": child_id_str}},
     )
 
     return {

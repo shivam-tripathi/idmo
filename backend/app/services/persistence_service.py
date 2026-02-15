@@ -47,6 +47,7 @@ class PersistenceService:
         self.db = db
 
     async def ensure_child(self, child_id: str) -> Dict[str, Any]:
+        child_id = str(child_id)
         now = datetime.utcnow()
         doc = await self.db.children.find_one({"child_id": child_id})
         if doc:
@@ -84,9 +85,10 @@ class PersistenceService:
         return child
 
     async def get_child(self, child_id: str) -> Optional[Dict[str, Any]]:
-        return await self.db.children.find_one({"child_id": child_id})
+        return await self.db.children.find_one({"child_id": str(child_id)})
 
     async def update_child(self, child_id: str, update: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        child_id = str(child_id)
         update["updated_at"] = datetime.utcnow()
         await self.db.children.update_one({"child_id": child_id}, {"$set": update})
         return await self.get_child(child_id)
@@ -107,9 +109,11 @@ class PersistenceService:
             update["pii_redaction_version"] = pii_redaction_version
         if not update:
             return await self.get_child(child_id)
-        return await self.update_child(child_id, update)
+        return await self.update_child(str(child_id), update)
 
     async def ensure_session(self, session_id: str, child_id: str, character_id: str = None) -> Dict[str, Any]:
+        session_id = str(session_id)
+        child_id = str(child_id)
         now = datetime.utcnow()
         existing = await self.db.sessions.find_one({"session_id": session_id})
         if existing:
@@ -130,11 +134,11 @@ class PersistenceService:
         return session
 
     async def get_session(self, session_id: str) -> Optional[Dict[str, Any]]:
-        return await self.db.sessions.find_one({"session_id": session_id})
+        return await self.db.sessions.find_one({"session_id": str(session_id)})
 
     async def list_sessions_for_child(self, child_id: str, limit: int = 20) -> list[Dict[str, Any]]:
         cursor = (
-            self.db.sessions.find({"child_id": child_id})
+            self.db.sessions.find({"child_id": str(child_id)})
             .sort("last_message_at", -1)
             .limit(limit)
         )
@@ -147,6 +151,9 @@ class PersistenceService:
         message_id: str,
         user_text: str,
     ) -> Dict[str, Any]:
+        session_id = str(session_id)
+        child_id = str(child_id)
+        message_id = str(message_id)
         child = await self.ensure_child(child_id)
         retention = RetentionPolicy(days=int(child.get("retention_days", 7)))
         now = datetime.utcnow()
@@ -183,7 +190,7 @@ class PersistenceService:
     async def mark_first_token(self, message_id: str) -> None:
         now = datetime.utcnow()
         await self.db.turns.update_one(
-            {"message_id": message_id},
+            {"message_id": str(message_id)},
             {"$set": {"timestamps.first_token_at": now}},
         )
 
@@ -193,6 +200,7 @@ class PersistenceService:
         response_text: str,
         meta: Optional[Dict[str, Any]] = None,
     ) -> None:
+        message_id = str(message_id)
         now = datetime.utcnow()
         # Only store redacted text if memory opt-in is enabled.
         turn = await self.db.turns.find_one({"message_id": message_id})
@@ -226,10 +234,10 @@ class PersistenceService:
     ) -> None:
         now = datetime.utcnow()
         doc = {
-            "child_id": child_id,
-            "session_id": session_id,
-            "message_id": message_id,
-            "skill_id": skill_attempted.get("skill_id"),
+            "child_id": str(child_id),
+            "session_id": str(session_id),
+            "message_id": str(message_id),
+            "skill_id": str(skill_attempted.get("skill_id")),
             "skill_name": skill_attempted.get("skill_name"),
             "confidence": skill_attempted.get("confidence", 0.0),
             "context": skill_attempted.get("context"),
@@ -245,6 +253,8 @@ class PersistenceService:
         confidence: float,
         evidence: Optional[str] = None,
     ) -> None:
+        child_id = str(child_id)
+        skill_id = str(skill_id)
         child = await self.ensure_child(child_id)
         ledger = child.get("skill_ledger", {})
         success_rate = ledger.get("success_rate", {})
@@ -278,7 +288,7 @@ class PersistenceService:
 
     async def list_turns(self, session_id: str, limit: int = 50) -> list[Dict[str, Any]]:
         cursor = (
-            self.db.turns.find({"session_id": session_id})
+            self.db.turns.find({"session_id": str(session_id)})
             .sort("created_at", 1)
             .limit(limit)
         )
@@ -286,7 +296,7 @@ class PersistenceService:
 
     async def update_session_summary(self, session_id: str, summary: str) -> None:
         await self.db.sessions.update_one(
-            {"session_id": session_id},
+            {"session_id": str(session_id)},
             {"$set": {"summary": summary, "updated_at": datetime.utcnow()}},
         )
 

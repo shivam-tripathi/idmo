@@ -268,12 +268,12 @@ async def list_assessments(
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
-    query: dict = {"child_id": child_id}
+    query: dict = {"child_id": str(child_id)}
     if skill_id:
-        query["skill_id"] = skill_id
+        query["skill_id"] = str(skill_id)
     if before:
         try:
-            query["created_at"] = {"$lt": datetime.fromisoformat(before)}
+            query["created_at"] = {"$lt": datetime.fromisoformat(str(before))}
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid before timestamp")
 
@@ -300,12 +300,12 @@ async def list_session_assessments(
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
-    query: dict = {"session_id": session_id}
+    query: dict = {"session_id": str(session_id)}
     if skill_id:
-        query["skill_id"] = skill_id
+        query["skill_id"] = str(skill_id)
     if before:
         try:
-            query["created_at"] = {"$lt": datetime.fromisoformat(before)}
+            query["created_at"] = {"$lt": datetime.fromisoformat(str(before))}
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid before timestamp")
 
