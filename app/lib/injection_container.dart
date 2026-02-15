@@ -1,6 +1,7 @@
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'core/utils/logger.dart';
 
 // Core
@@ -46,6 +47,14 @@ import 'features/characters/presentation/bloc/character_bloc.dart';
 import 'core/storage/audio_storage_service.dart';
 import 'core/storage/local_audio_storage_service.dart';
 
+// Auth
+import 'features/auth/data/datasources/auth_local_data_source.dart';
+import 'features/auth/data/datasources/auth_remote_data_source.dart';
+import 'features/auth/data/repositories/auth_repository_impl.dart';
+import 'features/auth/domain/repositories/auth_repository.dart';
+import 'features/auth/presentation/bloc/auth_bloc.dart';
+import 'core/api/auth_interceptor.dart';
+
 final sl = GetIt.instance;
 
 Future<void> initDependencies() async {
@@ -54,10 +63,18 @@ Future<void> initDependencies() async {
   final sharedPreferences = await SharedPreferences.getInstance();
   sl.registerSingleton<SharedPreferences>(sharedPreferences);
   sl.registerLazySingleton<Connectivity>(() => Connectivity());
+  sl.registerLazySingleton<GoogleSignIn>(() => GoogleSignIn());
 
   AppLogger.d('Registering core network services...');
   // Core - Network & API
-  sl.registerLazySingleton<ApiClient>(() => ApiClient());
+  sl.registerLazySingleton<AuthLocalDataSource>(
+    () => AuthLocalDataSourceImpl(sharedPreferences: sl()),
+  );
+  
+  sl.registerLazySingleton<AuthInterceptor>(() => AuthInterceptor(localDataSource: sl()));
+
+  sl.registerLazySingleton<ApiClient>(() => ApiClient(authInterceptor: sl()));
+  
   sl.registerLazySingleton<WebSocketClient>(() => WebSocketClient());
   sl.registerLazySingleton<NetworkInfo>(() => NetworkInfoImpl(sl()));
 
@@ -73,6 +90,7 @@ Future<void> initDependencies() async {
     () => ConversationRemoteDataSourceImpl(
       apiClient: sl(),
       webSocketClient: sl(),
+      authLocalDataSource: sl(),
     ),
   );
   sl.registerLazySingleton<ConversationLocalDataSource>(
@@ -153,4 +171,18 @@ Future<void> initDependencies() async {
         selectCharacter: sl(),
         characterRepository: sl(),
       ));
+
+  AppLogger.d('Registering Auth feature...');
+  sl.registerLazySingleton<AuthRemoteDataSource>(
+    () => AuthRemoteDataSourceImpl(apiClient: sl()),
+  );
+  sl.registerLazySingleton<AuthRepository>(
+    () => AuthRepositoryImpl(
+      remoteDataSource: sl(),
+      localDataSource: sl(),
+      networkInfo: sl(),
+      googleSignIn: sl(),
+    ),
+  );
+  sl.registerFactory(() => AuthBloc(authRepository: sl()));
 }

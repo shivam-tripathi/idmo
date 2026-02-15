@@ -41,6 +41,7 @@ dependencies:
   record: ^6.0.0
   just_audio: ^0.9.38
   google_fonts: ^6.1.0
+  google_sign_in: ^6.2.1
 
 dev_dependencies:
   flutter_test:

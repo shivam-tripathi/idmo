@@ -1,12 +1,13 @@
 import 'package:dio/dio.dart';
 import '../utils/logger.dart';
 import 'api_constants.dart';
+import 'auth_interceptor.dart';
 
 /// Dio client for making HTTP requests
 class ApiClient {
   late final Dio _dio;
 
-  ApiClient() {
+  ApiClient({AuthInterceptor? authInterceptor}) {
     _dio = Dio(
       BaseOptions(
         baseUrl: ApiConstants.baseUrl,
@@ -20,6 +21,11 @@ class ApiClient {
     // Add interceptors
     _dio.interceptors.add(_loggingInterceptor());
     _dio.interceptors.add(_errorInterceptor());
+    
+    // Add Auth Interceptor if provided
+    if (authInterceptor != null) {
+      _dio.interceptors.add(authInterceptor);
+    }
   }
 
   Dio get dio => _dio;
@@ -30,7 +36,7 @@ class ApiClient {
       onRequest: (options, handler) {
         AppLogger.d('[API Request] ${options.method} ${options.path}');
         if (options.data != null) {
-          AppLogger.v('[API Request Data] ${options.data}');
+          AppLogger.v('[API Request Data] ${_redactSensitiveData(options.data)}');
         }
         handler.next(options);
       },
@@ -43,6 +49,41 @@ class ApiClient {
         handler.next(error);
       },
     );
+  }
+
+  dynamic _redactSensitiveData(dynamic data) {
+    const sensitiveKeys = {
+      'password',
+      'token',
+      'access_token',
+      'refresh_token',
+      'id_token',
+      'authorization',
+      'jwt',
+    };
+
+    if (data is FormData) {
+      return {
+        'fields': data.fields.map((e) => e.key).toList(),
+        'files': data.files.map((e) => e.key).toList(),
+      };
+    }
+
+    if (data is Map) {
+      return data.map((key, value) {
+        final keyStr = key.toString().toLowerCase();
+        if (sensitiveKeys.contains(keyStr)) {
+          return MapEntry(key, '***REDACTED***');
+        }
+        return MapEntry(key, _redactSensitiveData(value));
+      });
+    }
+
+    if (data is List) {
+      return data.map(_redactSensitiveData).toList();
+    }
+
+    return data;
   }
 
   /// Error interceptor for handling common errors
