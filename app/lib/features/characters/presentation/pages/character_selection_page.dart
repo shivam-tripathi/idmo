@@ -75,7 +75,7 @@ class _CharacterSelectionPageState extends State<CharacterSelectionPage> {
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 36,
-                    fontWeight: FontWeight.black,
+                    fontWeight: FontWeight.w900,
                     letterSpacing: 1.5,
                   ),
                 ),
@@ -399,7 +399,7 @@ class _CharacterListState extends State<_CharacterList> {
                                   'LET\'S GO!',
                                   style: TextStyle(
                                     fontSize: 20, 
-                                    fontWeight: FontWeight.black,
+                                    fontWeight: FontWeight.w900,
                                     letterSpacing: 1.5,
                                   ),
                                 ),

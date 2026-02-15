@@ -1,8 +1,4 @@
-import 'package:freezed_annotation/freezed_annotation.dart';
-import '../../domain/entities/app_user.dart';
-import '../../../profile/domain/entities/child_profile.dart';
-
-part 'auth_state.freezed.dart';
+part of 'auth_bloc.dart';
 
 @freezed
 class AuthState with _$AuthState {

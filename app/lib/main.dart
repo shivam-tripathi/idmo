@@ -7,8 +7,7 @@ import 'injection_container.dart';
 import 'features/characters/presentation/pages/character_selection_page.dart';
 import 'features/characters/presentation/bloc/character_bloc.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
-import 'features/auth/presentation/bloc/auth_event.dart';
-import 'features/auth/presentation/bloc/auth_state.dart';
+import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'features/auth/presentation/pages/login_page.dart';
 import 'features/auth/presentation/pages/onboarding_page.dart';
 import 'features/auth/presentation/pages/parent_profile_page.dart';
@@ -163,7 +162,7 @@ class HomePage extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 42, 
-                    fontWeight: FontWeight.black,
+                    fontWeight: FontWeight.w900,
                     color: Colors.white,
                     letterSpacing: 2.0,
                   ),
@@ -210,7 +209,7 @@ class HomePage extends StatelessWidget {
                         'START ADVENTURE',
                         style: TextStyle(
                           fontSize: 22, 
-                          fontWeight: FontWeight.black,
+                          fontWeight: FontWeight.w900,
                           letterSpacing: 1.2,
                         ),
                       ),

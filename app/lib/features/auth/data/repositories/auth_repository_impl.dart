@@ -42,9 +42,9 @@ class AuthRepositoryImpl implements AuthRepository {
         await localDataSource.cacheAuthToken(tokenModel);
         return Right(tokenModel.toDomain());
       } on ServerException catch (e) {
-        return Left(ServerFailure(message: e.message));
+        return Left(ServerFailure(e.message));
       } catch (e) {
-        return Left(ServerFailure(message: e.toString()));
+        return Left(ServerFailure(e.toString()));
       }
     } else {
       return const Left(NetworkFailure());
@@ -65,9 +65,9 @@ class AuthRepositoryImpl implements AuthRepository {
         await localDataSource.cacheAuthToken(tokenModel);
         return Right(tokenModel.toDomain());
       } on ServerException catch (e) {
-        return Left(ServerFailure(message: e.message));
+        return Left(ServerFailure(e.message));
       } catch (e) {
-        return Left(ServerFailure(message: e.toString()));
+        return Left(ServerFailure(e.toString()));
       }
     } else {
       return const Left(NetworkFailure());
@@ -80,23 +80,23 @@ class AuthRepositoryImpl implements AuthRepository {
       try {
         final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
         if (googleUser == null) {
-          return Left(ServerFailure(message: 'Google Sign-In cancelled'));
+          return Left(ServerFailure('Google Sign-In cancelled'));
         }
 
         final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
         final String? idToken = googleAuth.idToken;
 
         if (idToken == null) {
-          return Left(ServerFailure(message: 'Failed to get Google ID Token'));
+          return Left(ServerFailure('Failed to get Google ID Token'));
         }
 
         final tokenModel = await remoteDataSource.loginWithGoogle(idToken);
         await localDataSource.cacheAuthToken(tokenModel);
         return Right(tokenModel.toDomain());
       } on ServerException catch (e) {
-        return Left(ServerFailure(message: e.message));
+        return Left(ServerFailure(e.message));
       } catch (e) {
-        return Left(ServerFailure(message: e.toString()));
+        return Left(ServerFailure(e.toString()));
       }
     } else {
       return const Left(NetworkFailure());
@@ -116,7 +116,7 @@ class AuthRepositoryImpl implements AuthRepository {
       await localDataSource.clearSelectedChildId();
       return const Right(null);
     } catch (e) {
-      return Left(CacheFailure(message: e.toString()));
+      return Left(CacheFailure(e.toString()));
     }
   }
 
@@ -127,9 +127,9 @@ class AuthRepositoryImpl implements AuthRepository {
         final parentModel = await remoteDataSource.getCurrentParent();
         return Right(parentModel.toDomain());
       } on ServerException catch (e) {
-        return Left(ServerFailure(message: e.message));
+        return Left(ServerFailure(e.message));
       } catch (e) {
-        return Left(ServerFailure(message: e.toString()));
+        return Left(ServerFailure(e.toString()));
       }
     } else {
       return const Left(NetworkFailure());
@@ -144,9 +144,9 @@ class AuthRepositoryImpl implements AuthRepository {
         await localDataSource.cacheAuthToken(tokenModel);
         return Right(tokenModel.toDomain());
       } on ServerException catch (e) {
-        return Left(ServerFailure(message: e.message));
+        return Left(ServerFailure(e.message));
       } catch (e) {
-        return Left(ServerFailure(message: e.toString()));
+        return Left(ServerFailure(e.toString()));
       }
     } else {
       return const Left(NetworkFailure());
@@ -170,9 +170,9 @@ class AuthRepositoryImpl implements AuthRepository {
         );
         return Right(id);
       } on ServerException catch (e) {
-        return Left(ServerFailure(message: e.message));
+        return Left(ServerFailure(e.message));
       } catch (e) {
-        return Left(ServerFailure(message: e.toString()));
+        return Left(ServerFailure(e.toString()));
       }
     } else {
       return const Left(NetworkFailure());
@@ -186,9 +186,9 @@ class AuthRepositoryImpl implements AuthRepository {
         final models = await remoteDataSource.listChildren();
         return Right(models.map((m) => m.toDomain()).toList());
       } on ServerException catch (e) {
-        return Left(ServerFailure(message: e.message));
+        return Left(ServerFailure(e.message));
       } catch (e) {
-        return Left(ServerFailure(message: e.toString()));
+        return Left(ServerFailure(e.toString()));
       }
     } else {
       return const Left(NetworkFailure());
@@ -201,7 +201,7 @@ class AuthRepositoryImpl implements AuthRepository {
       await localDataSource.cacheSelectedChildId(childId);
       return const Right(null);
     } catch (e) {
-      return Left(CacheFailure(message: e.toString()));
+      return Left(CacheFailure(e.toString()));
     }
   }
 
@@ -211,7 +211,7 @@ class AuthRepositoryImpl implements AuthRepository {
       final id = await localDataSource.getSelectedChildId();
       return Right(id);
     } catch (e) {
-      return Left(CacheFailure(message: e.toString()));
+      return Left(CacheFailure(e.toString()));
     }
   }
 }

@@ -133,6 +133,7 @@ class MockConversationRepository extends _i1.Mock
   @override
   _i4.Future<_i2.Either<_i5.Failure, List<_i8.Message>>> getHistory({
     required String? sessionId,
+    required String? childId,
     int? limit,
   }) =>
       (super.noSuchMethod(
@@ -141,6 +142,7 @@ class MockConversationRepository extends _i1.Mock
           [],
           {
             #sessionId: sessionId,
+            #childId: childId,
             #limit: limit,
           },
         ),
@@ -153,6 +155,7 @@ class MockConversationRepository extends _i1.Mock
             [],
             {
               #sessionId: sessionId,
+              #childId: childId,
               #limit: limit,
             },
           ),
