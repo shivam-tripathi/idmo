@@ -111,6 +111,7 @@ async def send_message(
         response_data = None
 
         async for chunk in orchestration_service.stream_conversation(
+            session_id=request.session_id,
             child_id=request.child_id,
             user_message=request.message,
             conversation_history=conversation_history,

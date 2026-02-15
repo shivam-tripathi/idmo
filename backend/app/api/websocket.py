@@ -212,6 +212,7 @@ class ConversationWebSocketHandler:
         chunk_count = 0
         first_token_marked = False
         async for chunk in self.orchestration_service.stream_conversation(
+            session_id=session_id,
             child_id=child_id,
             user_message=user_message,
             conversation_history=conversation_history,

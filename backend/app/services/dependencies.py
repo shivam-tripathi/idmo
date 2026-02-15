@@ -29,11 +29,15 @@ def get_safety_service() -> SafetyService:
 @lru_cache(maxsize=1)
 def get_orchestration_service() -> OrchestrationService:
     settings = get_settings()
+    # We use get_persistence_service directly here
+    db = get_db()
+    persistence = PersistenceService(db) if db is not None else None
     return build_orchestration_service(
         settings, 
         get_safety_service(),
         get_module_router_service(),
-        get_skill_injector_service()
+        get_skill_injector_service(),
+        persistence
     )
 
 

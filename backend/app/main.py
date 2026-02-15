@@ -12,9 +12,7 @@ from app.config import settings
 from app.limiter import limiter
 from app.api.routes import health, conversation, profile, admin, voice, auth, children, admin_tracks, tracks
 from app.api.websocket import ConnectionManager, ConversationWebSocketHandler
-from app.services.orchestration import build_orchestration_service
-from app.services.safety_service import SafetyService
-from app.services.persistence_service import PersistenceService
+from app.services.dependencies import get_safety_service, get_orchestration_service, get_persistence_service
 from app.services.character_service import character_service
 from app.services.learning_track_service import learning_track_service
 from app.services.academic_assessment_service import academic_assessment_service
@@ -82,10 +80,10 @@ async def startup_event():
         logger.info(f"🤖 Using Anthropic API with model {settings.anthropic_model}")
 
     # Initialize services
-    safety_service = SafetyService()
-    orchestration_service = build_orchestration_service(settings, safety_service)
     db = await connect_mongo()
-    persistence_service = PersistenceService(db) if db is not None else None
+    safety_service = get_safety_service()
+    orchestration_service = get_orchestration_service()
+    persistence_service = get_persistence_service() if db is not None else None
 
     # Initialize character service with database connection
     if db is not None:

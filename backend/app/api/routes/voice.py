@@ -68,6 +68,7 @@ async def voice_turn(
     # Claude response
     history = await persistence.get_recent_conversation_history(session_id=session_id, limit=10)
     response = await orchestration_service.get_conversation_response(
+        session_id=session_id,
         child_id=child_id,
         user_message=transcript,
         conversation_history=history,

@@ -8,6 +8,7 @@ from app.logger import get_logger
 from app.schemas import ChildProfile
 from app.services.claude_service import ClaudeService
 from app.services.safety_service import SafetyService
+from app.services.persistence_service import PersistenceService
 from app.services.module_router_service import ModuleRouterService
 from app.services.skill_injector_service import SkillInjectorService
 
@@ -19,6 +20,7 @@ class OrchestrationService(Protocol):
 
     async def stream_conversation(
         self,
+        session_id: str,
         child_id: str,
         user_message: str,
         conversation_history: List[Dict[str, str]],
@@ -30,6 +32,7 @@ class OrchestrationService(Protocol):
 
     async def get_conversation_response(
         self,
+        session_id: str,
         child_id: str,
         user_message: str,
         conversation_history: List[Dict[str, str]],
@@ -48,14 +51,17 @@ class AnthropicOrchestrationService:
         settings: Settings, 
         safety_service: SafetyService,
         module_router: ModuleRouterService,
-        skill_injector: SkillInjectorService
+        skill_injector: SkillInjectorService,
+        persistence_service: Optional[PersistenceService] = None
     ):
         self._delegate = ClaudeService(settings, safety_service)
         self._module_router = module_router
         self._skill_injector = skill_injector
+        self._persistence = persistence_service
 
     async def stream_conversation(
         self,
+        session_id: str,
         child_id: str,
         user_message: str,
         conversation_history: List[Dict[str, str]],
@@ -79,15 +85,24 @@ class AnthropicOrchestrationService:
                     energy_level=energy_level,
                     conversation_history=conversation_history
                 )
+                
+                # Persist module routing decision to session state
+                if routing_context and routing_context.get("selected_module") and self._persistence:
+                    module_id = routing_context["selected_module"]["module_id"]
+                    logger.info(f"Persisting module routing: {module_id} for session {session_id}")
+                    # Update session document
+                    await self._persistence.db.sessions.update_one(
+                        {"session_id": session_id},
+                        {"$set": {"module_context": routing_context["selected_module"]}}
+                    )
             
             # Decide on skill injection (only if not routing)
             if not routing_context and turns_since >= 3:
                 # Pick a skill to target (simple for now: pick first active)
                 target_skill_id = child_profile.active_skills[0] if child_profile.active_skills else "causal_reasoning"
                 
-                # We use a placeholder description here
-                injection_context = await self._skill_injector.inject_skill(
-                    current_response="", # Not used in decide mode
+                # Use 'decide-only' select_injection for pre-response goal setting
+                injection_context = await self._skill_injector.select_injection(
                     skill_id=target_skill_id,
                     skill_name=target_skill_id.replace("_", " ").title(),
                     skill_description="Coaching cognitive skills",
@@ -108,11 +123,11 @@ class AnthropicOrchestrationService:
                 system_prompt += f"\nGoal: Transition the child into this module naturally."
 
             if injection_context:
-                skill = injection_context.get("skill_element", {})
                 system_prompt += f"\n\n## COACHING OBJECTIVE\n"
-                system_prompt += f"Skill: {skill.get('skill_name')}\n"
-                system_prompt += f"Objective: {injection_context.get('expected_skill_demonstration', 'Encourage skill demonstration')}\n"
-                system_prompt += f"Instruction: Naturally weave a skill-building element into your response."
+                system_prompt += f"Skill: {injection_context.get('skill_name')}\n"
+                system_prompt += f"Objective: {injection_context.get('expected_demonstration')}\n"
+                system_prompt += f"Strategy Template: {injection_context.get('prompt_template')}\n"
+                system_prompt += f"Instruction: Naturally weave this skill-building element into your response."
 
         # 3. Delegate to brain with orchestration context
         async for chunk in self._delegate.stream_conversation(
@@ -137,6 +152,7 @@ class AnthropicOrchestrationService:
 
     async def get_conversation_response(
         self,
+        session_id: str,
         child_id: str,
         user_message: str,
         conversation_history: List[Dict[str, str]],
@@ -144,48 +160,71 @@ class AnthropicOrchestrationService:
         character_id: Optional[str] = None,
         system_prompt: Optional[str] = None,
     ) -> Dict[str, Any]:
-        return await self._delegate.get_conversation_response(
+        import json
+        async for chunk in self.stream_conversation(
+            session_id=session_id,
             child_id=child_id,
             user_message=user_message,
             conversation_history=conversation_history,
             child_profile=child_profile,
             character_id=character_id,
             system_prompt=system_prompt,
-        )
+        ):
+            data = json.loads(chunk)
+            if data.get("type") == "complete":
+                return data.get("response", {})
+            if data.get("type") in ("error", "safety_block", "parse_error"):
+                raise RuntimeError(data.get("message", "Conversation failed"))
+        raise RuntimeError("No complete response received")
 
 
 class OpenAIOrchestrationService(AnthropicOrchestrationService):
     """Placeholder OpenAI orchestration adapter."""
 
-    def __init__(self, settings: Settings, safety_service: SafetyService):
+    def __init__(
+        self, 
+        settings: Settings, 
+        safety_service: SafetyService,
+        module_router: ModuleRouterService,
+        skill_injector: SkillInjectorService,
+        persistence_service: Optional[PersistenceService] = None
+    ):
         logger.warning(
             "orchestration_backend=openai currently reuses AnthropicOrchestrationService adapter."
         )
-        super().__init__(settings, safety_service)
+        super().__init__(settings, safety_service, module_router, skill_injector, persistence_service)
 
 
 class PiOrchestrationService(AnthropicOrchestrationService):
     """Placeholder pi-agent orchestration adapter."""
 
-    def __init__(self, settings: Settings, safety_service: SafetyService):
+    def __init__(
+        self, 
+        settings: Settings, 
+        safety_service: SafetyService,
+        module_router: ModuleRouterService,
+        skill_injector: SkillInjectorService,
+        persistence_service: Optional[PersistenceService] = None
+    ):
         logger.warning(
             "orchestration_backend=pi currently reuses AnthropicOrchestrationService adapter."
         )
-        super().__init__(settings, safety_service)
+        super().__init__(settings, safety_service, module_router, skill_injector, persistence_service)
 
 
 def build_orchestration_service(
     settings: Settings,
     safety_service: SafetyService,
     module_router: ModuleRouterService,
-    skill_injector: SkillInjectorService
+    skill_injector: SkillInjectorService,
+    persistence_service: Optional[PersistenceService] = None
 ) -> OrchestrationService:
     """Build orchestration service based on configured backend."""
     backend = settings.orchestration_backend.lower().strip()
     if backend == "anthropic":
-        return AnthropicOrchestrationService(settings, safety_service, module_router, skill_injector)
+        return AnthropicOrchestrationService(settings, safety_service, module_router, skill_injector, persistence_service)
     if backend == "openai":
-        return OpenAIOrchestrationService(settings, safety_service, module_router, skill_injector)
+        return OpenAIOrchestrationService(settings, safety_service, module_router, skill_injector, persistence_service)
     if backend == "pi":
-        return PiOrchestrationService(settings, safety_service, module_router, skill_injector)
+        return PiOrchestrationService(settings, safety_service, module_router, skill_injector, persistence_service)
     raise ValueError(f"Unsupported orchestration backend: {backend}")
