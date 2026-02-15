@@ -13,6 +13,7 @@ class WebSocketClient {
   String? _currentSessionId;
   String? _currentChildId;
   String? _currentCharacterId;
+  String? _currentAuthToken;
 
   bool get isConnected => _isConnected;
   bool get isReady =>
@@ -26,13 +27,15 @@ class WebSocketClient {
     String sessionId,
     String childId, {
     String? characterId,
+    String? authToken,
     bool forceReconnect = false,
   }) async {
     if (_isConnected &&
         !forceReconnect &&
         _currentSessionId == sessionId &&
         _currentChildId == childId &&
-        _currentCharacterId == characterId) {
+        _currentCharacterId == characterId &&
+        _currentAuthToken == authToken) {
       AppLogger.d('[WebSocket] Already connected');
       return;
     }
@@ -45,6 +48,7 @@ class WebSocketClient {
       _currentSessionId = sessionId;
       _currentChildId = childId;
       _currentCharacterId = characterId;
+      _currentAuthToken = authToken;
 
       var wsUrl = ApiConstants.wsBaseUrl +
           ApiConstants.conversationWebSocket(sessionId, childId);
@@ -52,8 +56,21 @@ class WebSocketClient {
       if (characterId != null) {
         wsUrl += '&character_id=$characterId';
       }
+
+      if (authToken != null && authToken.isNotEmpty) {
+        final encodedToken = Uri.encodeQueryComponent(authToken);
+        wsUrl += '&token=$encodedToken';
+      }
       
-      AppLogger.i('[WebSocket] Connecting to: $wsUrl');
+      final wsUri = Uri.parse(wsUrl);
+      final safeUri = wsUri.replace(
+        queryParameters: {
+          ...wsUri.queryParameters,
+          if (wsUri.queryParameters.containsKey('token'))
+            'token': '***REDACTED***',
+        },
+      );
+      AppLogger.i('[WebSocket] Connecting to: $safeUri');
 
       
       _channel = WebSocketChannel.connect(Uri.parse(wsUrl));
@@ -152,6 +169,7 @@ class WebSocketClient {
     _currentSessionId = null;
     _currentChildId = null;
     _currentCharacterId = null;
+    _currentAuthToken = null;
 
     AppLogger.i('[WebSocket] Disconnected');
   }
@@ -161,6 +179,7 @@ class WebSocketClient {
     String sessionId,
     String childId, {
     String? characterId,
+    String? authToken,
   }) async {
     await disconnect();
     await Future.delayed(const Duration(seconds: 2));
@@ -168,6 +187,7 @@ class WebSocketClient {
       sessionId,
       childId,
       characterId: characterId,
+      authToken: authToken ?? _currentAuthToken,
       forceReconnect: true,
     );
   }

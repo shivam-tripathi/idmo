@@ -5,6 +5,7 @@ import '../../../../core/api/api_constants.dart';
 import '../../../../core/api/websocket_client.dart';
 import '../../../../core/error/exceptions.dart';
 import '../../../../core/utils/logger.dart';
+import '../../../auth/data/datasources/auth_local_data_source.dart';
 import '../models/message_model.dart';
 import '../models/agent_response_model.dart';
 import '../models/voice_turn_response_model.dart';
@@ -39,6 +40,7 @@ abstract class ConversationRemoteDataSource {
   /// Get conversation history
   Future<List<MessageModel>> getHistory({
     required String sessionId,
+    required String childId,
     int? limit,
   });
 
@@ -49,11 +51,22 @@ abstract class ConversationRemoteDataSource {
 class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
   final ApiClient apiClient;
   final WebSocketClient webSocketClient;
+  final AuthLocalDataSource authLocalDataSource;
 
   ConversationRemoteDataSourceImpl({
     required this.apiClient,
     required this.webSocketClient,
+    required this.authLocalDataSource,
   });
+
+  Future<String> _getAccessTokenOrThrow() async {
+    final tokenModel = await authLocalDataSource.getLastAuthToken();
+    final token = tokenModel?.accessToken;
+    if (token == null || token.isEmpty) {
+      throw ServerException('Missing auth token for WebSocket connection');
+    }
+    return token;
+  }
 
   @override
   Future<String> createSession(String childId, String? characterId) async {
@@ -116,11 +129,13 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
     String? characterId,
   }) async* {
     try {
+      final authToken = await _getAccessTokenOrThrow();
       // Always reconnect for the provided session/child to avoid stale sockets.
       await webSocketClient.connect(
         sessionId,
         childId,
         characterId: characterId,
+        authToken: authToken,
       );
       await Future.delayed(
           const Duration(milliseconds: 500)); // Give time to connect
@@ -154,6 +169,7 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
           sessionId,
           childId,
           characterId: characterId,
+          authToken: authToken,
         );
         await Future.delayed(const Duration(milliseconds: 300));
         webSocketClient.sendMessage(message, messageId: messageId);
@@ -283,12 +299,16 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
   @override
   Future<List<MessageModel>> getHistory({
     required String sessionId,
+    required String childId,
     int? limit,
   }) async {
     try {
       final response = await apiClient.get(
         '${ApiConstants.conversationHistory}/$sessionId',
-        queryParameters: limit != null ? {'limit': limit} : null,
+        queryParameters: {
+          'child_id': childId,
+          if (limit != null) 'limit': limit,
+        },
       );
 
       if (response.statusCode == 200) {

@@ -14,6 +14,7 @@ class LoadHistoryUseCase implements UseCase<List<Message>, LoadHistoryParams> {
   Future<Either<Failure, List<Message>>> call(LoadHistoryParams params) {
     return repository.getHistory(
       sessionId: params.sessionId,
+      childId: params.childId,
       limit: params.limit,
     );
   }
@@ -21,10 +22,12 @@ class LoadHistoryUseCase implements UseCase<List<Message>, LoadHistoryParams> {
 
 class LoadHistoryParams {
   final String sessionId;
+  final String childId;
   final int? limit;
 
   LoadHistoryParams({
     required this.sessionId,
+    required this.childId,
     this.limit,
   });
 }

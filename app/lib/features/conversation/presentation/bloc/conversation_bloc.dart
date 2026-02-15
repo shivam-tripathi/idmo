@@ -278,14 +278,21 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       ));
       return;
     }
+    if (_currentChildId == null) {
+      emit(const ConversationState.error(
+        message: 'No child context to load history for.',
+      ));
+      return;
+    }
 
     emit(ConversationState.loadingHistory(
       sessionId: _currentSessionId!,
-      childId: _currentChildId ?? 'unknown',
+      childId: _currentChildId!,
     ));
 
     final result = await loadHistory(LoadHistoryParams(
       sessionId: _currentSessionId!,
+      childId: _currentChildId!,
       limit: event.limit,
     ));
 
@@ -293,13 +300,13 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       (failure) => emit(ConversationState.error(
         message: failure.message,
         sessionId: _currentSessionId,
-        childId: _currentChildId ?? 'unknown',
+        childId: _currentChildId,
       )),
       (messages) {
         _currentMessages = messages;
         emit(ConversationState.historyLoaded(
           sessionId: _currentSessionId!,
-          childId: _currentChildId ?? 'unknown',
+          childId: _currentChildId!,
           messages: messages,
         ));
       },

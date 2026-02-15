@@ -29,6 +29,7 @@ abstract class ConversationRepository {
   /// Get conversation history (limited messages)
   Future<Either<Failure, List<Message>>> getHistory({
     required String sessionId,
+    required String childId,
     int? limit,
   });
 

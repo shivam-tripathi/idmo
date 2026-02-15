@@ -117,12 +117,14 @@ class ConversationRepositoryImpl implements ConversationRepository {
   @override
   Future<Either<Failure, List<Message>>> getHistory({
     required String sessionId,
+    required String childId,
     int? limit,
   }) async {
     if (await networkInfo.isConnected) {
       try {
         final messageModels = await remoteDataSource.getHistory(
           sessionId: sessionId,
+          childId: childId,
           limit: limit,
         );
 
