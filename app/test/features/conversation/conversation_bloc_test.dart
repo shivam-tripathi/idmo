@@ -5,6 +5,8 @@ import 'package:mockito/mockito.dart';
 import 'package:dartz/dartz.dart';
 import 'package:app/core/error/failures.dart';
 import 'package:app/features/conversation/domain/usecases/create_session.dart';
+import 'package:app/features/conversation/domain/usecases/send_message.dart';
+import 'package:app/features/conversation/domain/usecases/load_history.dart';
 import 'package:app/features/conversation/presentation/bloc/conversation_bloc.dart';
 import 'package:app/features/conversation/presentation/bloc/conversation_event.dart';
 import 'package:app/features/conversation/presentation/bloc/conversation_state.dart';
@@ -126,11 +128,12 @@ void main() {
         build: () => bloc,
         act: (bloc) => bloc.add(const ConversationEvent.resumeSession(
           sessionId: tSessionId,
+          childId: tChildId,
         )),
         expect: () => [
           const ConversationState.loadingHistory(
             sessionId: tSessionId,
-            childId: 'unknown',
+            childId: tChildId,
           ),
         ],
       );
