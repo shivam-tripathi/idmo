@@ -3,13 +3,16 @@ IDMO Backend Configuration
 """
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional, List
-from pydantic import model_validator
+from pydantic import model_validator, Field, AliasChoices
 
 
 class Settings(BaseSettings):
     # Anthropic API Configuration (for cloud models)
     anthropic_api_key: Optional[str] = None
-    anthropic_model: str = "claude-3-5-sonnet-20241022"
+    anthropic_model: str = Field(
+        default="claude-3-5-sonnet-20241022",
+        validation_alias=AliasChoices("anthropic_model", "claude_model")
+    )
 
     # Gemini API Configuration (for audio transcription)
     gemini_api_key: Optional[str] = None
@@ -56,7 +59,7 @@ class Settings(BaseSettings):
     # Logging
     log_level: str = "INFO"
 
-    model_config = SettingsConfigDict(env_file=".env")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property
     def client_api_key(self) -> str:

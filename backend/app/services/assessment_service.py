@@ -3,6 +3,7 @@ import json
 import asyncio
 from typing import Dict, Any, List, Optional
 from datetime import datetime
+from pathlib import Path
 from pydantic import ValidationError
 
 from app.config import Settings
@@ -29,7 +30,8 @@ class AssessmentService:
     def _load_assessment_prompt(self) -> str:
         """Load assessment agent prompt from SKILL.md."""
         try:
-            with open("backend/app/skills/assessment/SKILL.md", "r") as f:
+            prompt_path = Path(__file__).resolve().parent.parent / "skills" / "assessment" / "SKILL.md"
+            with prompt_path.open("r", encoding="utf-8") as f:
                 return f.read()
         except FileNotFoundError:
             logger.error("Assessment SKILL.md not found")

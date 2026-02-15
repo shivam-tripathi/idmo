@@ -2,6 +2,7 @@
 import json
 from typing import Dict, Any, List, Optional
 from datetime import datetime
+from pathlib import Path
 
 from app.config import Settings
 from app.schemas.structured_outputs import ChildProfile
@@ -22,7 +23,8 @@ class SkillInjectorService:
     def _load_injector_prompt(self) -> str:
         """Load skill injector prompt from SKILL.md."""
         try:
-            with open("backend/app/skills/skill_injector/SKILL.md", "r") as f:
+            prompt_path = Path(__file__).resolve().parent.parent / "skills" / "skill_injector" / "SKILL.md"
+            with prompt_path.open("r", encoding="utf-8") as f:
                 return f.read()
         except FileNotFoundError:
             logger.error("Skill injector SKILL.md not found")
