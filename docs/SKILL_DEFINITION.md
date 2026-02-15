@@ -603,3 +603,88 @@ Context
  # M5: Hardening
  # Run regression test suite (7 scenarios)
  # Check SLO metrics in logs
+
+
+# ADDITIONAL FINDINGS (2026-02-15 code validation)
+⏺ Excellent! Now I've created a comprehensive M4 plan. Let me summarize what we've uncovered:
+
+  M4: Much Deeper Than Initially Scoped
+
+  What We Initially Thought M4 Was:
+
+  - Session history page
+  - Basic skill progress (radar chart)
+  - Track management
+  - Session continuity
+
+  Estimated: ~1-2 weeks
+
+  What M4 Actually Needs To Be:
+
+  8 Major User Journeys:
+  1. Daily Check-In (2 min quick view)
+  2. Weekly Deep Dive (detailed analytics)
+  3. Assigning Learning Tracks
+  4. Understanding Misconceptions
+  5. Managing Multiple Children
+  6. Session Continuity (child-facing)
+  7. Pausing/Resuming Tracks
+  8. Weekly Progress Digests
+
+  15+ New Screens/Views:
+  - Home Dashboard (Daily Feed)
+  - Session Detail with AI summaries
+  - Cognitive Skills Radar Chart
+  - Individual Skill Detail pages
+  - Academic Track Progress with objectives
+  - Misconception Review Interface
+  - Weekly Report Screen
+  - Learning Patterns & Insights
+  - Track Library (Browse/Search/Filter)
+  - Settings & Preferences
+  - Notification Center
+  - Export/Share functionality
+
+  New Backend Work:
+  - 4 new services: Analytics, Summary Generation, Misconception, Notification
+  - 20 new data models
+  - 30+ new API endpoints
+  - 5 new database collections with indexes
+  - 4 background jobs (daily summaries, weekly reports, session summaries, pattern computation)
+  - Email/Push notification integration
+
+  Actual Estimated Effort: ~9 weeks (5 weeks backend + 4 weeks frontend in parallel)
+
+  Key Insights:
+
+  1. Parents Need Visibility: They're paying customers who need to see concrete value
+  2. Trust Through Transparency: Showing misconceptions and how they're addressed builds trust
+  3. Actionable Insights: Not just data dumps - every insight should suggest an action
+  4. Multiple Personas: Sarah (quick check-in) vs Raj (deep analysis) need different views
+  5. Emotional Connection: Celebrate wins, frame challenges positively
+
+  Most Important Features (MVP):
+
+  If we had to prioritize for faster delivery:
+
+  Must Have (Weeks 1-3):
+  - Daily summary/feed
+  - Session detail with key moments
+  - Cognitive skills overview (radar chart)
+  - Track assignment and progress
+  - Session continuity
+
+  Should Have (Weeks 4-5):
+  - Skill detail with history
+  - Misconception tracking
+  - Weekly reports
+  - Basic notifications
+
+  Nice to Have (Post-launch):
+  - Advanced analytics/patterns
+  - PDF exports
+  - Recommendation engine
+  - Email digests
+
+  Would you like me to start implementing Phase 1 of the backend work, or would you prefer to review and
+  adjust the scope first?
