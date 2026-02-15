@@ -75,4 +75,8 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     await db.characters.create_index([("age_band_min", 1), ("age_band_max", 1)])
     await db.characters.create_index([("created_at", -1)])
 
+    # Refresh Tokens: unique hash + TTL cleanup
+    await db.refresh_tokens.create_index([("token_hash", 1)], unique=True)
+    await db.refresh_tokens.create_index([("expires_at", 1)], expireAfterSeconds=0)
+
     logger.info("Character seeding is managed externally")

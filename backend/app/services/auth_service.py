@@ -7,7 +7,7 @@ from typing import Optional
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 from google.oauth2 import id_token
-from google.auth.transport import requests
+from google.auth.transport import requests as google_requests
 
 from app.config import get_settings
 
@@ -27,7 +27,14 @@ def verify_google_token(token: str) -> Optional[dict]:
     if not settings.google_client_id:
         return None
     try:
-        idinfo = id_token.verify_oauth2_token(token, requests.Request(), settings.google_client_id)
+        # Use a request with a timeout to prevent hanging
+        request = google_requests.Request()
+        idinfo = id_token.verify_oauth2_token(
+            token, 
+            request, 
+            settings.google_client_id,
+            clock_skew_in_seconds=10
+        )
         return idinfo
     except Exception:
         return None

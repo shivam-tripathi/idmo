@@ -20,6 +20,8 @@ abstract class AuthRemoteDataSource {
 
   Future<AuthTokenModel> refreshToken(String refreshToken);
 
+  Future<void> logout(String refreshToken);
+
   Future<ParentModel> getCurrentParent();
 
   Future<String> createChild({
@@ -89,6 +91,14 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       data: {'refresh_token': refreshToken},
     );
     return AuthTokenModel.fromJson(response.data);
+  }
+
+  @override
+  Future<void> logout(String refreshToken) async {
+    await apiClient.post(
+      '/api/v1/auth/logout',
+      data: {'refresh_token': refreshToken},
+    );
   }
 
   @override

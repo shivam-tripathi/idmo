@@ -106,6 +106,12 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Either<Failure, void>> logout() async {
     try {
+      if (await networkInfo.isConnected) {
+        final tokenModel = await localDataSource.getLastAuthToken();
+        if (tokenModel != null) {
+          await remoteDataSource.logout(tokenModel.refreshToken);
+        }
+      }
       await localDataSource.clearAuthToken();
       await localDataSource.clearSelectedChildId();
       return const Right(null);

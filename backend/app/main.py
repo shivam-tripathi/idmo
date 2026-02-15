@@ -6,7 +6,10 @@ from typing import Optional
 from fastapi import FastAPI, WebSocket, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 from app.config import settings
+from app.limiter import limiter
 from app.api.routes import health, conversation, profile, admin, voice, auth, children
 from app.api.websocket import ConnectionManager, ConversationWebSocketHandler
 from app.services.claude_service import ClaudeService
@@ -26,6 +29,10 @@ app = FastAPI(
     description="Interest-Driven Microskill Orchestration Engine",
     version="1.0.0",
 )
+
+# Rate limiter setup
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
