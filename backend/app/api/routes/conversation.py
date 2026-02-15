@@ -121,8 +121,8 @@ async def send_message(
     except HTTPException:
         raise
     except Exception as e:
-        logger.exception(f"Error in send_message for child_id: {request.child_id}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception(f"Unexpected error in send_message for child_id: {request.child_id}")
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.get("/history/{session_id}", response_model=ConversationHistoryResponse)
