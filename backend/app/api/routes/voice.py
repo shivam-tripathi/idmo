@@ -44,15 +44,17 @@ async def voice_turn(
     # Transcribe
     try:
         stt = get_stt_service()
-    except RuntimeError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    transcript = stt.transcribe(
-        audio_bytes,
-        mime_type=mime_type,
-        filename=audio.filename or "audio",
-    )
+        transcript = stt.transcribe(
+            audio_bytes,
+            mime_type=mime_type,
+            filename=audio.filename or "audio",
+        )
+    except Exception as e:
+        logger.exception("STT Transcription failed")
+        raise HTTPException(status_code=500, detail="Failed to process audio")
+
     if not transcript:
-        raise HTTPException(status_code=422, detail="Failed to transcribe audio")
+        raise HTTPException(status_code=422, detail="No speech detected in audio")
 
     if persistence is not None:
         await persistence.create_turn(
@@ -111,10 +113,11 @@ async def voice_turn(
     if settings.tts_enabled:
         try:
             tts = get_tts_service()
-        except RuntimeError as exc:
-            raise HTTPException(status_code=400, detail=str(exc))
-        wav_bytes, sample_rate = tts.synthesize(response_text)
-        audio_b64 = base64.b64encode(wav_bytes).decode("ascii")
+            wav_bytes, sample_rate = tts.synthesize(response_text)
+            audio_b64 = base64.b64encode(wav_bytes).decode("ascii")
+        except Exception:
+            logger.exception("TTS Synthesis failed")
+            # We don't raise here, just return response without audio
 
     return {
         "message_id": message_id,

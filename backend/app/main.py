@@ -3,7 +3,8 @@ FastAPI Application Entry Point
 """
 from typing import Optional
 
-from fastapi import FastAPI, WebSocket, Query
+from fastapi import FastAPI, WebSocket, Query, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.api.routes import health, conversation, profile, admin, voice, auth, children
@@ -25,6 +26,15 @@ app = FastAPI(
     description="Interest-Driven Microskill Orchestration Engine",
     version="1.0.0",
 )
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """Log full exception and return generic error message."""
+    logger.exception(f"Unhandled exception in {request.method} {request.url}")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error"},
+    )
 
 # CORS configuration
 app.add_middleware(
