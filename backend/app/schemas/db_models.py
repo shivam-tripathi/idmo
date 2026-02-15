@@ -32,6 +32,7 @@ class RelationshipHistory(BaseModel):
 
 class ChildDocument(BaseModel):
     child_id: str
+    name: str = "Explorer"
     parent_id: Optional[str] = None
     age: Optional[int] = None
     created_at: datetime

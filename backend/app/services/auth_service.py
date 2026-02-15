@@ -6,6 +6,8 @@ from typing import Optional
 
 from jose import JWTError, jwt
 from passlib.context import CryptContext
+from google.oauth2 import id_token
+from google.auth.transport import requests
 
 from app.config import get_settings
 
@@ -18,6 +20,17 @@ def hash_password(plain: str) -> str:
 
 def verify_password(plain: str, hashed: str) -> bool:
     return _pwd_ctx.verify(plain, hashed)
+
+
+def verify_google_token(token: str) -> Optional[dict]:
+    settings = get_settings()
+    if not settings.google_client_id:
+        return None
+    try:
+        idinfo = id_token.verify_oauth2_token(token, requests.Request(), settings.google_client_id)
+        return idinfo
+    except Exception:
+        return None
 
 
 def create_access_token(parent_id: str, is_admin: bool = False) -> str:

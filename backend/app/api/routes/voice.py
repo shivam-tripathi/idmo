@@ -45,8 +45,6 @@ async def voice_turn(
         await persistence.ensure_child(child_id)
         await persistence.ensure_session(session_id, child_id, None)
 
-        if session_doc is None:
-            session_doc = await persistence.get_session(session_id)
         character_id = session_doc.get("character_id") if session_doc else None
 
     # Transcribe

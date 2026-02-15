@@ -161,8 +161,7 @@ async def get_conversation_history(
     db = get_db()
     if db is None:
         raise HTTPException(status_code=503, detail="MongoDB not configured")
-    from app.services.persistence_service import PersistenceService
-    persistence = PersistenceService(db)
+    persistence = get_persistence_service()
     turns = await persistence.list_turns(session_id=session_id, limit=limit)
     messages = []
     for turn in turns:

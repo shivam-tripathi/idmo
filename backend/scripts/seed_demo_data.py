@@ -111,6 +111,12 @@ async def seed_parent(db) -> None:
         "is_admin": True,
         "is_active": True,
         "child_ids": ["demo_child_001"],
+        "auth_methods": [
+            {
+                "method_type": "password",
+                "linked_at": now,
+            }
+        ],
         "created_at": now,
         "updated_at": now,
     }
@@ -141,6 +147,7 @@ async def seed_conversation(db) -> None:
     await persistence.update_child(
         child_id,
         {
+            "name": "Little Explorer",
             "age": 8,
             "memory_opt_in": True,
             "interest_graph": {

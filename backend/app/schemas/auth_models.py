@@ -27,8 +27,13 @@ class RefreshRequest(BaseModel):
     refresh_token: str
 
 
+class GoogleLoginRequest(BaseModel):
+    id_token: str
+
+
 class CreateChildRequest(BaseModel):
     child_id: str = Field(..., min_length=1)
+    name: str = Field(..., min_length=1)
     age: int = Field(..., ge=4, le=14)
     interests: List[str] = Field(default_factory=list)
 
@@ -57,6 +62,7 @@ class ParentResponse(BaseModel):
 
 class ChildSummary(BaseModel):
     child_id: str
+    name: str = "Explorer"
     age: Optional[int] = None
     interests: List[str] = Field(default_factory=list)
     created_at: Optional[datetime] = None
@@ -64,16 +70,25 @@ class ChildSummary(BaseModel):
 
 # ── DB document model ───────────────────────────────────────────
 
+class AuthMethod(BaseModel):
+    method_type: str  # "password", "google", "apple", "phone"
+    provider_id: Optional[str] = None  # e.g., google 'sub'
+    metadata: dict = Field(default_factory=dict)
+    linked_at: datetime = Field(default_factory=datetime.utcnow)
+
+
 class ParentDocument(BaseModel):
     parent_id: str
-    email: str
-    hashed_password: str
+    email: EmailStr
+    hashed_password: Optional[str] = None
+    phone_number: Optional[str] = None
     name: str
     relationship: str = "parent"
     preferred_language: str = "en"
     timezone: str = "UTC"
     is_admin: bool = False
     is_active: bool = True
+    auth_methods: List[AuthMethod] = Field(default_factory=list)
     child_ids: List[str] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime

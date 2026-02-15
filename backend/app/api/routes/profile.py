@@ -20,6 +20,7 @@ router = APIRouter(prefix="/api/v1/profile", tags=["profile"])
 class CreateProfileRequest(BaseModel):
     """Request to create child profile."""
     child_id: str
+    name: str = "Explorer"
     age: int = Field(..., ge=6, le=10)
     interests: List[str] = Field(default_factory=list)
 
@@ -71,6 +72,7 @@ async def create_profile(
     await persistence.ensure_child(request.child_id)
     await persistence.update_child(request.child_id, {
         "parent_id": parent["parent_id"],
+        "name": request.name,
         "age": request.age,
         "interest_graph": {
             "core_obsessions": request.interests,
@@ -87,6 +89,7 @@ async def create_profile(
 
     profile = ChildProfile(
         child_id=request.child_id,
+        name=request.name,
         age=request.age,
         interests=request.interests,
         skill_ledger={},

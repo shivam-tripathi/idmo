@@ -38,6 +38,7 @@ async def create_child(
         await persistence.ensure_child(request.child_id)
         await persistence.update_child(request.child_id, {
             "parent_id": parent["parent_id"],
+            "name": request.name,
             "age": request.age,
             "interest_graph": {
                 "core_obsessions": request.interests,
@@ -79,6 +80,7 @@ async def list_children(
             interests = ig.get("core_obsessions", [])
         results.append(ChildSummary(
             child_id=doc["child_id"],
+            name=doc.get("name", doc["child_id"]),
             age=doc.get("age"),
             interests=interests,
             created_at=doc.get("created_at"),
@@ -109,6 +111,7 @@ async def get_child(
 
     return ChildSummary(
         child_id=doc["child_id"],
+        name=doc.get("name", doc["child_id"]),
         age=doc.get("age"),
         interests=interests,
         created_at=doc.get("created_at"),

@@ -210,7 +210,7 @@ class ClaudeService:
         # 1. Character Persona (The "Who")
         persona_section = ""
         if character_id:
-            character = self.character_service.get_by_id(character_id)
+            character = await self.character_service.get_by_id(character_id)
             if character:
                 persona_section = f"## YOUR PERSONA\n{character.persona_prompt}\n"
         

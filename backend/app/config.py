@@ -2,7 +2,7 @@
 IDMO Backend Configuration
 """
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from typing import Optional
+from typing import Optional, List
 
 
 class Settings(BaseSettings):
@@ -47,10 +47,12 @@ class Settings(BaseSettings):
     tts_provider: str = "kokoro"
 
     # JWT / Auth
-    jwt_secret: str = "change-me-in-production"
+    jwt_secret: Optional[str] = None
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
+    google_client_id: Optional[str] = None
+    allow_origins: List[str] = ["*"]
 
     # Model Parameters
     max_tokens: int = 4096
@@ -82,4 +84,6 @@ settings = Settings()
 
 def get_settings() -> Settings:
     """Get settings instance"""
+    if not settings.jwt_secret or settings.jwt_secret == "change-me-in-production":
+        raise RuntimeError("JWT_SECRET must be set to a strong value")
     return settings
