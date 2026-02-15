@@ -18,6 +18,8 @@ from app.services.learning_track_service import learning_track_service
 from app.services.academic_assessment_service import academic_assessment_service
 from app.services.analytics_service import analytics_service
 from app.services.misconception_service import misconception_service
+from app.services.summary_service import summary_service
+from app.services.notification_service import notification_service
 from app.services.auth_service import decode_token
 from app.db.mongo import connect_mongo, disconnect_mongo, get_db
 from app.logger import setup_logging, get_logger
@@ -77,10 +79,7 @@ async def startup_event():
     global ws_handler
 
     logger.info(f"Starting IDMO Backend on {settings.api_host}:{settings.api_port}")
-    if settings.use_ollama:
-        logger.info(f"🦙 Using Ollama at {settings.ollama_base_url} with model {settings.ollama_model}")
-    else:
-        logger.info(f"🤖 Using Anthropic API with model {settings.anthropic_model}")
+    logger.info(f"🤖 Using Anthropic API with model {settings.anthropic_model}")
 
     # Initialize services
     db = await connect_mongo()
@@ -109,6 +108,11 @@ async def startup_event():
         # Initialize analytics services
         analytics_service.db = db
         misconception_service.db = db
+        summary_service.db = db
+        notification_service.db = db
+
+        # Connect summary service to analytics service
+        analytics_service.summary_service = summary_service
 
     # Initialize WebSocket handler
     ws_handler = ConversationWebSocketHandler(

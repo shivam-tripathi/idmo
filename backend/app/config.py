@@ -7,13 +7,6 @@ from pydantic import model_validator
 
 
 class Settings(BaseSettings):
-    # Mode Selection
-    use_ollama: bool = True  # Set to False to use Anthropic API
-
-    # Ollama Configuration (for local models)
-    ollama_base_url: str = "http://localhost:11434"
-    ollama_model: str = "gemma3:latest"
-
     # Anthropic API Configuration (for cloud models)
     anthropic_api_key: Optional[str] = None
     anthropic_model: str = "claude-3-5-sonnet-20241022"
@@ -66,24 +59,21 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env")
 
     @property
-    def client_base_url(self) -> Optional[str]:
-        """Get base URL for Anthropic client"""
-        return self.ollama_base_url if self.use_ollama else None
-
-    @property
     def client_api_key(self) -> str:
         """Get API key for Anthropic client"""
-        return "ollama" if self.use_ollama else (self.anthropic_api_key or "")
+        return self.anthropic_api_key or ""
 
     @property
     def model_name(self) -> str:
         """Get active model name"""
-        return self.ollama_model if self.use_ollama else self.anthropic_model
+        return self.anthropic_model
 
     @model_validator(mode='after')
     def validate_jwt_secret(self) -> 'Settings':
         if not self.jwt_secret or self.jwt_secret == "change-me-in-production":
             raise ValueError("JWT_SECRET must be set to a strong value in .env")
+        if not self.anthropic_api_key:
+            raise ValueError("ANTHROPIC_API_KEY must be set")
         if not self.mongo_enabled:
             raise ValueError("MONGO must be enabled (mongo_enabled=true)")
         if not self.mongo_uri or not self.mongo_db:

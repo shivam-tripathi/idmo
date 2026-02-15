@@ -2,7 +2,6 @@
 
 import json
 import asyncio
-import httpx
 from typing import AsyncGenerator, Optional, Dict, Any, List
 from anthropic import Anthropic, AsyncAnthropic
 import anthropic
@@ -26,16 +25,9 @@ class ClaudeService:
         self.safety_service = safety_service
         self.character_service = char_service or character_service
         
-        # Initialize Anthropic client with Ollama support
-        client_kwargs = {"api_key": settings.client_api_key}
-        
-        if settings.use_ollama:
-            client_kwargs["base_url"] = settings.ollama_base_url
-            logger.info(f"🦙 Initializing ClaudeService with Ollama at {settings.ollama_base_url}")
-        else:
-            logger.info(f"☁️  Initializing ClaudeService with Anthropic API")
-        
-        self.client = AsyncAnthropic(**client_kwargs)
+        # Initialize Anthropic client
+        logger.info("☁️  Initializing ClaudeService with Anthropic API")
+        self.client = AsyncAnthropic(api_key=settings.client_api_key)
         self.max_tokens = settings.max_tokens
         self.temperature = settings.temperature
         
@@ -91,36 +83,24 @@ class ClaudeService:
         structured_output_instruction = self._get_structured_output_instruction()
         
         try:
-            logger.debug(f"Calling API (model: {self.settings.model_name}, ollama: {self.settings.use_ollama})")
+            logger.debug(f"Calling API (model: {self.settings.model_name})")
             
             accumulated_text = ""
             
-            # Use different streaming approach for Ollama vs Anthropic
-            if self.settings.use_ollama:
-                # Use Ollama's native chat API for streaming (avoids SDK compatibility issues)
-                async for text in self._stream_ollama(system_prompt, messages):
+            async with self.client.messages.stream(
+                model=self.settings.model_name,
+                max_tokens=self.max_tokens,
+                temperature=self.temperature,
+                system=system_prompt,
+                messages=messages,
+            ) as stream:
+                async for text in stream.text_stream:
                     accumulated_text += text
                     yield json.dumps({
                         "type": "content_delta",
                         "delta": text,
                         "accumulated": accumulated_text
                     })
-            else:
-                # Use Anthropic SDK streaming for official API
-                async with self.client.messages.stream(
-                    model=self.settings.model_name,
-                    max_tokens=self.max_tokens,
-                    temperature=self.temperature,
-                    system=system_prompt,
-                    messages=messages,
-                ) as stream:
-                    async for text in stream.text_stream:
-                        accumulated_text += text
-                        yield json.dumps({
-                            "type": "content_delta",
-                            "delta": text,
-                            "accumulated": accumulated_text
-                        })
             
             logger.debug(f"Stream finished for child_id: {child_id}, parsing response")
             
@@ -295,48 +275,6 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
     def _get_structured_output_instruction(self) -> str:
         """Get instruction for structured output format."""
         return "\n\nIMPORTANT: Respond ONLY with valid JSON matching the AgentResponse schema."
-    
-    async def _stream_ollama(
-        self,
-        system_prompt: str,
-        messages: List[Dict[str, str]]
-    ) -> AsyncGenerator[str, None]:
-        """Stream from Ollama's native chat API.
-        
-        This bypasses the Anthropic SDK's streaming which has compatibility issues
-        with Ollama's response format.
-        """
-        url = f"{self.settings.ollama_base_url}/api/chat"
-        
-        # Convert messages to Ollama format
-        ollama_messages = []
-        if system_prompt:
-            ollama_messages.append({"role": "system", "content": system_prompt})
-        ollama_messages.extend(messages)
-        
-        payload = {
-            "model": self.settings.ollama_model,
-            "messages": ollama_messages,
-            "stream": True,
-            "options": {
-                "temperature": self.temperature,
-                "num_predict": self.max_tokens,
-            }
-        }
-        
-        async with httpx.AsyncClient(timeout=120.0) as client:
-            async with client.stream("POST", url, json=payload) as response:
-                response.raise_for_status()
-                async for line in response.aiter_lines():
-                    if line:
-                        try:
-                            data = json.loads(line)
-                            if "message" in data and "content" in data["message"]:
-                                content = data["message"]["content"]
-                                if content:
-                                    yield content
-                        except json.JSONDecodeError:
-                            continue
     
     def _parse_structured_response(
         self,
