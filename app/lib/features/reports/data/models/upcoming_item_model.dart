@@ -5,6 +5,7 @@ part 'upcoming_item_model.freezed.dart';
 part 'upcoming_item_model.g.dart';
 
 @freezed
+@JsonSerializable(fieldRename: FieldRename.snake)
 class UpcomingItemModel with _$UpcomingItemModel {
   const factory UpcomingItemModel({
     required String type,

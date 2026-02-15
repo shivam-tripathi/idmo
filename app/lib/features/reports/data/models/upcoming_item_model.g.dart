@@ -12,10 +12,10 @@ _$UpcomingItemModelImpl _$$UpcomingItemModelImplFromJson(
       type: json['type'] as String,
       title: json['title'] as String,
       description: json['description'] as String,
-      estimatedDate: json['estimatedDate'] == null
+      estimatedDate: json['estimated_date'] == null
           ? null
-          : DateTime.parse(json['estimatedDate'] as String),
-      etaSessions: (json['etaSessions'] as num?)?.toInt(),
+          : DateTime.parse(json['estimated_date'] as String),
+      etaSessions: (json['eta_sessions'] as num?)?.toInt(),
     );
 
 Map<String, dynamic> _$$UpcomingItemModelImplToJson(
@@ -24,6 +24,6 @@ Map<String, dynamic> _$$UpcomingItemModelImplToJson(
       'type': instance.type,
       'title': instance.title,
       'description': instance.description,
-      'estimatedDate': instance.estimatedDate?.toIso8601String(),
-      'etaSessions': instance.etaSessions,
+      'estimated_date': instance.estimatedDate?.toIso8601String(),
+      'eta_sessions': instance.etaSessions,
     };

@@ -55,7 +55,12 @@ class ReportsRemoteDataSourceImpl implements ReportsRemoteDataSource {
       throw const ServerException(
           'Invalid response format: missing or invalid "reports"');
     }
-    return reports.cast<Map<String, dynamic>>();
+    return reports.map((item) {
+      if (item is! Map<String, dynamic>) {
+        throw const ServerException('Invalid report item format in list');
+      }
+      return item;
+    }).toList();
   }
 
   @override

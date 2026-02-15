@@ -15,14 +15,15 @@ _$DetailedBreakdownModelImpl _$$DetailedBreakdownModelImplFromJson(
               .toList() ??
           const [],
       skillBreakdown:
-          json['skillBreakdown'] as Map<String, dynamic>? ?? const {},
-      trackProgress: json['trackProgress'] as Map<String, dynamic>? ?? const {},
+          json['skill_breakdown'] as Map<String, dynamic>? ?? const {},
+      trackProgress:
+          json['track_progress'] as Map<String, dynamic>? ?? const {},
     );
 
 Map<String, dynamic> _$$DetailedBreakdownModelImplToJson(
         _$DetailedBreakdownModelImpl instance) =>
     <String, dynamic>{
       'sessions': instance.sessions,
-      'skillBreakdown': instance.skillBreakdown,
-      'trackProgress': instance.trackProgress,
+      'skill_breakdown': instance.skillBreakdown,
+      'track_progress': instance.trackProgress,
     };

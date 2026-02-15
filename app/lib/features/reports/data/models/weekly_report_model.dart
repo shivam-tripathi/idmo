@@ -10,6 +10,7 @@ part 'weekly_report_model.freezed.dart';
 part 'weekly_report_model.g.dart';
 
 @freezed
+@JsonSerializable(fieldRename: FieldRename.snake)
 class WeeklyReportModel with _$WeeklyReportModel {
   const factory WeeklyReportModel({
     required String reportId,

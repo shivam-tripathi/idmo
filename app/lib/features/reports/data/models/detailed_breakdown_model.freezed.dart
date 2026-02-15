@@ -128,7 +128,8 @@ class __$$DetailedBreakdownModelImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-@JsonSerializable()
+
+@JsonSerializable(fieldRename: FieldRename.snake)
 class _$DetailedBreakdownModelImpl extends _DetailedBreakdownModel {
   const _$DetailedBreakdownModelImpl(
       {final List<SessionSummaryModel> sessions = const [],

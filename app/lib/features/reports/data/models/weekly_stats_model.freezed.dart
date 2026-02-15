@@ -163,7 +163,8 @@ class __$$WeeklyStatsModelImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-@JsonSerializable()
+
+@JsonSerializable(fieldRename: FieldRename.snake)
 class _$WeeklyStatsModelImpl extends _WeeklyStatsModel {
   const _$WeeklyStatsModelImpl(
       {this.totalSessions = 0,

@@ -15,8 +15,6 @@ class ReportsHistoryScreen extends ConsumerWidget {
     required this.childId,
   });
 
-
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reportsHistoryAsync = ref.watch(
@@ -118,10 +116,10 @@ class _ReportHistoryCard extends StatelessWidget {
     final week = report['week'] as String;
     final weekStart = DateTime.parse(report['week_start'] as String);
     final weekEnd = DateTime.parse(report['week_end'] as String);
-    final totalSessions = report['total_sessions'] as int? ?? 0;
-    final totalMinutes = report['total_minutes'] as double? ?? 0.0;
+    final totalSessions = report['sessions'] as int? ?? 0;
+    final totalMinutes = (report['total_minutes'] as num?)?.toDouble();
     final winsCount = report['wins_count'] as int? ?? 0;
-    final attentionCount = report['attention_count'] as int? ?? 0;
+    final attentionCount = report['attention_count'] as int?;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -141,15 +139,18 @@ class _ReportHistoryCard extends StatelessWidget {
                     children: [
                       Text(
                         'Week $week',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         '${DateFormat('MMM d').format(weekStart)} - ${DateFormat('MMM d, yyyy').format(weekEnd)}',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                       ),
                     ],
@@ -173,7 +174,9 @@ class _ReportHistoryCard extends StatelessWidget {
                   ),
                   _StatChip(
                     icon: Icons.access_time,
-                    label: '${totalMinutes.toStringAsFixed(0)}m',
+                    label: totalMinutes == null
+                        ? '—'
+                        : '${totalMinutes.toStringAsFixed(0)}m',
                     color: Theme.of(context).colorScheme.secondary,
                   ),
                   if (winsCount > 0)
@@ -182,7 +185,7 @@ class _ReportHistoryCard extends StatelessWidget {
                       label: '$winsCount wins',
                       color: Colors.amber,
                     ),
-                  if (attentionCount > 0)
+                  if (attentionCount != null && attentionCount > 0)
                     _StatChip(
                       icon: Icons.priority_high,
                       label: '$attentionCount',

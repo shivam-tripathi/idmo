@@ -6,6 +6,7 @@ part 'weekly_stats_model.freezed.dart';
 part 'weekly_stats_model.g.dart';
 
 @freezed
+@JsonSerializable(fieldRename: FieldRename.snake)
 class WeeklyStatsModel with _$WeeklyStatsModel {
   const factory WeeklyStatsModel({
     @Default(0) int totalSessions,

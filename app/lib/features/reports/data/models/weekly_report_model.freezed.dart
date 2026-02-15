@@ -254,7 +254,8 @@ class __$$WeeklyReportModelImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-@JsonSerializable()
+
+@JsonSerializable(fieldRename: FieldRename.snake)
 class _$WeeklyReportModelImpl extends _WeeklyReportModel {
   const _$WeeklyReportModelImpl(
       {required this.reportId,

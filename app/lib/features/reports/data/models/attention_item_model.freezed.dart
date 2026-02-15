@@ -162,7 +162,8 @@ class __$$AttentionItemModelImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-@JsonSerializable()
+
+@JsonSerializable(fieldRename: FieldRename.snake)
 class _$AttentionItemModelImpl extends _AttentionItemModel {
   const _$AttentionItemModelImpl(
       {required this.type,

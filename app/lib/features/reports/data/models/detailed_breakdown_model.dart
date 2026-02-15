@@ -6,6 +6,7 @@ part 'detailed_breakdown_model.freezed.dart';
 part 'detailed_breakdown_model.g.dart';
 
 @freezed
+@JsonSerializable(fieldRename: FieldRename.snake)
 class DetailedBreakdownModel with _$DetailedBreakdownModel {
   const factory DetailedBreakdownModel({
     @Default([]) List<SessionSummaryModel> sessions,

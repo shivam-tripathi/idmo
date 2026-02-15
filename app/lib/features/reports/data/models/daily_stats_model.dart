@@ -5,6 +5,7 @@ part 'daily_stats_model.freezed.dart';
 part 'daily_stats_model.g.dart';
 
 @freezed
+@JsonSerializable(fieldRename: FieldRename.snake)
 class DailyStatsModel with _$DailyStatsModel {
   const factory DailyStatsModel({
     @Default(0) int sessionCount,

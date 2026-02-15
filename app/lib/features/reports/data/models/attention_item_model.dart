@@ -5,6 +5,7 @@ part 'attention_item_model.freezed.dart';
 part 'attention_item_model.g.dart';
 
 @freezed
+@JsonSerializable(fieldRename: FieldRename.snake)
 class AttentionItemModel with _$AttentionItemModel {
   const factory AttentionItemModel({
     required String type,

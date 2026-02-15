@@ -149,7 +149,8 @@ class __$$UpcomingItemModelImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-@JsonSerializable()
+
+@JsonSerializable(fieldRename: FieldRename.snake)
 class _$UpcomingItemModelImpl extends _UpcomingItemModel {
   const _$UpcomingItemModelImpl(
       {required this.type,
