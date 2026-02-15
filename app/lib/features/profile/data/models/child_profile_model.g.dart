@@ -8,7 +8,8 @@ part of 'child_profile_model.dart';
 
 ChildProfileModel _$ChildProfileModelFromJson(Map<String, dynamic> json) =>
     ChildProfileModel(
-      id: json['id'] as String,
+      id: json['child_id'] as String,
+      name: json['name'] as String,
       age: (json['age'] as num).toInt(),
       interests:
           (json['interests'] as List<dynamic>).map((e) => e as String).toList(),
@@ -28,7 +29,8 @@ ChildProfileModel _$ChildProfileModelFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$ChildProfileModelToJson(ChildProfileModel instance) =>
     <String, dynamic>{
-      'id': instance.id,
+      'child_id': instance.id,
+      'name': instance.name,
       'age': instance.age,
       'interests': instance.interests,
       'skill_ledger': instance.skillLedger.map((e) => e.toJson()).toList(),

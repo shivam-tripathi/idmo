@@ -3,6 +3,7 @@ import 'package:equatable/equatable.dart';
 /// Child profile entity
 class ChildProfile extends Equatable {
   final String id;
+  final String name;
   final int age;
   final List<String> interests;
   final Map<String, SkillLedgerEntry> skillLedger;
@@ -15,6 +16,7 @@ class ChildProfile extends Equatable {
 
   const ChildProfile({
     required this.id,
+    required this.name,
     required this.age,
     required this.interests,
     required this.skillLedger,
@@ -50,6 +52,7 @@ class ChildProfile extends Equatable {
   @override
   List<Object?> get props => [
         id,
+        name,
         age,
         interests,
         skillLedger,
@@ -63,6 +66,7 @@ class ChildProfile extends Equatable {
 
   ChildProfile copyWith({
     String? id,
+    String? name,
     int? age,
     List<String>? interests,
     Map<String, SkillLedgerEntry>? skillLedger,
@@ -75,6 +79,7 @@ class ChildProfile extends Equatable {
   }) {
     return ChildProfile(
       id: id ?? this.id,
+      name: name ?? this.name,
       age: age ?? this.age,
       interests: interests ?? this.interests,
       skillLedger: skillLedger ?? this.skillLedger,

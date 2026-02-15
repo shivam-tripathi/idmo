@@ -5,7 +5,9 @@ part 'child_profile_model.g.dart';
 
 @JsonSerializable(explicitToJson: true)
 class ChildProfileModel {
+  @JsonKey(name: 'child_id')
   final String id;
+  final String name;
   final int age;
   final List<String> interests;
   @JsonKey(name: 'skill_ledger')
@@ -22,6 +24,7 @@ class ChildProfileModel {
 
   const ChildProfileModel({
     required this.id,
+    required this.name,
     required this.age,
     required this.interests,
     required this.skillLedger,
@@ -32,8 +35,40 @@ class ChildProfileModel {
     required this.updatedAt,
   });
 
-  factory ChildProfileModel.fromJson(Map<String, dynamic> json) =>
-      _$ChildProfileModelFromJson(json);
+  factory ChildProfileModel.fromJson(Map<String, dynamic> json) {
+    return ChildProfileModel(
+      // Fallback to 'id' if 'child_id' is missing
+      id: json['child_id'] as String? ?? json['id'] as String? ?? 'unknown_id',
+      // Fallback to ID or 'Explorer' if 'name' is missing
+      name: json['name'] as String? ?? json['child_id'] as String? ?? json['id'] as String? ?? 'Explorer',
+      // Use a sentinel age when missing to avoid silently fabricating valid ages.
+      age: (json['age'] as num?)?.toInt() ?? 0,
+      interests: (json['interests'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          [],
+      skillLedger: (json['skill_ledger'] as List<dynamic>?)
+              ?.map((e) =>
+                  SkillLedgerEntryModel.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      relationships:
+          Map<String, String>.from(json['relationships'] as Map? ?? {}),
+      activeSkills: (json['active_skills'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          [],
+      energyHistory: (json['energy_history'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          [],
+      // Use epoch when missing to avoid implying fresh data.
+      createdAt: json['created_at'] as String? ??
+          DateTime.fromMillisecondsSinceEpoch(0).toIso8601String(),
+      updatedAt: json['updated_at'] as String? ??
+          DateTime.fromMillisecondsSinceEpoch(0).toIso8601String(),
+    );
+  }
 
   Map<String, dynamic> toJson() => _$ChildProfileModelToJson(this);
 
@@ -41,6 +76,7 @@ class ChildProfileModel {
   ChildProfile toDomain() {
     return ChildProfile(
       id: id,
+      name: name,
       age: age,
       interests: interests,
       skillLedger: Map.fromEntries(
@@ -58,6 +94,7 @@ class ChildProfileModel {
   factory ChildProfileModel.fromDomain(ChildProfile profile) {
     return ChildProfileModel(
       id: profile.id,
+      name: profile.name,
       age: profile.age,
       interests: profile.interests,
       skillLedger: profile.skillLedger.entries
