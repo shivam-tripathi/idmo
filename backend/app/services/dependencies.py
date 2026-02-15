@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Optional
+
+from fastapi import HTTPException, status
 
 from app.config import get_settings
 from app.db.mongo import get_db
@@ -22,6 +23,11 @@ def get_claude_service() -> ClaudeService:
     return ClaudeService(settings, get_safety_service())
 
 
-def get_persistence_service() -> Optional[PersistenceService]:
+def get_persistence_service() -> PersistenceService:
     db = get_db()
-    return PersistenceService(db) if db is not None else None
+    if db is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="MongoDB not configured",
+        )
+    return PersistenceService(db)

@@ -6,9 +6,9 @@ from pydantic import BaseModel, Field
 from datetime import datetime
 
 from app.schemas import ChildProfile, SkillLedgerEntry, ChildDocument
-from app.db.mongo import get_db
 from app.services.persistence_service import PersistenceService
 from app.api.deps import get_current_parent, verify_child_ownership
+from app.services.dependencies import get_persistence_service
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -57,13 +57,10 @@ class MemoryPolicyResponse(BaseModel):
 async def create_profile(
     request: CreateProfileRequest,
     parent: dict = Depends(get_current_parent),
+    persistence: PersistenceService = Depends(get_persistence_service),
 ) -> ChildProfile:
     """Create a new child profile."""
     logger.info(f"Creating new profile for child_id: {request.child_id}")
-    db = get_db()
-    if db is None:
-        raise HTTPException(status_code=503, detail="MongoDB not configured")
-    persistence = PersistenceService(db)
 
     existing = await persistence.get_child(request.child_id)
     if existing:
@@ -72,7 +69,7 @@ async def create_profile(
     # Atomic check and update using $addToSet on parent first.
     # If this fails (e.g. parent inactive), we never create the child.
     # If it succeeds, we have a 'reservation' for this child_id.
-    parent_update = await db.parents.update_one(
+    parent_update = await persistence.db.parents.update_one(
         {"parent_id": parent["parent_id"], "is_active": True},
         {"$addToSet": {"child_ids": request.child_id}, "$set": {"updated_at": datetime.utcnow()}}
     )
@@ -96,12 +93,12 @@ async def create_profile(
     except Exception:
         # Rollback: Remove the ID from parent's list and delete partial child doc
         logger.exception(f"Failed to create child profile for {request.child_id}, rolling back.")
-        await db.parents.update_one(
+        await persistence.db.parents.update_one(
             {"parent_id": parent["parent_id"]},
             {"$pull": {"child_ids": request.child_id}}
         )
         # Attempt to delete the partially created child document (safety: only if it belongs to this parent)
-        await db.children.delete_one({
+        await persistence.db.children.delete_one({
             "child_id": request.child_id, 
             "parent_id": parent["parent_id"]
         })
@@ -125,15 +122,12 @@ async def create_profile(
 async def get_profile(
     child_id: str,
     parent: dict = Depends(get_current_parent),
+    persistence: PersistenceService = Depends(get_persistence_service),
 ) -> ChildDocument:
     """Get child profile by ID."""
     verify_child_ownership(parent, child_id)
 
     logger.debug(f"Getting profile for child_id: {child_id}")
-    db = get_db()
-    if db is None:
-        raise HTTPException(status_code=503, detail="MongoDB not configured")
-    persistence = PersistenceService(db)
     doc = await persistence.get_child(child_id)
     if not doc:
         raise HTTPException(status_code=404, detail="Profile not found")
@@ -146,15 +140,12 @@ async def update_interests(
     child_id: str,
     request: UpdateInterestsRequest,
     parent: dict = Depends(get_current_parent),
+    persistence: PersistenceService = Depends(get_persistence_service),
 ) -> dict:
     """Update child's interests."""
     verify_child_ownership(parent, child_id)
 
     logger.info(f"Updating interests for child_id: {child_id}")
-    db = get_db()
-    if db is None:
-        raise HTTPException(status_code=503, detail="MongoDB not configured")
-    persistence = PersistenceService(db)
     updated = await persistence.update_child(child_id, {
         "interest_graph.core_obsessions": request.interests
     })
@@ -171,14 +162,11 @@ async def update_interests(
 async def get_skill_ledger(
     child_id: str,
     parent: dict = Depends(get_current_parent),
+    persistence: PersistenceService = Depends(get_persistence_service),
 ) -> SkillLedgerResponse:
     """Get child's skill ledger."""
     verify_child_ownership(parent, child_id)
 
-    db = get_db()
-    if db is None:
-        raise HTTPException(status_code=503, detail="MongoDB not configured")
-    persistence = PersistenceService(db)
     doc = await persistence.get_child(child_id)
     if not doc:
         raise HTTPException(status_code=404, detail="Profile not found")
@@ -214,14 +202,11 @@ async def update_skill(
 async def get_memory_policy(
     child_id: str,
     parent: dict = Depends(get_current_parent),
+    persistence: PersistenceService = Depends(get_persistence_service),
 ) -> MemoryPolicyResponse:
     """Get memory policy for a child."""
     verify_child_ownership(parent, child_id)
 
-    db = get_db()
-    if db is None:
-        raise HTTPException(status_code=503, detail="MongoDB not configured")
-    persistence = PersistenceService(db)
     doc = await persistence.get_child(child_id)
     if not doc:
         raise HTTPException(status_code=404, detail="Profile not found")
@@ -238,14 +223,11 @@ async def update_memory_policy(
     child_id: str,
     request: MemoryPolicyRequest,
     parent: dict = Depends(get_current_parent),
+    persistence: PersistenceService = Depends(get_persistence_service),
 ) -> MemoryPolicyResponse:
     """Update memory policy for a child."""
     verify_child_ownership(parent, child_id)
 
-    db = get_db()
-    if db is None:
-        raise HTTPException(status_code=503, detail="MongoDB not configured")
-    persistence = PersistenceService(db)
     updated = await persistence.update_memory_policy(
         child_id=child_id,
         memory_opt_in=request.memory_opt_in,

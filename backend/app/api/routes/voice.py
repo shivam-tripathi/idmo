@@ -8,6 +8,8 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from app.config import get_settings
 from app.logger import get_logger
 from app.services.audio_factory import get_stt_service, get_tts_service
+from app.services.persistence_service import PersistenceService
+from app.services.claude_service import ClaudeService
 from app.services.dependencies import get_claude_service, get_persistence_service
 from app.api.deps import get_current_parent, verify_session_child
 
@@ -22,6 +24,8 @@ async def voice_turn(
     session_id: str = Form(...),
     audio: UploadFile = File(...),
     parent: dict = Depends(get_current_parent),
+    persistence: PersistenceService = Depends(get_persistence_service),
+    claude_service: ClaudeService = Depends(get_claude_service),
 ) -> dict:
     # Child-scoped: verify session belongs to child AND parent owns that child
     session_doc = await verify_session_child(session_id, parent, expected_child_id=child_id)
@@ -35,11 +39,9 @@ async def voice_turn(
     mime_type = audio.content_type or "audio/wav"
     message_id = str(uuid.uuid4())
 
-    persistence = get_persistence_service()
     character_id = session_doc.get("character_id") if session_doc else None
-    if persistence is not None:
-        await persistence.ensure_child(child_id)
-        await persistence.ensure_session(session_id, child_id, None)
+    await persistence.ensure_child(child_id)
+    await persistence.ensure_session(session_id, child_id, None)
 
     # Transcribe
     try:
@@ -56,19 +58,15 @@ async def voice_turn(
     if not transcript:
         raise HTTPException(status_code=422, detail="No speech detected in audio")
 
-    if persistence is not None:
-        await persistence.create_turn(
-            session_id=session_id,
-            child_id=child_id,
-            message_id=message_id,
-            user_text=transcript,
-        )
+    await persistence.create_turn(
+        session_id=session_id,
+        child_id=child_id,
+        message_id=message_id,
+        user_text=transcript,
+    )
 
     # Claude response
-    claude_service = get_claude_service()
-    history = []
-    if persistence is not None:
-        history = await persistence.get_recent_conversation_history(session_id=session_id, limit=10)
+    history = await persistence.get_recent_conversation_history(session_id=session_id, limit=10)
     response = await claude_service.get_conversation_response(
         child_id=child_id,
         user_message=transcript,
@@ -79,33 +77,32 @@ async def voice_turn(
     response_text = response.get("response_text", "")
 
     # Persist turn completion + assessment
-    if persistence is not None:
-        await persistence.complete_turn(
-            message_id=message_id,
-            response_text=response_text,
-            meta={
-                "mode": response.get("mode"),
-                "energy_level": response.get("energy_level"),
-                "should_assess": response.get("should_assess"),
-                "safety_flags": response.get("safety_flags"),
-                "module_id": response.get("module_id"),
-                "skill_attempted": response.get("skill_attempted"),
-            },
-        )
+    await persistence.complete_turn(
+        message_id=message_id,
+        response_text=response_text,
+        meta={
+            "mode": response.get("mode"),
+            "energy_level": response.get("energy_level"),
+            "should_assess": response.get("should_assess"),
+            "safety_flags": response.get("safety_flags"),
+            "module_id": response.get("module_id"),
+            "skill_attempted": response.get("skill_attempted"),
+        },
+    )
 
-        if response.get("should_assess") and response.get("skill_attempted"):
-            await persistence.create_assessment(
-                child_id=child_id,
-                session_id=session_id,
-                message_id=message_id,
-                skill_attempted=response.get("skill_attempted"),
-            )
-            await persistence.record_skill_attempt(
-                child_id=child_id,
-                skill_id=response.get("skill_attempted", {}).get("skill_id"),
-                confidence=float(response.get("skill_attempted", {}).get("confidence", 0.0) or 0.0),
-                evidence=response.get("skill_attempted", {}).get("context"),
-            )
+    if response.get("should_assess") and response.get("skill_attempted"):
+        await persistence.create_assessment(
+            child_id=child_id,
+            session_id=session_id,
+            message_id=message_id,
+            skill_attempted=response.get("skill_attempted"),
+        )
+        await persistence.record_skill_attempt(
+            child_id=child_id,
+            skill_id=response.get("skill_attempted", {}).get("skill_id"),
+            confidence=float(response.get("skill_attempted", {}).get("confidence", 0.0) or 0.0),
+            evidence=response.get("skill_attempted", {}).get("context"),
+        )
 
     # TTS
     audio_b64 = None

@@ -6,9 +6,9 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.db.mongo import get_db
 from app.schemas.auth_models import ChildSummary, CreateChildRequest
 from app.api.deps import get_current_parent, verify_child_ownership
+from app.services.persistence_service import PersistenceService
 from app.services.dependencies import get_persistence_service
 from app.logger import get_logger
 
@@ -21,22 +21,17 @@ router = APIRouter(prefix="/api/v1/children", tags=["children"])
 async def create_child(
     request: CreateChildRequest,
     parent: dict = Depends(get_current_parent),
+    persistence: PersistenceService = Depends(get_persistence_service),
 ) -> dict:
     """Create a child linked to the authenticated parent."""
-    db = get_db()
-    if db is None:
-        raise HTTPException(status_code=503, detail="MongoDB not configured")
-
-    persistence = get_persistence_service()
-
     # Check if child_id already exists
-    existing = await persistence.get_child(request.child_id) if persistence else None
+    existing = await persistence.get_child(request.child_id)
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="child_id already exists")
 
     # Atomic check and update using $addToSet on parent first.
     # If this succeeds, we have a 'reservation' for this child_id linked to this parent.
-    parent_update = await db.parents.update_one(
+    parent_update = await persistence.db.parents.update_one(
         {"parent_id": parent["parent_id"], "is_active": True},
         {"$addToSet": {"child_ids": request.child_id}, "$set": {"updated_at": datetime.utcnow()}}
     )
@@ -46,27 +41,26 @@ async def create_child(
 
     try:
         # Create child document via persistence service (idempotent)
-        if persistence:
-            await persistence.ensure_child(request.child_id)
-            await persistence.update_child(request.child_id, {
-                "parent_id": parent["parent_id"],
-                "name": request.name,
-                "age": request.age,
-                "interest_graph": {
-                    "core_obsessions": request.interests,
-                    "current_hooks": [],
-                    "entry_points": [],
-                },
-            })
+        await persistence.ensure_child(request.child_id)
+        await persistence.update_child(request.child_id, {
+            "parent_id": parent["parent_id"],
+            "name": request.name,
+            "age": request.age,
+            "interest_graph": {
+                "core_obsessions": request.interests,
+                "current_hooks": [],
+                "entry_points": [],
+            },
+        })
     except Exception:
         # Rollback: Remove the ID from parent's list and delete partial child doc
         logger.exception(f"Failed to create child {request.child_id}, rolling back.")
-        await db.parents.update_one(
+        await persistence.db.parents.update_one(
             {"parent_id": parent["parent_id"]},
             {"$pull": {"child_ids": request.child_id}}
         )
         # Attempt to delete the partially created child document (safety: only if it belongs to this parent)
-        await db.children.delete_one({
+        await persistence.db.children.delete_one({
             "child_id": request.child_id, 
             "parent_id": parent["parent_id"]
         })
@@ -79,17 +73,14 @@ async def create_child(
 @router.get("/", response_model=List[ChildSummary])
 async def list_children(
     parent: dict = Depends(get_current_parent),
+    persistence: PersistenceService = Depends(get_persistence_service),
 ) -> List[ChildSummary]:
     """List all children belonging to the authenticated parent."""
-    db = get_db()
-    if db is None:
-        raise HTTPException(status_code=503, detail="MongoDB not configured")
-
     child_ids = parent.get("child_ids", [])
     if not child_ids:
         return []
 
-    cursor = db.children.find({"child_id": {"$in": child_ids}})
+    cursor = persistence.db.children.find({"child_id": {"$in": child_ids}})
     docs = await cursor.to_list(length=100)
     results = []
     for doc in docs:
@@ -111,15 +102,12 @@ async def list_children(
 async def get_child(
     child_id: str,
     parent: dict = Depends(get_current_parent),
+    persistence: PersistenceService = Depends(get_persistence_service),
 ) -> ChildSummary:
     """Get a single child's details (ownership check)."""
     verify_child_ownership(parent, child_id)
 
-    db = get_db()
-    if db is None:
-        raise HTTPException(status_code=503, detail="MongoDB not configured")
-
-    doc = await db.children.find_one({"child_id": child_id})
+    doc = await persistence.get_child(child_id)
     if not doc:
         raise HTTPException(status_code=404, detail="Child not found")
 
