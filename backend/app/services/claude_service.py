@@ -65,7 +65,7 @@ class ClaudeService:
         
         # Build system prompt
         if system_prompt is None:
-            system_prompt = await self._build_system_prompt(child_profile, character_id)
+            system_prompt = await self.build_system_prompt(child_profile, character_id)
         
         # Pre-tool use safety check (simple for now)
         logger.debug(f"Running pre-message safety check for child_id: {child_id}")
@@ -201,7 +201,7 @@ class ClaudeService:
                 raise RuntimeError(data.get("message", "Conversation failed"))
         raise RuntimeError("No complete response received")
     
-    async def _build_system_prompt(
+    async def build_system_prompt(
         self, 
         child_profile: Optional[ChildProfile],
         character_id: Optional[str] = None
@@ -379,11 +379,12 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
         conversation_context: List[Dict[str, str]],
     ) -> Dict[str, Any]:
         """Run async assessment using assessment subagent.
-        
+
         This is a non-blocking assessment that evaluates skill demonstration.
+
+        Note: This is a placeholder that returns a mock response.
+        The actual assessment implementation is in AssessmentService.
         """
-        # TODO: Implement using assessment subagent SKILL.md
-        # For now, return mock assessment
         return {
             "skill_id": skill_id,
             "skill_name": skill_name,
@@ -392,7 +393,7 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
             "evidence": "Child showed understanding in conversation",
             "should_update_ledger": True
         }
-    
+
     async def route_to_module(
         self,
         child_profile: ChildProfile,
@@ -400,13 +401,14 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
         recent_topics: List[str],
     ) -> Optional[str]:
         """Use module router subagent to select prepared module.
-        
+
         Returns:
             Module ID if a good match is found, None for free conversation
+
+        Note: This is a placeholder. The actual implementation is in ModuleRouterService.
         """
-        # TODO: Implement using module_router subagent SKILL.md
         return None
-    
+
     async def inject_skill(
         self,
         current_message: str,
@@ -415,9 +417,10 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
         conversation_history: List[Dict[str, str]],
     ) -> str:
         """Use skill injector subagent to naturally inject a skill.
-        
+
         Returns:
             Modified message with skill naturally embedded
+
+        Note: This is a placeholder. The actual implementation is in SkillInjectorService.
         """
-        # TODO: Implement using skill_injector subagent SKILL.md
         return current_message

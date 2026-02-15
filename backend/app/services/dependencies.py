@@ -17,6 +17,8 @@ from app.services.safety_service import SafetyService
 from app.services.assessment_service import AssessmentService
 from app.services.learning_track_service import learning_track_service
 from app.services.academic_assessment_service import academic_assessment_service
+from app.services.module_router_service import ModuleRouterService
+from app.services.skill_injector_service import SkillInjectorService
 
 
 @lru_cache(maxsize=1)
@@ -27,7 +29,12 @@ def get_safety_service() -> SafetyService:
 @lru_cache(maxsize=1)
 def get_orchestration_service() -> OrchestrationService:
     settings = get_settings()
-    return build_orchestration_service(settings, get_safety_service())
+    return build_orchestration_service(
+        settings, 
+        get_safety_service(),
+        get_module_router_service(),
+        get_skill_injector_service()
+    )
 
 
 @lru_cache(maxsize=1)
@@ -72,3 +79,17 @@ def get_academic_assessment_service():
     if academic_assessment_service.db is None and db is not None:
         academic_assessment_service.db = db
     return academic_assessment_service
+
+
+@lru_cache(maxsize=1)
+def get_module_router_service() -> ModuleRouterService:
+    """Get module router service."""
+    settings = get_settings()
+    return ModuleRouterService(settings, get_claude_service())
+
+
+@lru_cache(maxsize=1)
+def get_skill_injector_service() -> SkillInjectorService:
+    """Get skill injector service."""
+    settings = get_settings()
+    return SkillInjectorService(settings, get_claude_service())

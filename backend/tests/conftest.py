@@ -2,14 +2,15 @@
 import os
 import pytest
 from unittest.mock import AsyncMock, MagicMock
-from fastapi.testclient import TestClient
-from app.main import app
 
 # Set up test environment variables BEFORE importing app modules
 os.environ.setdefault("JWT_SECRET", "test_jwt_secret_for_testing_only")
 os.environ.setdefault("MONGO_URI", "mongodb://localhost:27017")
 os.environ.setdefault("MONGO_DB", "idmo_test")
 os.environ.setdefault("MONGO_ENABLED", "true")
+
+from fastapi.testclient import TestClient
+from app.main import app
 
 
 @pytest.fixture
