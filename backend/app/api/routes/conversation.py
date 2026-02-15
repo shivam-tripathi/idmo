@@ -6,7 +6,7 @@ import hashlib
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
 
-from app.services.claude_service import ClaudeService
+from app.services.orchestration import OrchestrationService
 from app.schemas import (
     AgentResponse,
     ChildProfile,
@@ -18,7 +18,7 @@ from app.schemas import (
 )
 from app.db.mongo import get_db
 from app.services.dependencies import get_persistence_service
-from app.services.dependencies import get_claude_service as get_shared_claude_service
+from app.services.dependencies import get_orchestration_service as get_shared_orchestration_service
 from app.api.deps import get_current_parent, verify_child_ownership, verify_session_child
 from app.utils.mongo_docs import clean_mongo_doc, clean_mongo_docs
 from app.logger import get_logger
@@ -51,9 +51,9 @@ class ConversationHistoryResponse(BaseModel):
 
 
 # Dependency injection (to be configured in main.py)
-async def get_claude_service() -> ClaudeService:
-    """Get Claude service instance."""
-    return get_shared_claude_service()
+async def get_orchestration_service() -> OrchestrationService:
+    """Get orchestration service instance."""
+    return get_shared_orchestration_service()
 
 
 
@@ -61,7 +61,7 @@ async def get_claude_service() -> ClaudeService:
 async def send_message(
     request: MessageRequest,
     parent: dict = Depends(get_current_parent),
-    claude_service: ClaudeService = Depends(get_claude_service),
+    orchestration_service: OrchestrationService = Depends(get_orchestration_service),
 ) -> AgentResponse:
     """Send a message and get response (non-streaming)."""
     # Verify parent owns the child AND the session belongs to that child
@@ -110,7 +110,7 @@ async def send_message(
         # Get response (accumulate stream into single response)
         response_data = None
 
-        async for chunk in claude_service.stream_conversation(
+        async for chunk in orchestration_service.stream_conversation(
             child_id=request.child_id,
             user_message=request.message,
             conversation_history=conversation_history,

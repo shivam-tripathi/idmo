@@ -58,6 +58,7 @@ class Settings(BaseSettings):
     # Model Parameters
     max_tokens: int = 4096
     temperature: float = 0.7
+    orchestration_backend: str = "anthropic"
 
     # Logging
     log_level: str = "INFO"

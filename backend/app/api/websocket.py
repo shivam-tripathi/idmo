@@ -7,7 +7,7 @@ from typing import Dict, Optional
 from fastapi import WebSocket, WebSocketDisconnect
 from datetime import datetime
 
-from app.services.claude_service import ClaudeService
+from app.services.orchestration import OrchestrationService
 from app.services.safety_service import SafetyService
 from app.services.persistence_service import PersistenceService
 from app.schemas import ChildProfile
@@ -56,12 +56,12 @@ class ConversationWebSocketHandler:
     
     def __init__(
         self,
-        claude_service: ClaudeService,
+        orchestration_service: OrchestrationService,
         safety_service: SafetyService,
         connection_manager: ConnectionManager,
         persistence_service: Optional[PersistenceService] = None
     ):
-        self.claude_service = claude_service
+        self.orchestration_service = orchestration_service
         self.safety_service = safety_service
         self.connection_manager = connection_manager
         self.persistence_service = persistence_service
@@ -207,10 +207,10 @@ class ConversationWebSocketHandler:
             })
         
         # Stream response from Claude
-        logger.debug(f"Requesting stream from ClaudeService for session_id={session_id}, character_id={character_id}")
+        logger.debug(f"Requesting stream from OrchestrationService for session_id={session_id}, character_id={character_id}")
         chunk_count = 0
         first_token_marked = False
-        async for chunk in self.claude_service.stream_conversation(
+        async for chunk in self.orchestration_service.stream_conversation(
             child_id=child_id,
             user_message=user_message,
             conversation_history=conversation_history,

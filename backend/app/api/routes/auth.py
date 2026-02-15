@@ -1,5 +1,4 @@
 """Authentication API routes: register, login, refresh, me."""
-from __future__ import annotations
 
 import uuid
 import hashlib
@@ -93,7 +92,7 @@ async def register(payload: RegisterRequest, request: Request) -> TokenResponse:
 
     access_token = create_access_token(parent_id)
     refresh_token = create_refresh_token(parent_id)
-    
+
     await _store_refresh_token(db, parent_id, refresh_token)
 
     return TokenResponse(
@@ -112,7 +111,7 @@ async def login(payload: LoginRequest, request: Request) -> TokenResponse:
 
     email = payload.email.lower()
     parent = await db.parents.find_one({"email": email})
-    
+
     # Check if parent exists and has a password method linked
     hashed_pwd = parent.get("hashed_password") if parent else None
     if parent is None or hashed_pwd is None or not verify_password(payload.password, hashed_pwd):
@@ -128,7 +127,7 @@ async def login(payload: LoginRequest, request: Request) -> TokenResponse:
 
     access_token = create_access_token(parent["parent_id"], parent.get("is_admin", False))
     refresh_token = create_refresh_token(parent["parent_id"])
-    
+
     await _store_refresh_token(db, parent["parent_id"], refresh_token)
 
     return TokenResponse(
@@ -155,7 +154,7 @@ async def google_login(payload: GoogleLoginRequest, request: Request) -> TokenRe
 
     now = datetime.utcnow()
     parent = await db.parents.find_one({"email": email})
-    
+
     new_auth_method = {
         "method_type": "google",
         "provider_id": google_payload["sub"],
@@ -172,7 +171,7 @@ async def google_login(payload: GoogleLoginRequest, request: Request) -> TokenRe
         doc = {
             "parent_id": parent_id,
             "email": email,
-            "hashed_password": None, 
+            "hashed_password": None,
             "name": google_payload.get("name", email.split("@")[0]),
             "relationship": "parent",
             "preferred_language": "en",
@@ -191,7 +190,7 @@ async def google_login(payload: GoogleLoginRequest, request: Request) -> TokenRe
         # Check if Google is already linked
         existing_methods = parent.get("auth_methods", [])
         is_linked = any(m.get("method_type") == "google" for m in existing_methods)
-        
+
         if not is_linked:
             # Merge Google SSO into existing account
             await db.parents.update_one(
@@ -222,7 +221,7 @@ async def google_login(payload: GoogleLoginRequest, request: Request) -> TokenRe
 
     access_token = create_access_token(parent["parent_id"], parent.get("is_admin", False))
     refresh_token = create_refresh_token(parent["parent_id"])
-    
+
     await _store_refresh_token(db, parent["parent_id"], refresh_token)
 
     return TokenResponse(
@@ -263,10 +262,10 @@ async def refresh(payload: RefreshRequest) -> TokenResponse:
 
     # Token rotation: remove old token, create new pair
     await db.refresh_tokens.delete_one({"token_hash": token_hash})
-    
+
     access_token = create_access_token(parent["parent_id"], parent.get("is_admin", False))
     refresh_token = create_refresh_token(parent["parent_id"])
-    
+
     await _store_refresh_token(db, parent["parent_id"], refresh_token)
 
     return TokenResponse(
@@ -290,5 +289,5 @@ async def logout(payload: LogoutRequest) -> MessageResponse:
 
     token_hash = hashlib.sha256(payload.refresh_token.encode()).hexdigest()
     await db.refresh_tokens.delete_one({"token_hash": token_hash})
-    
+
     return MessageResponse(message="Logged out successfully")

@@ -12,7 +12,7 @@ from app.config import settings
 from app.limiter import limiter
 from app.api.routes import health, conversation, profile, admin, voice, auth, children
 from app.api.websocket import ConnectionManager, ConversationWebSocketHandler
-from app.services.claude_service import ClaudeService
+from app.services.orchestration import build_orchestration_service
 from app.services.safety_service import SafetyService
 from app.services.persistence_service import PersistenceService
 from app.services.character_service import character_service
@@ -79,7 +79,7 @@ async def startup_event():
 
     # Initialize services
     safety_service = SafetyService()
-    claude_service = ClaudeService(settings, safety_service)
+    orchestration_service = build_orchestration_service(settings, safety_service)
     db = await connect_mongo()
     persistence_service = PersistenceService(db) if db is not None else None
 
@@ -94,7 +94,7 @@ async def startup_event():
 
     # Initialize WebSocket handler
     ws_handler = ConversationWebSocketHandler(
-        claude_service=claude_service,
+        orchestration_service=orchestration_service,
         safety_service=safety_service,
         connection_manager=connection_manager,
         persistence_service=persistence_service,

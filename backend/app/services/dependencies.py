@@ -7,7 +7,10 @@ from fastapi import HTTPException, status
 
 from app.config import get_settings
 from app.db.mongo import get_db
-from app.services.claude_service import ClaudeService
+from app.services.orchestration import (
+    OrchestrationService,
+    build_orchestration_service,
+)
 from app.services.persistence_service import PersistenceService
 from app.services.safety_service import SafetyService
 
@@ -18,9 +21,14 @@ def get_safety_service() -> SafetyService:
 
 
 @lru_cache(maxsize=1)
-def get_claude_service() -> ClaudeService:
+def get_orchestration_service() -> OrchestrationService:
     settings = get_settings()
-    return ClaudeService(settings, get_safety_service())
+    return build_orchestration_service(settings, get_safety_service())
+
+
+@lru_cache(maxsize=1)
+def get_claude_service() -> OrchestrationService:
+    return get_orchestration_service()
 
 
 def get_persistence_service() -> PersistenceService:

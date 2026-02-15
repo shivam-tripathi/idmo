@@ -9,8 +9,8 @@ from app.config import get_settings
 from app.logger import get_logger
 from app.services.audio_factory import get_stt_service, get_tts_service
 from app.services.persistence_service import PersistenceService
-from app.services.claude_service import ClaudeService
-from app.services.dependencies import get_claude_service, get_persistence_service
+from app.services.orchestration import OrchestrationService
+from app.services.dependencies import get_orchestration_service, get_persistence_service
 from app.api.deps import get_current_parent, verify_session_child
 
 logger = get_logger(__name__)
@@ -25,7 +25,7 @@ async def voice_turn(
     audio: UploadFile = File(...),
     parent: dict = Depends(get_current_parent),
     persistence: PersistenceService = Depends(get_persistence_service),
-    claude_service: ClaudeService = Depends(get_claude_service),
+    orchestration_service: OrchestrationService = Depends(get_orchestration_service),
 ) -> dict:
     # Child-scoped: verify session belongs to child AND parent owns that child
     session_doc = await verify_session_child(session_id, parent, expected_child_id=child_id)
@@ -67,7 +67,7 @@ async def voice_turn(
 
     # Claude response
     history = await persistence.get_recent_conversation_history(session_id=session_id, limit=10)
-    response = await claude_service.get_conversation_response(
+    response = await orchestration_service.get_conversation_response(
         child_id=child_id,
         user_message=transcript,
         conversation_history=history,
