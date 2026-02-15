@@ -120,4 +120,7 @@ async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     await db.notifications.create_index([("parent_id", 1), ("sent_at", -1)])
     await db.notifications.create_index([("parent_id", 1), ("read_at", 1)])
 
+    # Notification Preferences: unique parent_id
+    await db.notification_preferences.create_index([("parent_id", 1)], unique=True)
+
     logger.info("Character seeding is managed externally")

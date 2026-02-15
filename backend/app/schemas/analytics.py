@@ -214,6 +214,7 @@ class UpcomingItem(BaseModel):
     title: str
     description: str
     estimated_date: Optional[date] = None
+    eta_sessions: Optional[int] = None
 
 
 class AttentionItem(BaseModel):
@@ -223,6 +224,7 @@ class AttentionItem(BaseModel):
     description: str
     severity: str = Field(..., description="low, medium, high")
     related_id: Optional[str] = None
+    action_url: Optional[str] = None
 
 
 class WeeklyStats(BaseModel):
@@ -237,13 +239,14 @@ class WeeklyStats(BaseModel):
 
 class DetailedBreakdown(BaseModel):
     """Detailed breakdown for weekly report."""
-    cognitive_skills: List[CognitiveSkillSummary]
-    academic_tracks: List[Dict[str, Any]]
-    session_summaries: List[SessionSummary]
+    sessions: List[SessionSummary] = Field(default_factory=list)
+    skill_breakdown: Dict[str, Any] = Field(default_factory=dict)
+    track_progress: Dict[str, Any] = Field(default_factory=dict)
 
 
 class WeeklyReport(BaseModel):
     """Complete weekly report."""
+    report_id: str
     child_id: str
     week: str = Field(..., description="ISO week format: 2025-W07")
     week_start: date
@@ -253,7 +256,7 @@ class WeeklyReport(BaseModel):
     whats_next: List[UpcomingItem] = Field(default_factory=list)
     needs_attention: List[AttentionItem] = Field(default_factory=list)
     detailed_breakdown: DetailedBreakdown
-    generated_at: datetime = Field(default_factory=datetime.utcnow)
+    export_url: Optional[str] = None
 
 
 # ── Session Continuity ─────────────────────────────────────────────
