@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../domain/entities/app_user.dart';
@@ -5,6 +6,7 @@ import '../../domain/entities/auth_token.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../../profile/domain/entities/child_profile.dart';
 import 'package:app/core/utils/logger.dart';
+import 'package:app/core/api/session_manager.dart';
 
 part 'auth_event.dart';
 part 'auth_state.dart';
@@ -12,8 +14,13 @@ part 'auth_bloc.freezed.dart';
 
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final AuthRepository authRepository;
+  final SessionManager sessionManager;
+  StreamSubscription<SessionEvent>? _sessionSubscription;
 
-  AuthBloc({required this.authRepository}) : super(const AuthState.initial()) {
+  AuthBloc({
+    required this.authRepository,
+    required this.sessionManager,
+  }) : super(const AuthState.initial()) {
     on<_AppStarted>(_onAppStarted);
     on<_Register>(_onRegister);
     on<_Login>(_onLogin);
@@ -22,6 +29,20 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<_OnboardChild>(_onOnboardChild);
     on<_ChildSelected>(_onChildSelected);
     on<_RefreshProfile>(_onRefreshProfile);
+
+    // Listen for session events (e.g., 401 Unauthorized)
+    _sessionSubscription = sessionManager.eventStream.listen((event) {
+      if (event == SessionEvent.expired) {
+        AppLogger.w('AuthBloc: Session expired event received, logging out');
+        add(const AuthEvent.logout());
+      }
+    });
+  }
+
+  @override
+  Future<void> close() {
+    _sessionSubscription?.cancel();
+    return super.close();
   }
 
   Future<void> _onAppStarted(_AppStarted event, Emitter<AuthState> emit) async {

@@ -7,6 +7,7 @@ import 'core/utils/logger.dart';
 // Core
 import 'core/api/api_client.dart';
 import 'core/api/websocket_client.dart';
+import 'core/api/session_manager.dart';
 import 'core/network/network_info.dart';
 import 'core/network/network_info_impl.dart';
 
@@ -87,11 +88,20 @@ Future<void> initDependencies() async {
 
   AppLogger.d('Registering core network services...');
   // Core - Network & API
+  sl.registerLazySingleton<SessionManager>(() => SessionManager());
+  
   sl.registerLazySingleton<AuthLocalDataSource>(
     () => AuthLocalDataSourceImpl(sharedPreferences: sl()),
   );
   
-  sl.registerLazySingleton<AuthInterceptor>(() => AuthInterceptor(localDataSource: sl()));
+  sl.registerLazySingleton<AuthInterceptor>(
+    () => AuthInterceptor(
+      localDataSource: sl(),
+      sessionManager: sl(),
+      getAuthRepository: () => sl<AuthRepository>(),
+      getDio: () => sl<ApiClient>().dio,
+    ),
+  );
 
   sl.registerLazySingleton<ApiClient>(() => ApiClient(authInterceptor: sl()));
   
@@ -204,7 +214,7 @@ Future<void> initDependencies() async {
       googleSignIn: sl(),
     ),
   );
-  sl.registerFactory(() => AuthBloc(authRepository: sl()));
+  sl.registerFactory(() => AuthBloc(authRepository: sl(), sessionManager: sl()));
 
   AppLogger.d('Registering Notifications feature...');
   // Notifications Feature

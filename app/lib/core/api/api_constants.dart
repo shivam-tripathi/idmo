@@ -39,6 +39,9 @@ class ApiConstants {
   static const String characterLibrary = '/api/v1/admin/characters';
   static String characterById(String characterId) => '$characterLibrary/$characterId';
   
+  // Auth endpoints
+  static const String authRefresh = '/api/v1/auth/refresh';
+  
   // Timeouts
   static const Duration connectTimeout = Duration(seconds: 30);
   static const Duration receiveTimeout = Duration(seconds: 30);
