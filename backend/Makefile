@@ -1,6 +1,6 @@
 # IDMO Backend Makefile
 
-.PHONY: setup install clean start dev help seed seed-characters seed-conversation seed-parent
+.PHONY: setup install clean start dev help test test-coverage seed seed-characters seed-conversation seed-parent
 
 # Default target
 help:
@@ -10,6 +10,8 @@ help:
 	@echo "  make clean    - Clear Python cache files"
 	@echo "  make start    - Start the server (production mode)"
 	@echo "  make dev      - Start the server with auto-reload (development mode)"
+	@echo "  make test     - Run all tests"
+	@echo "  make test-coverage - Run tests with coverage report"
 	@echo "  make seed     - Seed all demo collections into MongoDB"
 	@echo "  make seed-characters   - Seed only demo characters"
 	@echo "  make seed-conversation - Seed only demo child/session/turn data"
@@ -49,6 +51,17 @@ start: clean
 dev: clean
 	@echo "Starting IDMO Backend (development mode)..."
 	python3 -m app.main
+
+# Run all tests
+test:
+	@echo "Running tests..."
+	python3 -m pytest tests/ -v
+
+# Run tests with coverage report
+test-coverage:
+	@echo "Running tests with coverage..."
+	python3 -m pytest tests/ --cov=app --cov-report=html --cov-report=term --cov-fail-under=80 -v
+	@echo "Coverage report generated in htmlcov/index.html"
 
 # Kill any process on port 8000
 kill:
