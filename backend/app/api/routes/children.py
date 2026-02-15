@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import List
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
@@ -33,25 +34,43 @@ async def create_child(
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="child_id already exists")
 
-    # Create child document via persistence service
-    if persistence:
-        await persistence.ensure_child(request.child_id)
-        await persistence.update_child(request.child_id, {
-            "parent_id": parent["parent_id"],
-            "name": request.name,
-            "age": request.age,
-            "interest_graph": {
-                "core_obsessions": request.interests,
-                "current_hooks": [],
-                "entry_points": [],
-            },
-        })
-
-    # Link child to parent
-    await db.parents.update_one(
-        {"parent_id": parent["parent_id"]},
-        {"$addToSet": {"child_ids": request.child_id}},
+    # Atomic check and update using $addToSet on parent first.
+    # If this succeeds, we have a 'reservation' for this child_id linked to this parent.
+    parent_update = await db.parents.update_one(
+        {"parent_id": parent["parent_id"], "is_active": True},
+        {"$addToSet": {"child_ids": request.child_id}, "$set": {"updated_at": datetime.utcnow()}}
     )
+    
+    if parent_update.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Parent account not found or inactive")
+
+    try:
+        # Create child document via persistence service (idempotent)
+        if persistence:
+            await persistence.ensure_child(request.child_id)
+            await persistence.update_child(request.child_id, {
+                "parent_id": parent["parent_id"],
+                "name": request.name,
+                "age": request.age,
+                "interest_graph": {
+                    "core_obsessions": request.interests,
+                    "current_hooks": [],
+                    "entry_points": [],
+                },
+            })
+    except Exception:
+        # Rollback: Remove the ID from parent's list and delete partial child doc
+        logger.exception(f"Failed to create child {request.child_id}, rolling back.")
+        await db.parents.update_one(
+            {"parent_id": parent["parent_id"]},
+            {"$pull": {"child_ids": request.child_id}}
+        )
+        # Attempt to delete the partially created child document (safety: only if it belongs to this parent)
+        await db.children.delete_one({
+            "child_id": request.child_id, 
+            "parent_id": parent["parent_id"]
+        })
+        raise HTTPException(status_code=500, detail="Internal server error")
 
     logger.info(f"Created child {request.child_id} for parent {parent['parent_id']}")
     return {"child_id": request.child_id, "parent_id": parent["parent_id"]}

@@ -69,23 +69,43 @@ async def create_profile(
     if existing:
         raise HTTPException(status_code=409, detail="Profile already exists")
 
-    await persistence.ensure_child(request.child_id)
-    await persistence.update_child(request.child_id, {
-        "parent_id": parent["parent_id"],
-        "name": request.name,
-        "age": request.age,
-        "interest_graph": {
-            "core_obsessions": request.interests,
-            "current_hooks": [],
-            "entry_points": [],
-        }
-    })
-
-    # Link child to parent
-    await db.parents.update_one(
-        {"parent_id": parent["parent_id"]},
-        {"$addToSet": {"child_ids": request.child_id}},
+    # Atomic check and update using $addToSet on parent first.
+    # If this fails (e.g. parent inactive), we never create the child.
+    # If it succeeds, we have a 'reservation' for this child_id.
+    parent_update = await db.parents.update_one(
+        {"parent_id": parent["parent_id"], "is_active": True},
+        {"$addToSet": {"child_ids": request.child_id}, "$set": {"updated_at": datetime.utcnow()}}
     )
+    
+    if parent_update.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Parent account not found or inactive")
+
+    try:
+        # Now create/update the child profile idempotently
+        await persistence.ensure_child(request.child_id)
+        await persistence.update_child(request.child_id, {
+            "parent_id": parent["parent_id"],
+            "name": request.name,
+            "age": request.age,
+            "interest_graph": {
+                "core_obsessions": request.interests,
+                "current_hooks": [],
+                "entry_points": [],
+            }
+        })
+    except Exception:
+        # Rollback: Remove the ID from parent's list and delete partial child doc
+        logger.exception(f"Failed to create child profile for {request.child_id}, rolling back.")
+        await db.parents.update_one(
+            {"parent_id": parent["parent_id"]},
+            {"$pull": {"child_ids": request.child_id}}
+        )
+        # Attempt to delete the partially created child document (safety: only if it belongs to this parent)
+        await db.children.delete_one({
+            "child_id": request.child_id, 
+            "parent_id": parent["parent_id"]
+        })
+        raise HTTPException(status_code=500, detail="Internal server error")
 
     profile = ChildProfile(
         child_id=request.child_id,
