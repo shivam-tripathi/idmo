@@ -11,7 +11,7 @@ from app.schemas import AgentResponse, ChildProfile, SessionDocument, TurnsRespo
 from app.db.mongo import get_db
 from app.services.dependencies import get_persistence_service
 from app.services.dependencies import get_claude_service as get_shared_claude_service
-from app.api.deps import get_current_parent, verify_child_ownership
+from app.api.deps import get_current_parent, verify_child_ownership, verify_session_child
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -47,28 +47,6 @@ async def get_claude_service() -> ClaudeService:
     return get_shared_claude_service()
 
 
-# ── Helper: fetch session and verify ownership ──────────────────
-
-async def _get_session_and_verify(
-    session_id: str, parent: dict, *, expected_child_id: str | None = None,
-) -> dict:
-    """Load session doc, verify parent owns the child, return the doc.
-
-    If *expected_child_id* is provided the function also confirms the session
-    actually belongs to that child, closing the session/child mismatch vector.
-    """
-    db = get_db()
-    if db is None:
-        raise HTTPException(status_code=503, detail="MongoDB not configured")
-    persistence = get_persistence_service()
-    doc = await persistence.get_session(session_id)
-    if not doc:
-        raise HTTPException(status_code=404, detail="Session not found")
-    if expected_child_id is not None and doc["child_id"] != expected_child_id:
-        raise HTTPException(status_code=403, detail="Session does not belong to this child")
-    verify_child_ownership(parent, doc["child_id"])
-    return doc
-
 
 @router.post("/message", response_model=AgentResponse)
 async def send_message(
@@ -78,7 +56,7 @@ async def send_message(
 ) -> AgentResponse:
     """Send a message and get response (non-streaming)."""
     # Verify parent owns the child AND the session belongs to that child
-    await _get_session_and_verify(
+    await verify_session_child(
         request.session_id, parent, expected_child_id=request.child_id,
     )
 
@@ -155,7 +133,7 @@ async def get_conversation_history(
     parent: dict = Depends(get_current_parent),
 ) -> ConversationHistoryResponse:
     """Get conversation history for a session."""
-    await _get_session_and_verify(session_id, parent, expected_child_id=child_id)
+    await verify_session_child(session_id, parent, expected_child_id=child_id)
 
     logger.debug(f"Getting conversation history for session_id: {session_id}")
     db = get_db()
@@ -218,7 +196,7 @@ async def get_session(
     parent: dict = Depends(get_current_parent),
 ) -> SessionDocument:
     """Get session details."""
-    doc = await _get_session_and_verify(session_id, parent)
+    doc = await verify_session_child(session_id, parent)
     doc.pop("_id", None)
     return SessionDocument(**doc)
 
@@ -229,7 +207,7 @@ async def get_session_summary(
     parent: dict = Depends(get_current_parent),
 ) -> dict:
     """Get session summary (redacted)."""
-    doc = await _get_session_and_verify(session_id, parent)
+    doc = await verify_session_child(session_id, parent)
     return {
         "session_id": session_id,
         "summary": doc.get("summary"),
@@ -243,7 +221,7 @@ async def get_turns(
     parent: dict = Depends(get_current_parent),
 ) -> TurnsResponse:
     """Get turns for a session."""
-    await _get_session_and_verify(session_id, parent)
+    await verify_session_child(session_id, parent)
 
     db = get_db()
     if db is None:
@@ -317,7 +295,7 @@ async def list_session_assessments(
     parent: dict = Depends(get_current_parent),
 ) -> dict:
     """List assessments for a session."""
-    await _get_session_and_verify(session_id, parent)
+    await verify_session_child(session_id, parent)
 
     db = get_db()
     if db is None:
@@ -347,7 +325,7 @@ async def delete_session(
     parent: dict = Depends(get_current_parent),
 ) -> dict:
     """Delete a conversation session."""
-    await _get_session_and_verify(session_id, parent, expected_child_id=child_id)
+    await verify_session_child(session_id, parent, expected_child_id=child_id)
     # TODO: Implement database deletion
     return {
         "success": True,

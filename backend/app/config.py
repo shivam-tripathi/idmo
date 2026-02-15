@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     api_port: int = 8000
 
     # MongoDB Configuration
-    mongo_enabled: bool = False
+    mongo_enabled: bool = True
     mongo_uri: str = "mongodb://localhost:27017"
     mongo_db: str = "idmo"
 
@@ -83,6 +83,10 @@ class Settings(BaseSettings):
     def validate_jwt_secret(self) -> 'Settings':
         if not self.jwt_secret or self.jwt_secret == "change-me-in-production":
             raise ValueError("JWT_SECRET must be set to a strong value in .env")
+        if not self.mongo_enabled:
+            raise ValueError("MONGO must be enabled (mongo_enabled=true)")
+        if not self.mongo_uri or not self.mongo_db:
+            raise ValueError("MONGO_URI and MONGO_DB must be set")
         return self
 
 

@@ -9,7 +9,7 @@ from app.config import get_settings
 from app.logger import get_logger
 from app.services.audio_factory import get_stt_service, get_tts_service
 from app.services.dependencies import get_claude_service, get_persistence_service
-from app.api.deps import get_current_parent, verify_child_ownership
+from app.api.deps import get_current_parent, verify_session_child
 
 logger = get_logger(__name__)
 
@@ -23,7 +23,8 @@ async def voice_turn(
     audio: UploadFile = File(...),
     parent: dict = Depends(get_current_parent),
 ) -> dict:
-    verify_child_ownership(parent, child_id)
+    # Child-scoped: verify session belongs to child AND parent owns that child
+    session_doc = await verify_session_child(session_id, parent, expected_child_id=child_id)
 
     settings = get_settings()
 
@@ -35,17 +36,10 @@ async def voice_turn(
     message_id = str(uuid.uuid4())
 
     persistence = get_persistence_service()
-    character_id = None
+    character_id = session_doc.get("character_id") if session_doc else None
     if persistence is not None:
-        # Verify session actually belongs to the claimed child
-        session_doc = await persistence.get_session(session_id)
-        if session_doc and session_doc.get("child_id") != child_id:
-            raise HTTPException(status_code=403, detail="Session does not belong to this child")
-
         await persistence.ensure_child(child_id)
         await persistence.ensure_session(session_id, child_id, None)
-
-        character_id = session_doc.get("character_id") if session_doc else None
 
     # Transcribe
     try:
