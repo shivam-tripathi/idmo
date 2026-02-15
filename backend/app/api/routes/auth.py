@@ -18,6 +18,7 @@ from app.schemas.auth_models import (
     RegisterRequest,
     TokenResponse,
 )
+from app.schemas import MessageResponse
 from app.services.auth_service import (
     create_access_token,
     create_refresh_token,
@@ -280,8 +281,8 @@ async def me(parent: dict = Depends(get_current_parent)) -> ParentResponse:
     return ParentResponse(**parent)
 
 
-@router.post("/logout")
-async def logout(payload: LogoutRequest) -> dict:
+@router.post("/logout", response_model=MessageResponse)
+async def logout(payload: LogoutRequest) -> MessageResponse:
     """Revoke a refresh token."""
     db = get_db()
     if db is None:
@@ -290,4 +291,4 @@ async def logout(payload: LogoutRequest) -> dict:
     token_hash = hashlib.sha256(payload.refresh_token.encode()).hexdigest()
     await db.refresh_tokens.delete_one({"token_hash": token_hash})
     
-    return {"success": True, "message": "Logged out successfully"}
+    return MessageResponse(message="Logged out successfully")

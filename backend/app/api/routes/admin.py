@@ -2,6 +2,7 @@ from typing import List
 from fastapi import APIRouter, HTTPException, Depends
 
 from app.schemas.character import Character, CharacterCreate, CharacterUpdate
+from app.schemas import SuccessResponse
 from app.services.character_service import character_service
 from app.api.deps import require_admin, get_current_parent
 from app.logger import get_logger
@@ -43,12 +44,12 @@ async def update_character(
         return char
     raise HTTPException(status_code=404, detail="Character not found")
 
-@router.delete("/characters/{char_id}")
+@router.delete("/characters/{char_id}", response_model=SuccessResponse)
 async def delete_character(
     char_id: str,
     admin: dict = Depends(require_admin),
-):
+) -> SuccessResponse:
     """Delete a character (admin only)."""
     if await character_service.delete(char_id):
-        return {"success": True}
+        return SuccessResponse()
     raise HTTPException(status_code=404, detail="Character not found")

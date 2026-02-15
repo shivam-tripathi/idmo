@@ -112,7 +112,7 @@ class ChildProfile(BaseModel):
     """Child profile data structure."""
     child_id: str
     name: str = "Explorer"
-    age: int = Field(..., ge=6, le=10, description="Child age must be 6-10")
+    age: int = Field(..., ge=4, le=14, description="Child age must be 4-14")
     interests: List[str] = Field(default_factory=list, description="Current interests")
     skill_ledger: Dict[str, Any] = Field(
         default_factory=dict,

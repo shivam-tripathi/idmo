@@ -6,7 +6,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.schemas.auth_models import ChildSummary, CreateChildRequest
+from app.schemas.auth_models import ChildSummary, CreateChildRequest, ChildCreateResponse
 from app.api.deps import get_current_parent, verify_child_ownership
 from app.services.persistence_service import PersistenceService
 from app.services.dependencies import get_persistence_service
@@ -17,12 +17,12 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/api/v1/children", tags=["children"])
 
 
-@router.post("/", status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=ChildCreateResponse, status_code=status.HTTP_201_CREATED)
 async def create_child(
     request: CreateChildRequest,
     parent: dict = Depends(get_current_parent),
     persistence: PersistenceService = Depends(get_persistence_service),
-) -> dict:
+) -> ChildCreateResponse:
     """Create a child linked to the authenticated parent."""
     # Check if child_id already exists
     existing = await persistence.get_child(request.child_id)
@@ -67,7 +67,7 @@ async def create_child(
         raise HTTPException(status_code=500, detail="Internal server error")
 
     logger.info(f"Created child {request.child_id} for parent {parent['parent_id']}")
-    return {"child_id": request.child_id, "parent_id": parent["parent_id"]}
+    return ChildCreateResponse(child_id=request.child_id, parent_id=parent["parent_id"])
 
 
 @router.get("/", response_model=List[ChildSummary])

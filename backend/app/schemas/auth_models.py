@@ -86,6 +86,11 @@ class ChildSummary(BaseModel):
     created_at: Optional[datetime] = None
 
 
+class ChildCreateResponse(BaseModel):
+    child_id: str
+    parent_id: str
+
+
 # ── DB document model ───────────────────────────────────────────
 
 class AuthMethod(BaseModel):

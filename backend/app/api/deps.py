@@ -23,6 +23,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.db.mongo import get_db
 from app.services.auth_service import decode_token
+from app.utils.mongo_docs import clean_mongo_doc
 
 _bearer_scheme = HTTPBearer()
 
@@ -51,7 +52,7 @@ async def get_current_parent(
             detail="Parent account not found or inactive",
         )
 
-    parent.pop("_id", None)
+    parent = clean_mongo_doc(parent)
     parent.pop("hashed_password", None)
     return parent
 
@@ -84,7 +85,7 @@ async def get_current_parent_ws(
             detail="Parent account not found or inactive",
         )
 
-    parent.pop("_id", None)
+    parent = clean_mongo_doc(parent)
     parent.pop("hashed_password", None)
     return parent
 

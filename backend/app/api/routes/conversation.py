@@ -7,11 +7,20 @@ from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
 
 from app.services.claude_service import ClaudeService
-from app.schemas import AgentResponse, ChildProfile, SessionDocument, TurnsResponse, TurnDocument, AssessmentDocument
+from app.schemas import (
+    AgentResponse,
+    ChildProfile,
+    SessionDocument,
+    TurnsResponse,
+    TurnDocument,
+    AssessmentDocument,
+    MessageResponse,
+)
 from app.db.mongo import get_db
 from app.services.dependencies import get_persistence_service
 from app.services.dependencies import get_claude_service as get_shared_claude_service
 from app.api.deps import get_current_parent, verify_child_ownership, verify_session_child
+from app.utils.mongo_docs import clean_mongo_doc, clean_mongo_docs
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -82,8 +91,21 @@ async def send_message(
             session_doc = await persistence.get_session(request.session_id)
             character_id = session_doc.get("character_id") if session_doc else None
 
-        # TODO: Load child profile from database
         child_profile = None
+        if db is not None:
+            child_doc = await persistence.get_child(request.child_id)
+            if child_doc:
+                interests = child_doc.get("interest_graph", {}).get("core_obsessions", [])
+                skill_ledger = child_doc.get("skill_ledger", {})
+                child_profile = ChildProfile(
+                    child_id=request.child_id,
+                    age=child_doc.get("age") or 8,
+                    interests=interests,
+                    skill_ledger=skill_ledger,
+                    relationships={},
+                    active_skills=skill_ledger.get("active_skills", []),
+                    energy_history=[],
+                )
 
         # Get response (accumulate stream into single response)
         response_data = None
@@ -197,8 +219,7 @@ async def get_session(
 ) -> SessionDocument:
     """Get session details."""
     doc = await verify_session_child(session_id, parent)
-    doc.pop("_id", None)
-    return SessionDocument(**doc)
+    return SessionDocument(**clean_mongo_doc(doc))
 
 
 @router.get("/session/{session_id}/summary")
@@ -228,10 +249,7 @@ async def get_turns(
         raise HTTPException(status_code=503, detail="MongoDB not configured")
     persistence = get_persistence_service()
     turns = await persistence.list_turns(session_id=session_id, limit=limit)
-    cleaned = []
-    for turn in turns:
-        turn.pop("_id", None)
-        cleaned.append(TurnDocument(**turn))
+    cleaned = [TurnDocument(**turn) for turn in clean_mongo_docs(turns)]
     return TurnsResponse(session_id=session_id, turns=cleaned)
 
 
@@ -249,9 +267,7 @@ async def list_sessions(
         raise HTTPException(status_code=503, detail="MongoDB not configured")
     persistence = get_persistence_service()
     sessions = await persistence.list_sessions_for_child(child_id, limit=limit)
-    for session in sessions:
-        session.pop("_id", None)
-    return {"child_id": child_id, "sessions": sessions}
+    return {"child_id": child_id, "sessions": clean_mongo_docs(sessions)}
 
 
 @router.get("/child/{child_id}/assessments")
@@ -279,10 +295,7 @@ async def list_assessments(
 
     cursor = db.assessments.find(query).sort("created_at", -1).limit(limit)
     docs = await cursor.to_list(length=limit)
-    cleaned = []
-    for doc in docs:
-        doc.pop("_id", None)
-        cleaned.append(AssessmentDocument(**doc))
+    cleaned = [AssessmentDocument(**doc) for doc in clean_mongo_docs(docs)]
     return {"child_id": child_id, "assessments": cleaned, "next_before": cleaned[-1].created_at if cleaned else None}
 
 
@@ -311,23 +324,22 @@ async def list_session_assessments(
 
     cursor = db.assessments.find(query).sort("created_at", -1).limit(limit)
     docs = await cursor.to_list(length=limit)
-    cleaned = []
-    for doc in docs:
-        doc.pop("_id", None)
-        cleaned.append(AssessmentDocument(**doc))
+    cleaned = [AssessmentDocument(**doc) for doc in clean_mongo_docs(docs)]
     return {"session_id": session_id, "assessments": cleaned, "next_before": cleaned[-1].created_at if cleaned else None}
 
 
-@router.delete("/session/{session_id}")
+@router.delete("/session/{session_id}", response_model=MessageResponse)
 async def delete_session(
     session_id: str,
     child_id: str,
     parent: dict = Depends(get_current_parent),
-) -> dict:
+) -> MessageResponse:
     """Delete a conversation session."""
     await verify_session_child(session_id, parent, expected_child_id=child_id)
-    # TODO: Implement database deletion
-    return {
-        "success": True,
-        "message": f"Session {session_id} deleted"
-    }
+    db = get_db()
+    if db is None:
+        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    await db.sessions.delete_one({"session_id": session_id, "child_id": child_id})
+    await db.turns.delete_many({"session_id": session_id, "child_id": child_id})
+    await db.assessments.delete_many({"session_id": session_id, "child_id": child_id})
+    return MessageResponse(message=f"Session {session_id} deleted")

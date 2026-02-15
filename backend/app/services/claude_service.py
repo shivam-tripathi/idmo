@@ -35,8 +35,8 @@ class ClaudeService:
             logger.info(f"☁️  Initializing ClaudeService with Anthropic API")
         
         self.client = AsyncAnthropic(**client_kwargs)
-        self.max_tokens = 1024
-        self.temperature = 0.7
+        self.max_tokens = settings.max_tokens
+        self.temperature = settings.temperature
         
     async def stream_conversation(
         self,

@@ -5,10 +5,11 @@ from fastapi import APIRouter, HTTPException, Query, Depends
 from pydantic import BaseModel, Field
 from datetime import datetime
 
-from app.schemas import ChildProfile, SkillLedgerEntry, ChildDocument
+from app.schemas import ChildProfile, SkillLedgerEntry, ChildDocument, MessageResponse
 from app.services.persistence_service import PersistenceService
 from app.api.deps import get_current_parent, verify_child_ownership
 from app.services.dependencies import get_persistence_service
+from app.utils.mongo_docs import clean_mongo_doc
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -21,7 +22,7 @@ class CreateProfileRequest(BaseModel):
     """Request to create child profile."""
     child_id: str
     name: str = "Explorer"
-    age: int = Field(..., ge=6, le=10)
+    age: int = Field(..., ge=4, le=14)
     interests: List[str] = Field(default_factory=list)
 
 
@@ -37,6 +38,17 @@ class SkillLedgerResponse(BaseModel):
     skill_ledger: dict
     total_skills: int
     average_level: float
+
+
+class UpdateInterestsResponse(MessageResponse):
+    child_id: str
+    interests: List[str]
+
+
+class UpdateSkillResponse(MessageResponse):
+    child_id: str
+    skill_id: str
+    new_level: int
 
 
 class MemoryPolicyRequest(BaseModel):
@@ -131,17 +143,16 @@ async def get_profile(
     doc = await persistence.get_child(child_id)
     if not doc:
         raise HTTPException(status_code=404, detail="Profile not found")
-    doc.pop("_id", None)
-    return ChildDocument(**doc)
+    return ChildDocument(**clean_mongo_doc(doc))
 
 
-@router.put("/{child_id}/interests")
+@router.put("/{child_id}/interests", response_model=UpdateInterestsResponse)
 async def update_interests(
     child_id: str,
     request: UpdateInterestsRequest,
     parent: dict = Depends(get_current_parent),
     persistence: PersistenceService = Depends(get_persistence_service),
-) -> dict:
+) -> UpdateInterestsResponse:
     """Update child's interests."""
     verify_child_ownership(parent, child_id)
 
@@ -151,11 +162,11 @@ async def update_interests(
     })
     if not updated:
         raise HTTPException(status_code=404, detail="Profile not found")
-    return {
-        "success": True,
-        "child_id": child_id,
-        "interests": request.interests
-    }
+    return UpdateInterestsResponse(
+        message=f"Interests updated for {child_id}",
+        child_id=child_id,
+        interests=request.interests,
+    )
 
 
 @router.get("/{child_id}/skills", response_model=SkillLedgerResponse)
@@ -179,23 +190,30 @@ async def get_skill_ledger(
     )
 
 
-@router.post("/{child_id}/skills/{skill_id}")
+@router.post("/{child_id}/skills/{skill_id}", response_model=UpdateSkillResponse)
 async def update_skill(
     child_id: str,
     skill_id: str,
     level: int = Query(..., ge=1, le=10),
     evidence: str = Query(default=""),
     parent: dict = Depends(get_current_parent),
-) -> dict:
+    persistence: PersistenceService = Depends(get_persistence_service),
+) -> UpdateSkillResponse:
     """Manually update a skill level (for testing/admin)."""
     verify_child_ownership(parent, child_id)
-    # TODO: Load profile, update skill ledger, save
-    return {
-        "success": True,
-        "child_id": child_id,
-        "skill_id": skill_id,
-        "new_level": level
-    }
+    confidence = max(0.0, min(1.0, level / 10.0))
+    await persistence.record_skill_attempt(
+        child_id=child_id,
+        skill_id=skill_id,
+        confidence=confidence,
+        evidence=evidence,
+    )
+    return UpdateSkillResponse(
+        message=f"Updated {skill_id} for {child_id} to level {level}",
+        child_id=child_id,
+        skill_id=skill_id,
+        new_level=level,
+    )
 
 
 @router.get("/{child_id}/memory", response_model=MemoryPolicyResponse)
@@ -248,14 +266,13 @@ async def update_memory_policy(
 async def delete_profile(
     child_id: str,
     parent: dict = Depends(get_current_parent),
-) -> dict:
+    persistence: PersistenceService = Depends(get_persistence_service),
+) -> MessageResponse:
     """Delete child profile and all associated data."""
     verify_child_ownership(parent, child_id)
 
-    db = get_db()
-    if db is None:
-        raise HTTPException(status_code=503, detail="MongoDB not configured")
     child_id_str = str(child_id)
+    db = persistence.db
     await db.children.delete_one({"child_id": child_id_str})
     await db.sessions.delete_many({"child_id": child_id_str})
     await db.turns.delete_many({"child_id": child_id_str})
@@ -266,7 +283,4 @@ async def delete_profile(
         {"$pull": {"child_ids": child_id_str}},
     )
 
-    return {
-        "success": True,
-        "message": f"Profile {child_id} deleted"
-    }
+    return MessageResponse(message=f"Profile {child_id} deleted")

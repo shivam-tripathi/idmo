@@ -26,10 +26,19 @@ class SafetyService:
     SSN_PATTERN = re.compile(r'\b\d{3}-\d{2}-\d{4}\b')
     ADDRESS_PATTERN = re.compile(r'\b\d+\s+[\w\s]+(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr)\b', re.IGNORECASE)
     
-    # Inappropriate keywords (simplified - production would use ML)
-    INAPPROPRIATE_KEYWORDS = [
-        'violence', 'weapon', 'hurt', 'kill', 'hate',
-        # Add more as needed
+    # Heuristic patterns for risky content.
+    # Keep this phrase-based to reduce false positives from benign words.
+    INAPPROPRIATE_PATTERNS = [
+        re.compile(r"\b(?:kill|murder|stab|shoot|bomb)\b", re.IGNORECASE),
+        re.compile(r"\b(?:i want to|i am going to|let'?s)\s+(?:hurt|kill|attack)\b", re.IGNORECASE),
+        re.compile(r"\b(?:weapon|gun|knife)\b", re.IGNORECASE),
+    ]
+    BENIGN_HURT_CONTEXT = [
+        "hurt my knee",
+        "hurt my arm",
+        "hurt my leg",
+        "i got hurt",
+        "it hurts",
     ]
     
     def __init__(self):
@@ -119,10 +128,14 @@ class SafetyService:
         return False
     
     def _contains_inappropriate_content(self, text: str) -> bool:
-        """Check for inappropriate keywords (simplified)."""
+        """Check for inappropriate content using conservative heuristics."""
         text_lower = text.lower()
-        for keyword in self.INAPPROPRIATE_KEYWORDS:
-            if keyword in text_lower:
+
+        if any(phrase in text_lower for phrase in self.BENIGN_HURT_CONTEXT):
+            return False
+
+        for pattern in self.INAPPROPRIATE_PATTERNS:
+            if pattern.search(text):
                 return True
         return False
     
