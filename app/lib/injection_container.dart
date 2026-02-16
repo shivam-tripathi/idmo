@@ -5,11 +5,11 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'core/utils/logger.dart';
 
 // Core
-import 'core/api/api_client.dart';
-import 'core/api/websocket_client.dart';
-import 'core/api/session_manager.dart';
-import 'core/network/network_info.dart';
-import 'core/network/network_info_impl.dart';
+import 'package:app/core/api/api_client.dart';
+import 'package:app/core/api/websocket_client.dart';
+import 'package:app/core/api/session_manager.dart';
+import 'package:app/core/network/network_info.dart';
+import 'package:app/core/network/network_info_impl.dart';
 
 // Conversation
 import 'features/conversation/data/datasources/conversation_local_data_source.dart';
@@ -49,12 +49,15 @@ import 'core/storage/audio_storage_service.dart';
 import 'core/storage/local_audio_storage_service.dart';
 
 // Auth
-import 'features/auth/data/datasources/auth_local_data_source.dart';
-import 'features/auth/data/datasources/auth_remote_data_source.dart';
-import 'features/auth/data/repositories/auth_repository_impl.dart';
-import 'features/auth/domain/repositories/auth_repository.dart';
-import 'features/auth/presentation/bloc/auth_bloc.dart';
-import 'core/api/auth_interceptor.dart';
+import 'package:app/features/auth/data/datasources/auth_local_data_source.dart';
+import 'package:app/features/auth/data/datasources/auth_remote_data_source.dart';
+import 'package:app/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:app/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:app/features/auth/domain/repositories/auth_refresh_repository.dart';
+import 'package:app/features/auth/data/repositories/auth_refresh_repository_impl.dart';
+import 'package:app/features/auth/domain/usecases/refresh_token.dart';
+import 'package:app/core/api/auth_interceptor.dart';
 
 // Notifications
 import 'features/notifications/data/datasources/notifications_remote_data_source.dart';
@@ -94,14 +97,7 @@ Future<void> initDependencies() async {
     () => AuthLocalDataSourceImpl(sharedPreferences: sl()),
   );
   
-  sl.registerLazySingleton<AuthInterceptor>(
-    () => AuthInterceptor(
-      localDataSource: sl(),
-      sessionManager: sl(),
-      getAuthRepository: () => sl<AuthRepository>(),
-      getDio: () => sl<ApiClient>().dio,
-    ),
-  );
+  sl.registerLazySingleton<AuthInterceptor>(() => AuthInterceptor());
 
   sl.registerLazySingleton<ApiClient>(() => ApiClient(authInterceptor: sl()));
   
@@ -203,6 +199,12 @@ Future<void> initDependencies() async {
       ));
 
   AppLogger.d('Registering Auth feature...');
+  sl.registerLazySingleton<AuthRefreshRepository>(
+    () => AuthRefreshRepositoryImpl(localDataSource: sl()),
+  );
+  sl.registerLazySingleton(
+    () => RefreshToken(refreshRepository: sl()),
+  );
   sl.registerLazySingleton<AuthRemoteDataSource>(
     () => AuthRemoteDataSourceImpl(apiClient: sl()),
   );

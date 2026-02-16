@@ -2,36 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../widgets/objective_list_item.dart';
 import '../widgets/progress_bar_widget.dart';
-
-// Placeholder models for track objectives
-class TrackObjective {
-  final String id;
-  final String title;
-  final String status;
-  final int attempts;
-  final int correctCount;
-  final bool isCurrent;
-  final List<String> misconceptionIds;
-
-  const TrackObjective({
-    required this.id,
-    required this.title,
-    required this.status,
-    required this.attempts,
-    required this.correctCount,
-    required this.isCurrent,
-    required this.misconceptionIds,
-  });
-}
+import '../providers/analytics_provider.dart';
+import '../../domain/entities/track_assignment.dart';
+import '../../../../core/theme/brand_theme.dart';
 
 class TrackDetailScreen extends ConsumerStatefulWidget {
   final String childId;
-  final String trackId;
+  final String assignmentId;
 
   const TrackDetailScreen({
     super.key,
     required this.childId,
-    required this.trackId,
+    required this.assignmentId,
   });
 
   @override
@@ -42,75 +24,70 @@ class _TrackDetailScreenState extends ConsumerState<TrackDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final detailAsync = ref.watch(
+      trackAssignmentDetailProvider(
+        TrackAssignmentDetailParams(
+          childId: widget.childId,
+          assignmentId: widget.assignmentId,
+        ),
+      ),
+    );
 
     return Scaffold(
+      backgroundColor: theme.colorScheme.background,
       appBar: AppBar(
-        title: const Text('Track Detail'),
+        title: const Text('Track Details'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
             onPressed: () {
-              // Refresh data
+              ref.invalidate(
+                trackAssignmentDetailProvider(
+                  TrackAssignmentDetailParams(
+                    childId: widget.childId,
+                    assignmentId: widget.assignmentId,
+                  ),
+                ),
+              );
             },
           ),
         ],
       ),
-      body: _buildContent(context),
+      body: detailAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Center(child: Text(error.toString())),
+        data: (detail) => _buildContent(context, detail),
+      ),
     );
   }
 
-  Widget _buildContent(BuildContext context) {
+  Widget _buildContent(BuildContext context, TrackAssignment detail) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    // Sample objectives for demonstration
-    final objectives = [
-      const TrackObjective(
-        id: '1',
-        title: 'Understanding Place Value',
-        status: 'completed',
-        attempts: 15,
-        correctCount: 13,
-        isCurrent: false,
-        misconceptionIds: [],
-      ),
-      const TrackObjective(
-        id: '2',
-        title: 'Addition with Regrouping',
-        status: 'in_progress',
-        attempts: 8,
-        correctCount: 5,
-        isCurrent: true,
-        misconceptionIds: ['m1', 'm2'],
-      ),
-      const TrackObjective(
-        id: '3',
-        title: 'Subtraction Basics',
-        status: 'pending',
-        attempts: 0,
-        correctCount: 0,
-        isCurrent: false,
-        misconceptionIds: [],
-      ),
-    ];
 
     return RefreshIndicator(
       onRefresh: () async {
-        // Refresh logic
+        ref.invalidate(
+          trackAssignmentDetailProvider(
+            TrackAssignmentDetailParams(
+              childId: widget.childId,
+              assignmentId: widget.assignmentId,
+            ),
+          ),
+        );
       },
       child: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.all(16.0),
+              padding: const EdgeInsets.all(20.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildHeader(theme),
+                  _buildHeader(theme, detail),
                   const SizedBox(height: 24),
-                  _buildOverallProgress(objectives, theme),
-                  const SizedBox(height: 24),
-                  _buildObjectivesSection(objectives, theme),
+                  _buildOverallProgress(detail, theme),
+                  const SizedBox(height: 32),
+                  _buildObjectivesSection(detail.objectiveProgress, detail.currentObjectiveId, theme),
                 ],
               ),
             ),
@@ -120,46 +97,45 @@ class _TrackDetailScreenState extends ConsumerState<TrackDetailScreen> {
     );
   }
 
-  Widget _buildHeader(ThemeData theme) {
-    final colorScheme = theme.colorScheme;
-
+  Widget _buildHeader(ThemeData theme, TrackAssignment detail) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Mathematics - Grade 3',
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w700,
+          detail.title,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: const Color(0xFF2D3436),
           ),
         ),
         const SizedBox(height: 8),
         Text(
-          'Core mathematical concepts for third grade',
+          detail.description,
           style: theme.textTheme.bodyLarge?.copyWith(
-            color: colorScheme.onSurfaceVariant,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(8),
+            color: BrandTheme.primaryPurple.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.school,
+              const Icon(
+                Icons.flag_rounded,
                 size: 16,
-                color: colorScheme.onPrimaryContainer,
+                color: BrandTheme.primaryPurple,
               ),
               const SizedBox(width: 6),
               Text(
-                'Active Track',
+                detail.status.toUpperCase(),
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: colorScheme.onPrimaryContainer,
-                  fontWeight: FontWeight.w600,
+                  color: BrandTheme.primaryPurple,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ],
@@ -169,73 +145,55 @@ class _TrackDetailScreenState extends ConsumerState<TrackDetailScreen> {
     );
   }
 
-  Widget _buildOverallProgress(
-      List<TrackObjective> objectives, ThemeData theme) {
-    final colorScheme = theme.colorScheme;
-    final completed =
-        objectives.where((o) => o.status == 'completed').length;
-    final total = objectives.length;
-    final progress = total > 0 ? completed / total : 0.0;
-
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+  Widget _buildOverallProgress(TrackAssignment detail, ThemeData theme) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(BrandTheme.cornerRadiusLarge),
+        boxShadow: BrandTheme.softShadow,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Overall Progress',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w600,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Journey Progress',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 20),
+          ProgressBarWidget(
+            progress: detail.completionPercentage / 100,
+            label: 'Completion',
+            sublabel: '${detail.completedObjectives} of ${detail.totalObjectives} lessons finished',
+            height: 14,
+          ),
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: _buildStatCard(
+                  icon: Icons.stars_rounded,
+                  label: '${detail.masteredObjectives}',
+                  subtitle: 'Mastered',
+                  color: BrandTheme.accentYellow,
+                  theme: theme,
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            ProgressBarWidget(
-              progress: progress,
-              label: 'Track Completion',
-              sublabel: '$completed of $total objectives completed',
-              height: 12,
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildStatCard(
-                    icon: Icons.check_circle,
-                    label: '$completed',
-                    subtitle: 'Completed',
-                    color: colorScheme.primary,
-                    theme: theme,
-                  ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildStatCard(
+                  icon: Icons.check_circle_rounded,
+                  label: '${detail.completedObjectives}',
+                  subtitle: 'Completed',
+                  color: BrandTheme.mintGreen,
+                  theme: theme,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildStatCard(
-                    icon: Icons.play_circle,
-                    label: '${objectives.where((o) => o.status == 'in_progress').length}',
-                    subtitle: 'In Progress',
-                    color: colorScheme.tertiary,
-                    theme: theme,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildStatCard(
-                    icon: Icons.pending,
-                    label: '${objectives.where((o) => o.status == 'pending').length}',
-                    subtitle: 'Pending',
-                    color: colorScheme.onSurfaceVariant,
-                    theme: theme,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -248,26 +206,27 @@ class _TrackDetailScreenState extends ConsumerState<TrackDetailScreen> {
     required ThemeData theme,
   }) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(BrandTheme.cornerRadiusMedium),
       ),
       child: Column(
         children: [
-          Icon(icon, color: color, size: 24),
-          const SizedBox(height: 4),
+          Icon(icon, color: color, size: 28),
+          const SizedBox(height: 8),
           Text(
             label,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: color,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF2D3436),
             ),
           ),
           Text(
             subtitle,
             style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+              color: const Color(0xFF636E72),
+              fontWeight: FontWeight.w500,
             ),
             textAlign: TextAlign.center,
           ),
@@ -277,21 +236,14 @@ class _TrackDetailScreenState extends ConsumerState<TrackDetailScreen> {
   }
 
   Widget _buildObjectivesSection(
-      List<TrackObjective> objectives, ThemeData theme) {
+      List<TrackObjectiveProgress> objectives, String? currentId, ThemeData theme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Learning Objectives',
+          'Learning Map',
           style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '${objectives.length} objectives in this track',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.bold,
           ),
         ),
         const SizedBox(height: 16),
@@ -299,15 +251,12 @@ class _TrackDetailScreenState extends ConsumerState<TrackDetailScreen> {
           (objective) => Padding(
             padding: const EdgeInsets.only(bottom: 12.0),
             child: ObjectiveListItem(
-              title: objective.title,
-              status: objective.status,
+              title: 'Objective: ${objective.objectiveId}',
+              status: _normalizeStatus(objective.status),
               attempts: objective.attempts,
-              correctCount: objective.correctCount,
-              isCurrent: objective.isCurrent,
-              misconceptionIds: objective.misconceptionIds.isNotEmpty
-                  ? objective.misconceptionIds
-                  : null,
-              onTap: () => _showObjectiveDetail(objective),
+              correctCount: objective.correctAttempts,
+              isCurrent: objective.objectiveId == currentId,
+              onTap: () => _showObjectiveDetail(objective, objective.objectiveId == currentId),
             ),
           ),
         ),
@@ -315,197 +264,62 @@ class _TrackDetailScreenState extends ConsumerState<TrackDetailScreen> {
     );
   }
 
-  void _showObjectiveDetail(TrackObjective objective) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+  String _normalizeStatus(String status) {
+    if (status == 'mastered' || status == 'practiced') return 'completed';
+    return status;
+  }
 
+  void _showObjectiveDetail(TrackObjectiveProgress objective, bool isCurrent) {
+    // Keep original detail sheet but with BrandTheme
+    final theme = Theme.of(context);
+    
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.6,
-        minChildSize: 0.3,
-        maxChildSize: 0.9,
-        expand: false,
-        builder: (context, scrollController) => Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: ListView(
-            controller: scrollController,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: colorScheme.onSurfaceVariant.withOpacity(0.4),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+        ),
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
               ),
-              const SizedBox(height: 24),
-              Text(
-                objective.title,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _getStatusColor(objective.status, colorScheme)
-                          .withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      objective.status.toUpperCase(),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: _getStatusColor(objective.status, colorScheme),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  if (objective.isCurrent) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'CURRENT',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onPrimaryContainer,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 24),
-              _buildDetailRow(
-                icon: Icons.replay,
-                label: 'Attempts',
-                value: '${objective.attempts}',
-                theme: theme,
-              ),
-              const SizedBox(height: 12),
-              _buildDetailRow(
-                icon: Icons.check,
-                label: 'Correct',
-                value: '${objective.correctCount}',
-                theme: theme,
-              ),
-              const SizedBox(height: 12),
-              _buildDetailRow(
-                icon: Icons.percent,
-                label: 'Success Rate',
-                value: objective.attempts > 0
-                    ? '${((objective.correctCount / objective.attempts) * 100).toStringAsFixed(1)}%'
-                    : 'N/A',
-                theme: theme,
-              ),
-              if (objective.misconceptionIds.isNotEmpty) ...[
-                const SizedBox(height: 24),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: colorScheme.errorContainer.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.warning_amber_rounded,
-                        color: colorScheme.error,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Misconceptions Detected',
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: colorScheme.onErrorContainer,
-                              ),
-                            ),
-                            Text(
-                              '${objective.misconceptionIds.length} misconception(s) need attention',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onErrorContainer,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'Lesson Detail',
+              style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            Text('ID: ${objective.objectiveId}'),
+            const SizedBox(height: 24),
+            _buildDetailRow(Icons.replay_rounded, 'Attempts', '${objective.attempts}', theme),
+            const SizedBox(height: 12),
+            _buildDetailRow(Icons.check_circle_outline_rounded, 'Correct', '${objective.correctAttempts}', theme),
+            const SizedBox(height: 32),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildDetailRow({
-    required IconData icon,
-    required String label,
-    required String value,
-    required ThemeData theme,
-  }) {
+  Widget _buildDetailRow(IconData icon, String label, String value, ThemeData theme) {
     return Row(
       children: [
-        Icon(
-          icon,
-          size: 20,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
+        Icon(icon, size: 20, color: BrandTheme.primaryPurple),
         const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            label,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        Text(
-          value,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        Expanded(child: Text(label)),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
       ],
     );
-  }
-
-  Color _getStatusColor(String status, ColorScheme colorScheme) {
-    switch (status.toLowerCase()) {
-      case 'completed':
-        return colorScheme.primary;
-      case 'in_progress':
-        return colorScheme.tertiary;
-      case 'pending':
-        return colorScheme.onSurfaceVariant;
-      default:
-        return colorScheme.onSurfaceVariant;
-    }
   }
 }

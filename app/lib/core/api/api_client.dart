@@ -25,6 +25,7 @@ class ApiClient {
     // Add Auth Interceptor if provided
     if (authInterceptor != null) {
       _dio.interceptors.add(authInterceptor);
+      authInterceptor.setMainDio(_dio);
     }
   }
 

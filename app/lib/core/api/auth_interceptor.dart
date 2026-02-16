@@ -1,35 +1,41 @@
 import 'package:dio/dio.dart';
-import '../../features/auth/data/datasources/auth_local_data_source.dart';
-import '../../features/auth/domain/repositories/auth_repository.dart';
-import '../utils/logger.dart';
+import 'package:get_it/get_it.dart';
+import 'package:app/features/auth/data/datasources/auth_local_data_source.dart';
+import 'package:app/features/auth/domain/usecases/refresh_token.dart';
+import 'package:app/core/utils/logger.dart';
 import 'api_constants.dart';
 import 'session_manager.dart';
 
-/// Interceptor to add JWT token to requests and handle token refresh
+/// Interceptor to add JWT token to requests and handle token refresh.
+/// 
+/// Uses a specialized RefreshToken use case to handle the logic of 
+/// refreshing and caching tokens without re-entering the main ApiClient.
 class AuthInterceptor extends Interceptor {
-  final AuthLocalDataSource localDataSource;
-  final SessionManager sessionManager;
-  
-  /// We use functions to get these to avoid circular dependencies during initialization
-  final AuthRepository Function() getAuthRepository;
-  final Dio Function() getDio;
-  
+  AuthInterceptor();
+
+  AuthLocalDataSource get _localDataSource => GetIt.I<AuthLocalDataSource>();
+  SessionManager get _sessionManager => GetIt.I<SessionManager>();
+  RefreshToken get _refreshTokenUseCase => GetIt.I<RefreshToken>();
+
+  /// Reference to the main Dio instance for retries.
+  /// Set by ApiClient after construction to avoid DI cycles.
+  Dio? _mainDio;
+  void setMainDio(Dio dio) => _mainDio = dio;
+
   /// To avoid multiple simultaneous refresh requests
   bool _isRefreshing = false;
-
-  AuthInterceptor({
-    required this.localDataSource,
-    required this.sessionManager,
-    required this.getAuthRepository,
-    required this.getDio,
-  });
 
   @override
   void onRequest(
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
-    final tokenModel = await localDataSource.getLastAuthToken();
+    // Skip adding token for refresh endpoint
+    if (options.path == ApiConstants.authRefresh) {
+      return handler.next(options);
+    }
+
+    final tokenModel = await _localDataSource.getLastAuthToken();
     
     if (tokenModel != null) {
       options.headers['Authorization'] = 'Bearer ${tokenModel.accessToken}';
@@ -43,7 +49,7 @@ class AuthInterceptor extends Interceptor {
     // Don't attempt refresh if the error is already from the refresh endpoint
     if (err.requestOptions.path == ApiConstants.authRefresh) {
       AppLogger.e('AuthInterceptor: 401 on refresh endpoint, forcing logout');
-      sessionManager.sessionExpired();
+      _sessionManager.sessionExpired();
       return handler.next(err);
     }
 
@@ -53,57 +59,66 @@ class AuthInterceptor extends Interceptor {
       // Don't retry if we've already retried this request once
       if (err.requestOptions.extra['isRetry'] == true) {
         AppLogger.e('AuthInterceptor: 401 on retry, forcing logout');
-        sessionManager.sessionExpired();
+        _sessionManager.sessionExpired();
         return handler.next(err);
       }
 
       if (_isRefreshing) {
+        // If already refreshing, fail this request
         return handler.next(err);
       }
 
-      final tokenModel = await localDataSource.getLastAuthToken();
+      final tokenModel = await _localDataSource.getLastAuthToken();
       if (tokenModel != null && tokenModel.refreshToken.isNotEmpty) {
         _isRefreshing = true;
         
         try {
-          AppLogger.i('AuthInterceptor: Attempting token refresh...');
-          final repository = getAuthRepository();
-          final result = await repository.refreshToken(tokenModel.refreshToken);
+          AppLogger.i('AuthInterceptor: Attempting token refresh via use case...');
+          
+          final result = await _refreshTokenUseCase(tokenModel.refreshToken);
           
           _isRefreshing = false;
 
           await result.fold(
             (failure) async {
-              AppLogger.e('AuthInterceptor: Token refresh failed: ${failure.message}');
-              sessionManager.sessionExpired();
+              AppLogger.e('AuthInterceptor: Token refresh use case failed: ${failure.message}');
+              _sessionManager.sessionExpired();
               return handler.next(err);
             },
             (newToken) async {
               AppLogger.i('AuthInterceptor: Token refreshed successfully');
               
-              // Mark this request as a retry to avoid infinite loops if it fails again
+              // Mark this request as a retry to avoid infinite loops
               err.requestOptions.extra['isRetry'] = true;
               
-              // Retry the original request using the same Dio instance.
-              // This ensures all other interceptors (logging, error mapping) are applied.
-              // headers['Authorization'] will be updated by onRequest before the retry is sent.
-              try {
-                final response = await getDio().fetch(err.requestOptions);
-                return handler.resolve(response);
-              } on DioException catch (retryErr) {
-                return handler.next(retryErr);
+              // Update the Authorization header for the immediate retry
+              err.requestOptions.headers['Authorization'] = 'Bearer ${newToken.accessToken}';
+              
+              // Execute the original request again via the provided main Dio
+              final dioToUse = _mainDio;
+              if (dioToUse != null) {
+                try {
+                  final retryResponse = await dioToUse.fetch(err.requestOptions);
+                  return handler.resolve(retryResponse);
+                } on DioException catch (retryErr) {
+                  return handler.next(retryErr);
+                }
+              } else {
+                AppLogger.e('AuthInterceptor: Main Dio not set, cannot retry');
+                _sessionManager.sessionExpired();
+                return handler.next(err);
               }
             },
           );
           return;
         } catch (e) {
           _isRefreshing = false;
-          AppLogger.e('AuthInterceptor: Unexpected error during refresh: $e');
-          sessionManager.sessionExpired();
+          AppLogger.e('AuthInterceptor: Unexpected error during refresh flow: $e');
+          _sessionManager.sessionExpired();
         }
       } else {
         AppLogger.w('AuthInterceptor: No refresh token available, forcing logout');
-        sessionManager.sessionExpired();
+        _sessionManager.sessionExpired();
       }
     }
     return handler.next(err);

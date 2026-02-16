@@ -3,6 +3,7 @@ import '../../../../core/providers/app_providers.dart';
 import '../../domain/entities/cognitive_skills_overview.dart';
 import '../../domain/entities/skill_detail.dart';
 import '../../domain/entities/misconception.dart';
+import '../../domain/entities/track_assignment.dart';
 import '../../domain/usecases/get_cognitive_skills_overview.dart';
 import '../../domain/usecases/get_skill_detail.dart';
 import '../../domain/usecases/get_misconceptions.dart';
@@ -213,6 +214,54 @@ final latestSessionProvider = FutureProvider.family<Map<String, dynamic>, Latest
     return result.fold(
       (failure) => throw Exception(failure.message),
       (session) => session,
+    );
+  },
+);
+
+/// Track Assignments Provider
+final childTrackAssignmentsProvider = FutureProvider.family<List<TrackAssignment>, String>(
+  (ref, childId) async {
+    final repository = ref.watch(analyticsRepositoryProvider);
+    final result = await repository.listTrackAssignments(childId);
+    return result.fold(
+      (failure) => throw Exception(failure.message),
+      (assignments) => assignments,
+    );
+  },
+);
+
+/// Track Assignment Detail Parameters
+class TrackAssignmentDetailParams {
+  final String childId;
+  final String assignmentId;
+
+  const TrackAssignmentDetailParams({
+    required this.childId,
+    required this.assignmentId,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TrackAssignmentDetailParams &&
+          childId == other.childId &&
+          assignmentId == other.assignmentId;
+
+  @override
+  int get hashCode => childId.hashCode ^ assignmentId.hashCode;
+}
+
+/// Track Assignment Detail Provider
+final trackAssignmentDetailProvider = FutureProvider.family<TrackAssignment, TrackAssignmentDetailParams>(
+  (ref, params) async {
+    final repository = ref.watch(analyticsRepositoryProvider);
+    final result = await repository.getTrackAssignmentDetail(
+      params.childId,
+      params.assignmentId,
+    );
+    return result.fold(
+      (failure) => throw Exception(failure.message),
+      (detail) => detail,
     );
   },
 );
