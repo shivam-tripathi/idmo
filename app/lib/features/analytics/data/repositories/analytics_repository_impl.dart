@@ -105,4 +105,30 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
       return Left(ServerFailure(e.toString()));
     }
   }
+
+  @override
+  Future<Either<Failure, List<TrackAssignment>>> listTrackAssignments(
+    String childId,
+  ) async {
+    try {
+      final models = await remoteDataSource.listTrackAssignments(childId);
+      return Right(models.map((m) => m.toDomain()).toList());
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, TrackAssignment>> getTrackAssignmentDetail(
+    String childId,
+    String assignmentId,
+  ) async {
+    try {
+      final model =
+          await remoteDataSource.getTrackAssignmentDetail(childId, assignmentId);
+      return Right(model.toDomain());
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
 }

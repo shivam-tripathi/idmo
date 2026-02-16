@@ -34,12 +34,11 @@ class _SkillDetailScreenState extends ConsumerState<SkillDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // This is a placeholder - would be replaced with actual provider watch
-    // final params = SkillDetailParams(
-    //   childId: widget.childId,
-    //   skillId: widget.skillId,
-    // );
-    // final detailState = ref.watch(skillDetailProvider(params));
+    final params = SkillDetailParams(
+      childId: widget.childId,
+      skillId: widget.skillId,
+    );
+    final detailAsync = ref.watch(skillDetailProvider(params));
 
     return Scaffold(
       appBar: AppBar(
@@ -48,63 +47,27 @@ class _SkillDetailScreenState extends ConsumerState<SkillDetailScreen> {
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () {
-              // Refresh data
+              ref.invalidate(skillDetailProvider(params));
             },
           ),
         ],
       ),
-      body: _buildPlaceholderContent(context),
-      // Actual implementation would be:
-      // body: detailState.isLoading
-      //     ? const Center(child: CircularProgressIndicator())
-      //     : detailState.error != null
-      //         ? _buildErrorState(detailState.error!)
-      //         : detailState.data != null
-      //             ? _buildContent(detailState.data!)
-      //             : const Center(child: Text('No data available')),
-    );
-  }
-
-  Widget _buildPlaceholderContent(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.insights_outlined,
-              size: 64,
-              color: colorScheme.primary,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Skill Detail',
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Connect data source to view skill analytics',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
+      body: detailAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Center(child: Text(error.toString())),
+        data: _buildContent,
       ),
     );
   }
 
   Widget _buildContent(SkillDetail detail) {
+    final params = SkillDetailParams(
+      childId: widget.childId,
+      skillId: widget.skillId,
+    );
     return RefreshIndicator(
       onRefresh: () async {
-        // Refresh logic
+        ref.invalidate(skillDetailProvider(params));
       },
       child: CustomScrollView(
         slivers: [

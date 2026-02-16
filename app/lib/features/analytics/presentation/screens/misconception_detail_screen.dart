@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/entities/misconception.dart';
+import '../../domain/usecases/mark_misconception_reviewed.dart';
 import '../providers/analytics_provider.dart';
 import '../widgets/conversation_snippet_widget.dart';
 
@@ -45,12 +46,11 @@ class _MisconceptionDetailScreenState
 
   @override
   Widget build(BuildContext context) {
-    // This is a placeholder - would be replaced with actual provider watch
-    // final params = MisconceptionDetailParams(
-    //   childId: widget.childId,
-    //   misconceptionId: widget.misconceptionId,
-    // );
-    // final detailState = ref.watch(misconceptionDetailProvider(params));
+    final params = MisconceptionDetailParams(
+      childId: widget.childId,
+      misconceptionId: widget.misconceptionId,
+    );
+    final detailAsync = ref.watch(misconceptionDetailProvider(params));
 
     return Scaffold(
       appBar: AppBar(
@@ -59,55 +59,15 @@ class _MisconceptionDetailScreenState
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () {
-              // Refresh data
+              ref.invalidate(misconceptionDetailProvider(params));
             },
           ),
         ],
       ),
-      body: _buildPlaceholderContent(context),
-      // Actual implementation would be:
-      // body: detailState.isLoading
-      //     ? const Center(child: CircularProgressIndicator())
-      //     : detailState.error != null
-      //         ? _buildErrorState(detailState.error!)
-      //         : detailState.data != null
-      //             ? _buildContent(detailState.data!)
-      //             : const Center(child: Text('No data available')),
-    );
-  }
-
-  Widget _buildPlaceholderContent(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.warning_amber_rounded,
-              size: 64,
-              color: colorScheme.error,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Misconception Detail',
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Connect data source to view misconception details',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
+      body: detailAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Center(child: Text(error.toString())),
+        data: _buildContent,
       ),
     );
   }
@@ -490,12 +450,29 @@ class _MisconceptionDetailScreenState
       final notes =
           _notesController.text.trim().isEmpty ? null : _notesController.text;
 
-      // Call the provider to mark as reviewed
-      // final params = MisconceptionDetailParams(
-      //   childId: widget.childId,
-      //   misconceptionId: widget.misconceptionId,
-      // );
-      // await ref.read(misconceptionDetailProvider(params).notifier).markAsReviewed(notes);
+      final useCase = ref.read(markMisconceptionReviewedUseCaseProvider);
+      final result = await useCase(
+        MarkMisconceptionReviewedParams(
+          childId: widget.childId,
+          misconceptionId: widget.misconceptionId,
+          parentNotes: notes,
+        ),
+      );
+      result.fold(
+        (failure) => throw Exception(failure.message),
+        (_) => null,
+      );
+      ref.invalidate(
+        misconceptionDetailProvider(
+          MisconceptionDetailParams(
+            childId: widget.childId,
+            misconceptionId: widget.misconceptionId,
+          ),
+        ),
+      );
+      ref.invalidate(
+        misconceptionsProvider(MisconceptionsParams(childId: widget.childId)),
+      );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

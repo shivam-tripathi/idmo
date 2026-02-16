@@ -32,11 +32,7 @@ class _SkillsOverviewScreenState extends ConsumerState<SkillsOverviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    // This is a placeholder - would be replaced with actual provider watch
-    // final overviewState = ref.watch(cognitiveSkillsOverviewProvider(widget.childId));
+    final overviewAsync = ref.watch(cognitiveSkillsOverviewProvider(widget.childId));
 
     return Scaffold(
       appBar: AppBar(
@@ -45,56 +41,15 @@ class _SkillsOverviewScreenState extends ConsumerState<SkillsOverviewScreen> {
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () {
-              // Refresh data
-              // ref.read(cognitiveSkillsOverviewProvider(widget.childId).notifier).refresh();
+              ref.invalidate(cognitiveSkillsOverviewProvider(widget.childId));
             },
           ),
         ],
       ),
-      body: _buildPlaceholderContent(context),
-      // Actual implementation would be:
-      // body: overviewState.isLoading
-      //     ? const Center(child: CircularProgressIndicator())
-      //     : overviewState.error != null
-      //         ? _buildErrorState(overviewState.error!)
-      //         : overviewState.data != null
-      //             ? _buildContent(overviewState.data!)
-      //             : const Center(child: Text('No data available')),
-    );
-  }
-
-  Widget _buildPlaceholderContent(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.psychology_outlined,
-              size: 64,
-              color: colorScheme.primary,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Skills Overview',
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Connect data source to view cognitive skills analytics',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
+      body: overviewAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => _buildErrorState(error),
+        data: _buildContent,
       ),
     );
   }
@@ -102,7 +57,7 @@ class _SkillsOverviewScreenState extends ConsumerState<SkillsOverviewScreen> {
   Widget _buildContent(CognitiveSkillsOverview overview) {
     return RefreshIndicator(
       onRefresh: () async {
-        // ref.read(cognitiveSkillsOverviewProvider(widget.childId).notifier).refresh();
+        ref.invalidate(cognitiveSkillsOverviewProvider(widget.childId));
       },
       child: CustomScrollView(
         slivers: [
@@ -273,7 +228,7 @@ class _SkillsOverviewScreenState extends ConsumerState<SkillsOverviewScreen> {
             const SizedBox(height: 24),
             FilledButton(
               onPressed: () {
-                // ref.read(cognitiveSkillsOverviewProvider(widget.childId).notifier).refresh();
+                ref.invalidate(cognitiveSkillsOverviewProvider(widget.childId));
               },
               child: const Text('Retry'),
             ),

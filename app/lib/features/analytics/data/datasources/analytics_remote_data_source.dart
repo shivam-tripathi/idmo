@@ -3,6 +3,7 @@ import '../../../../core/error/exceptions.dart';
 import '../models/cognitive_skills_overview_model.dart';
 import '../models/skill_detail_model.dart';
 import '../models/misconception_model.dart';
+import '../models/track_assignment_model.dart';
 
 abstract class AnalyticsRemoteDataSource {
   /// Get cognitive skills overview with radar chart data
@@ -38,6 +39,15 @@ abstract class AnalyticsRemoteDataSource {
     String childId, {
     String? characterId,
   });
+
+  /// List all track assignments for a child
+  Future<List<TrackAssignmentModel>> listTrackAssignments(String childId);
+
+  /// Get detailed view of a specific track assignment
+  Future<TrackAssignmentModel> getTrackAssignmentDetail(
+    String childId,
+    String assignmentId,
+  );
 }
 
 class AnalyticsRemoteDataSourceImpl implements AnalyticsRemoteDataSource {
@@ -145,5 +155,29 @@ class AnalyticsRemoteDataSourceImpl implements AnalyticsRemoteDataSource {
     );
 
     return response.data;
+  }
+
+  @override
+  Future<List<TrackAssignmentModel>> listTrackAssignments(String childId) async {
+    final response = await apiClient.get('/api/v1/children/$childId/tracks');
+    final data = response.data;
+    if (data is! List<dynamic>) {
+      throw const ServerException('Invalid response format for track assignments');
+    }
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map((json) => TrackAssignmentModel.fromJson(json))
+        .toList();
+  }
+
+  @override
+  Future<TrackAssignmentModel> getTrackAssignmentDetail(
+    String childId,
+    String assignmentId,
+  ) async {
+    final response = await apiClient.get(
+      '/api/v1/children/$childId/tracks/$assignmentId',
+    );
+    return TrackAssignmentModel.fromJson(response.data);
   }
 }

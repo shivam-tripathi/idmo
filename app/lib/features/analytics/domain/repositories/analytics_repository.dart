@@ -3,6 +3,7 @@ import '../../../../core/error/failures.dart';
 import '../entities/cognitive_skills_overview.dart';
 import '../entities/skill_detail.dart';
 import '../entities/misconception.dart';
+import '../entities/track_assignment.dart';
 
 abstract class AnalyticsRepository {
   /// Get cognitive skills overview with radar chart data
@@ -42,4 +43,15 @@ abstract class AnalyticsRepository {
     String childId, {
     String? characterId,
   });
+
+  /// List all track assignments for a child
+  Future<Either<Failure, List<TrackAssignment>>> listTrackAssignments(
+    String childId,
+  );
+
+  /// Get detailed view of a specific track assignment
+  Future<Either<Failure, TrackAssignment>> getTrackAssignmentDetail(
+    String childId,
+    String assignmentId,
+  );
 }
