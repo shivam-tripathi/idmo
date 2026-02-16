@@ -13,6 +13,10 @@ class Settings(BaseSettings):
         default="claude-3-5-sonnet-20241022",
         validation_alias=AliasChoices("anthropic_model", "claude_model")
     )
+    anthropic_assessment_model: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("anthropic_assessment_model", "claude_assessment_model")
+    )
 
     # Gemini API Configuration (for audio transcription)
     gemini_api_key: Optional[str] = None
@@ -70,6 +74,11 @@ class Settings(BaseSettings):
     def model_name(self) -> str:
         """Get active model name"""
         return self.anthropic_model
+
+    @property
+    def assessment_model_name(self) -> str:
+        """Get model name for rubric-based assessment."""
+        return self.anthropic_assessment_model or self.anthropic_model
 
     @model_validator(mode='after')
     def validate_jwt_secret(self) -> 'Settings':

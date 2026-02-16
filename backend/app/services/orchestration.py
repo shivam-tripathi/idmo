@@ -42,6 +42,15 @@ class OrchestrationService(Protocol):
     ) -> Dict[str, Any]:
         ...
 
+    async def run_assessment(
+        self,
+        child_id: str,
+        skill_id: str,
+        skill_name: str,
+        conversation_context: List[Dict[str, str]],
+    ) -> Dict[str, Any]:
+        ...
+
 
 class AnthropicOrchestrationService:
     """Anthropic-backed orchestration adapter."""
@@ -176,6 +185,20 @@ class AnthropicOrchestrationService:
             if data.get("type") in ("error", "safety_block", "parse_error"):
                 raise RuntimeError(data.get("message", "Conversation failed"))
         raise RuntimeError("No complete response received")
+
+    async def run_assessment(
+        self,
+        child_id: str,
+        skill_id: str,
+        skill_name: str,
+        conversation_context: List[Dict[str, str]],
+    ) -> Dict[str, Any]:
+        return await self._delegate.run_assessment(
+            child_id=child_id,
+            skill_id=skill_id,
+            skill_name=skill_name,
+            conversation_context=conversation_context,
+        )
 
 
 class OpenAIOrchestrationService(AnthropicOrchestrationService):

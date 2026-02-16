@@ -294,23 +294,61 @@ class ConversationWebSocketHandler:
                 # Trigger cognitive assessment if needed (Layer 1)
                 if response.get("should_assess"):
                     skill_attempted = response.get("skill_attempted")
-                    if skill_attempted:
-                        # Run assessment asynchronously (don't await)
-                        # In production, use background task queue
-                        logger.info(f"Triggering assessment for skill: {skill_attempted.get('skill_id')} in session: {session_id}")
+                    skill_id = (skill_attempted or {}).get("skill_id")
+                    skill_name = (skill_attempted or {}).get("skill_name")
+                    if skill_attempted and skill_id and skill_name:
+                        logger.info(
+                            f"Triggering rubric assessment for skill={skill_id}, session_id={session_id}, message_id={message_id}"
+                        )
                         if self.persistence_service is not None:
+                            assessment_context = [
+                                *conversation_history[-8:],
+                                {"role": "user", "content": user_message},
+                                {"role": "assistant", "content": response_text},
+                            ]
+                            assessment_result = await self.orchestration_service.run_assessment(
+                                child_id=child_id,
+                                skill_id=str(skill_id),
+                                skill_name=str(skill_name),
+                                conversation_context=assessment_context,
+                            )
+                            assessed_confidence = float(assessment_result.get("confidence", 0.0) or 0.0)
+                            assessed_label = str(
+                                assessment_result.get("assessment_category", "uncertain")
+                            )
+                            assessed_evidence = (
+                                assessment_result.get("evidence")
+                                or skill_attempted.get("context")
+                            )
+                            should_update_ledger = bool(
+                                assessment_result.get("should_update_ledger", False)
+                            )
+
                             await self.persistence_service.create_assessment(
                                 child_id=child_id,
                                 session_id=session_id,
                                 message_id=message_id,
-                                skill_attempted=skill_attempted,
+                                skill_attempted={
+                                    "skill_id": skill_id,
+                                    "skill_name": skill_name,
+                                    "context": assessed_evidence,
+                                    "confidence": assessed_confidence,
+                                },
+                                label=assessed_label,
                             )
-                            await self.persistence_service.record_skill_attempt(
-                                child_id=child_id,
-                                skill_id=skill_attempted.get("skill_id"),
-                                confidence=float(skill_attempted.get("confidence", 0.0) or 0.0),
-                                evidence=skill_attempted.get("context"),
-                            )
+
+                            if should_update_ledger and assessed_confidence >= 0.7:
+                                await self.persistence_service.record_skill_attempt(
+                                    child_id=child_id,
+                                    skill_id=str(skill_id),
+                                    confidence=assessed_confidence,
+                                    evidence=assessed_evidence,
+                                )
+                            else:
+                                logger.info(
+                                    "Skipping ledger update due to low-confidence/uncertain assessment "
+                                    f"(skill_id={skill_id}, category={assessed_label}, confidence={assessed_confidence:.2f})"
+                                )
 
                 # Process academic assessment if present (Layer 2)
                 academic_assessment = response.get("academic_assessment")

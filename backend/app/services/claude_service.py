@@ -2,13 +2,15 @@
 
 import json
 import asyncio
-from typing import AsyncGenerator, Optional, Dict, Any, List
+from pathlib import Path
+from datetime import datetime
+from typing import AsyncGenerator, Optional, Dict, Any, List, Tuple
 from anthropic import Anthropic, AsyncAnthropic
 import anthropic
 from pydantic import ValidationError
 
 from app.config import Settings
-from app.schemas import AgentResponse, ChildProfile, SafetyFlags
+from app.schemas import AgentResponse, ChildProfile, SafetyFlags, AssessmentResult
 from app.services.safety_service import SafetyService
 from app.services.character_service import character_service, CharacterService
 from app.services.learning_track_service import learning_track_service
@@ -30,6 +32,17 @@ class ClaudeService:
         self.client = AsyncAnthropic(api_key=settings.client_api_key)
         self.max_tokens = settings.max_tokens
         self.temperature = settings.temperature
+        self.max_input_tokens = 3000
+        self._message_token_overhead = 6
+        self.assessment_confidence_threshold = 0.7
+        self._assessment_prompt = self._load_assessment_prompt()
+        self._metrics = {
+            "history_truncations": 0,
+            "history_compressions": 0,
+            "assessment_total": 0,
+            "assessment_uncertain": 0,
+            "assessment_ledger_updates": 0,
+        }
         
     async def stream_conversation(
         self,
@@ -40,53 +53,72 @@ class ClaudeService:
         character_id: Optional[str] = None,
         system_prompt: Optional[str] = None,
     ) -> AsyncGenerator[str, None]:
-        """Stream conversation response from Claude with structured output.
+        """Stream conversation response from Claude with structured output."""
+        logger.info(f"Starting stream_conversation for child_id: {child_id}")
         
-        Args:
-            child_id: Unique child identifier
-            user_message: Child's message
-            conversation_history: Previous messages in format [{"role": "user"/"assistant", "content": "..."}]
-            child_profile: Child profile data for personalization
-            character_id: Optional ID of the AI character/persona
-            system_prompt: Optional system prompt override (defaults to CLAUDE.md)
-            
-        Yields:
-            JSON strings containing AgentResponse chunks or status updates
-        """
-        logger.info(f"Starting stream_conversation for child_id: {child_id}, character_id: {character_id}")
-        
-        # Build system prompt
+        # 1. Base Prompt Construction
         if system_prompt is None:
             system_prompt = await self.build_system_prompt(child_profile, character_id)
         
-        # Pre-tool use safety check (simple for now)
-        logger.debug(f"Running pre-message safety check for child_id: {child_id}")
+        # 2. Safety Check
         safety_check = await self.safety_service.pre_message_check(user_message, child_profile)
         if safety_check.get("block", False):
-            logger.warning(f"Safety block triggered for child_id: {child_id}: {safety_check.get('message')}")
-            # Yield error message
-            error_response = {
+            yield json.dumps({
                 "type": "safety_block",
                 "message": safety_check.get("message", "Message blocked for safety"),
                 "severity": safety_check.get("severity", "high")
-            }
-            yield json.dumps(error_response)
+            })
             return
         
-        # Build messages
-        messages = conversation_history.copy()
+        # 3. Dynamic History & Summary Management
+        # Pre-calculate mandatory tokens (Base Prompt + User Message + Instructions)
+        structured_instruction = self._get_structured_output_instruction()
+        mandatory_tokens = (
+            self._estimate_token_count(system_prompt) + 
+            self._estimate_token_count(user_message) +
+            self._estimate_token_count(structured_instruction)
+        )
+        available_budget = self.max_input_tokens - mandatory_tokens
+        
+        system_prompt += structured_instruction
+
+        if available_budget <= 0:
+            logger.error("System prompt + User message exceed total token budget!")
+            messages = []
+        else:
+            # First, try to fit direct history (last 10 turns max for coherence)
+            messages, compressed_summary = self._truncate_conversation_history(
+                system_prompt=system_prompt,
+                conversation_history=conversation_history,
+                user_message=user_message,
+            )
+            
+            # If we have a summary, we MUST account for its cost in the system prompt
+            if compressed_summary:
+                summary_block = (
+                    f"\n\n## CONTEXTUAL BACKGROUND (HISTORICAL SUMMARY)\n"
+                    f"Background: {compressed_summary}\n"
+                    f"--- END SUMMARY ---"
+                )
+                summary_tokens = self._estimate_token_count(summary_block)
+                history_tokens = sum(
+                    self._estimate_token_count(m.get("content", "")) + self._message_token_overhead
+                    for m in messages
+                )
+                
+                # If summary + history exceeds budget, prioritize history by dropping summary
+                if mandatory_tokens + summary_tokens + history_tokens > self.max_input_tokens:
+                    logger.warning("Summary + History exceeds budget; dropping summary block")
+                else:
+                    system_prompt += summary_block
+                    self._metrics["history_compressions"] += 1
+                    self._log_metrics("history_compressions")
+
         messages.append({"role": "user", "content": user_message})
         
-        # Request structured output via response_format
-        # Note: Claude SDK doesn't natively support response_format like OpenAI,
-        # so we use prompt engineering + validation
-        structured_output_instruction = self._get_structured_output_instruction()
-        
+        # 4. API Call
         try:
-            logger.debug(f"Calling API (model: {self.settings.model_name})")
-            
             accumulated_text = ""
-            
             async with self.client.messages.stream(
                 model=self.settings.model_name,
                 max_tokens=self.max_tokens,
@@ -316,21 +348,75 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
         skill_name: str,
         conversation_context: List[Dict[str, str]],
     ) -> Dict[str, Any]:
-        """Run async assessment using assessment subagent.
+        """Run rubric-based assessment for a skill attempt."""
+        self._metrics["assessment_total"] += 1
+        if not conversation_context:
+            self._metrics["assessment_uncertain"] += 1
+            self._log_metrics("assessment_uncertain")
+            return self._uncertain_assessment_result(skill_id, skill_name, "Missing conversation context")
 
-        This is a non-blocking assessment that evaluates skill demonstration.
-
-        Note: This is a placeholder that returns a mock response.
-        The actual assessment implementation is in AssessmentService.
-        """
-        return {
-            "skill_id": skill_id,
-            "skill_name": skill_name,
-            "demonstrated": True,
-            "confidence": 0.75,
-            "evidence": "Child showed understanding in conversation",
-            "should_update_ledger": True
+        assessment_input = {
+            "skill_to_assess": {"skill_id": skill_id, "skill_name": skill_name},
+            "rubric": {
+                "spontaneous": "Child demonstrates skill independently and extends reasoning.",
+                "independent": "Child demonstrates skill correctly without prompting.",
+                "scaffolded": "Child demonstrates skill only with guidance.",
+                "refusal": "Child avoids or refuses participation.",
+                "uncertain": "Evidence is insufficient or contradictory.",
+            },
+            "conversation_context": conversation_context[-8:],
+            "requirements": {
+                "must_output_json": True,
+                "must_include_fields": [
+                    "assessment_category",
+                    "score",
+                    "confidence",
+                    "evidence",
+                    "reasoning",
+                    "should_update_ledger",
+                ],
+            },
         }
+
+        try:
+            response = await self.client.messages.create(
+                model=self.settings.assessment_model_name,
+                max_tokens=512,
+                temperature=0.0,
+                system=self._assessment_prompt,
+                messages=[{"role": "user", "content": json.dumps(assessment_input)}],
+            )
+
+            response_text = ""
+            if response.content and hasattr(response.content[0], "text"):
+                response_text = response.content[0].text
+            parsed = self._extract_json_response(response_text)
+            if not parsed:
+                self._metrics["assessment_uncertain"] += 1
+                self._log_metrics("assessment_uncertain")
+                return self._uncertain_assessment_result(skill_id, skill_name, "Failed to parse assessment response")
+
+            parsed["skill_id"] = skill_id
+            parsed["skill_name"] = skill_name
+            result = AssessmentResult(**parsed)
+            gated_update = (
+                result.score >= self.assessment_confidence_threshold
+                and result.confidence >= self.assessment_confidence_threshold
+                and result.assessment_category != "uncertain"
+            )
+            result = result.model_copy(update={"should_update_ledger": gated_update})
+            if result.assessment_category == "uncertain":
+                self._metrics["assessment_uncertain"] += 1
+                self._log_metrics("assessment_uncertain")
+            if gated_update:
+                self._metrics["assessment_ledger_updates"] += 1
+                self._log_metrics("assessment_ledger_updates")
+            return result.model_dump(mode="json")
+        except Exception as e:
+            logger.error(f"Assessment failed for child_id={child_id}, skill_id={skill_id}: {str(e)}")
+            self._metrics["assessment_uncertain"] += 1
+            self._log_metrics("assessment_uncertain")
+            return self._uncertain_assessment_result(skill_id, skill_name, "Assessment execution failed")
 
     async def route_to_module(
         self,
@@ -362,3 +448,130 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
         Note: This is a placeholder. The actual implementation is in SkillInjectorService.
         """
         return current_message
+
+    def _estimate_token_count(self, text: str) -> int:
+        """Rough token estimate using char/4 heuristic."""
+        if not text:
+            return 0
+        return max(1, len(text) // 4)
+
+    def _truncate_conversation_history(
+        self,
+        system_prompt: str,
+        conversation_history: List[Dict[str, str]],
+        user_message: str,
+    ) -> Tuple[List[Dict[str, str]], Optional[str]]:
+        """Trim history to stay within an input token budget with summary compression."""
+        base_tokens = self._estimate_token_count(system_prompt) + self._estimate_token_count(user_message)
+        available_for_history = self.max_input_tokens - base_tokens
+
+        if available_for_history <= 0:
+            logger.warning(
+                "Input token budget exceeded before history inclusion; dropping conversation history "
+                f"(estimated base tokens={base_tokens}, budget={self.max_input_tokens})"
+            )
+            return [], None
+
+        kept_reversed: List[Dict[str, str]] = []
+        used_tokens = 0
+        for message in reversed(conversation_history):
+            msg_tokens = self._estimate_token_count(message.get("content", "")) + self._message_token_overhead
+            if used_tokens + msg_tokens > available_for_history:
+                break
+            kept_reversed.append(message)
+            used_tokens += msg_tokens
+
+        kept = list(reversed(kept_reversed))
+        compressed_summary: Optional[str] = None
+        if len(kept) < len(conversation_history):
+            self._metrics["history_truncations"] += 1
+            self._log_metrics("history_truncations")
+            dropped_messages = conversation_history[: len(conversation_history) - len(kept)]
+            candidate_summary = self._compress_conversation_context(dropped_messages)
+            summary_tokens = self._estimate_token_count(candidate_summary) + 8
+            if summary_tokens <= available_for_history:
+                compressed_summary = candidate_summary
+                used_tokens += summary_tokens
+            logger.warning(
+                "Compressed and truncated conversation history to fit token budget "
+                f"(dropped_messages={len(dropped_messages)}, kept_messages={len(kept)}, "
+                f"estimated_input_tokens={base_tokens + used_tokens}/{self.max_input_tokens})"
+            )
+        return kept, compressed_summary
+
+    def _compress_conversation_context(self, messages: List[Dict[str, str]]) -> str:
+        """Compress old conversation turns into a compact summary."""
+        if not messages:
+            return "No earlier context available."
+
+        condensed_lines: List[str] = []
+        for message in messages:
+            role = "Child" if message.get("role") == "user" else "AI"
+            content = (message.get("content") or "").strip().replace("\n", " ")
+            if not content:
+                continue
+            if len(content) > 180:
+                content = f"{content[:177]}..."
+            condensed_lines.append(f"{role}: {content}")
+
+        if not condensed_lines:
+            return "No earlier context available."
+
+        selected = condensed_lines[-8:]
+        summary = " | ".join(selected)
+        if len(summary) > 900:
+            summary = f"... {summary[-900:]}"
+        return summary
+
+    def _log_metrics(self, event_name: str) -> None:
+        """Emit lightweight counters for observability."""
+        logger.info(
+            "ClaudeService metrics "
+            f"event={event_name} "
+            f"history_truncations={self._metrics['history_truncations']} "
+            f"history_compressions={self._metrics['history_compressions']} "
+            f"assessment_total={self._metrics['assessment_total']} "
+            f"assessment_uncertain={self._metrics['assessment_uncertain']} "
+            f"assessment_ledger_updates={self._metrics['assessment_ledger_updates']}"
+        )
+
+    def _load_assessment_prompt(self) -> str:
+        """Load assessment prompt with safe fallback."""
+        try:
+            prompt_path = Path(__file__).resolve().parent.parent / "skills" / "assessment" / "SKILL.md"
+            with prompt_path.open("r", encoding="utf-8") as f:
+                return f.read()
+        except FileNotFoundError:
+            logger.error("Assessment SKILL.md not found; using fallback assessment prompt")
+            return (
+                "You are an assessment evaluator for child learning interactions.\n"
+                "Respond ONLY with JSON matching AssessmentResult fields."
+            )
+
+    def _extract_json_response(self, text: str) -> Optional[Dict[str, Any]]:
+        """Extract a JSON object from model text output."""
+        start = text.find("{")
+        end = text.rfind("}") + 1
+        if start >= 0 and end > start:
+            try:
+                return json.loads(text[start:end])
+            except json.JSONDecodeError:
+                return None
+        return None
+
+    def _uncertain_assessment_result(self, skill_id: str, skill_name: str, reason: str) -> Dict[str, Any]:
+        """Return safe fallback assessment result."""
+        fallback = AssessmentResult(
+            skill_id=skill_id,
+            skill_name=skill_name,
+            assessment_category="uncertain",
+            score=0.0,
+            confidence=0.0,
+            evidence="Insufficient reliable evidence to score this attempt.",
+            reasoning=reason,
+            should_update_ledger=False,
+            suggested_level_change=0,
+            next_steps="Collect one more clear attempt before updating the ledger.",
+            timestamp=datetime.utcnow(),
+        )
+        return fallback.model_dump(mode="json")
