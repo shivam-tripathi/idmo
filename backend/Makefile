@@ -1,6 +1,7 @@
 # IDMO Backend Makefile
+PARENT_EMAIL ?= demo@idmo.dev
 
-.PHONY: setup install clean start dev help test test-coverage seed seed-characters seed-conversation seed-parent
+.PHONY: setup install clean start dev help test test-coverage seed seed-characters seed-conversation seed-parent seed-tracks seed-assignments seed-analytics seed-notifications
 
 # Default target
 help:
@@ -13,8 +14,13 @@ help:
 	@echo "  make test     - Run all tests"
 	@echo "  make test-coverage - Run tests with coverage report"
 	@echo "  make seed     - Seed all demo collections into MongoDB"
+	@echo "                   (override user with PARENT_EMAIL=shivam@idmo.dev)"
 	@echo "  make seed-characters   - Seed only demo characters"
+	@echo "  make seed-tracks       - Seed only demo learning tracks"
+	@echo "  make seed-assignments  - Seed only demo track assignments"
 	@echo "  make seed-conversation - Seed only demo child/session/turn data"
+	@echo "  make seed-analytics    - Seed only demo analytics data"
+	@echo "  make seed-notifications - Seed only demo notifications data"
 	@echo "  make seed-parent       - Seed only demo parent account"
 	@echo ""
 	@echo "Quick start:"
@@ -74,19 +80,39 @@ restart: kill dev
 # Seed all demo data collections
 seed:
 	@echo "Seeding all demo data..."
-	python3 scripts/seed_demo_data.py --only all
+	python3 scripts/seed_demo_data.py --only all --parent-email $(PARENT_EMAIL)
 
 # Seed only characters collection
 seed-characters:
 	@echo "Seeding demo characters..."
-	python3 scripts/seed_demo_data.py --only characters
+	python3 scripts/seed_demo_data.py --only characters --parent-email $(PARENT_EMAIL)
 
 # Seed child/session/turn/assessment demo collections
 seed-conversation:
 	@echo "Seeding demo conversation data..."
-	python3 scripts/seed_demo_data.py --only conversation
+	python3 scripts/seed_demo_data.py --only conversation --parent-email $(PARENT_EMAIL)
+
+# Seed only learning tracks
+seed-tracks:
+	@echo "Seeding demo learning tracks..."
+	python3 scripts/seed_demo_data.py --only tracks --parent-email $(PARENT_EMAIL)
+
+# Seed only track assignments
+seed-assignments:
+	@echo "Seeding demo track assignments..."
+	python3 scripts/seed_demo_data.py --only assignments --parent-email $(PARENT_EMAIL)
+
+# Seed only analytics docs
+seed-analytics:
+	@echo "Seeding demo analytics data..."
+	python3 scripts/seed_demo_data.py --only analytics --parent-email $(PARENT_EMAIL)
+
+# Seed only notifications and preferences
+seed-notifications:
+	@echo "Seeding demo notifications..."
+	python3 scripts/seed_demo_data.py --only notifications --parent-email $(PARENT_EMAIL)
 
 # Seed demo parent account
 seed-parent:
 	@echo "Seeding demo parent account..."
-	python3 scripts/seed_demo_data.py --only parent
+	python3 scripts/seed_demo_data.py --only parent --parent-email $(PARENT_EMAIL)

@@ -4,6 +4,7 @@ FastAPI Application Entry Point
 from typing import Optional
 
 from fastapi import FastAPI, WebSocket, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
@@ -37,6 +38,29 @@ app = FastAPI(
 # Rate limiter setup
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """Log validation errors and return descriptive messages."""
+    errors = exc.errors()
+    # Find the first useful error message
+    msg = "Validation error"
+    if errors:
+        error = errors[0]
+        # Format the field location (e.g., "password" instead of ["body", "password"])
+        field = ".".join(str(loc) for loc in error.get("loc", []) if loc != "body")
+        error_msg = error.get("msg", "")
+        # Remove "Value error, " prefix if present (added by Pydantic validators)
+        if error_msg.startswith("Value error, "):
+            error_msg = error_msg.replace("Value error, ", "")
+        
+        msg = f"{field}: {error_msg}" if field else error_msg
+    
+    logger.warning(f"Validation error on {request.method} {request.url}: {msg}")
+    return JSONResponse(
+        status_code=422,
+        content={"detail": msg, "errors": errors},
+    )
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
