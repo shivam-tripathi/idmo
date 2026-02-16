@@ -20,12 +20,18 @@ WeeklyStatsModel _$WeeklyStatsModelFromJson(Map<String, dynamic> json) {
 
 /// @nodoc
 mixin _$WeeklyStatsModel {
+  @JsonKey(name: 'total_sessions')
   int get totalSessions => throw _privateConstructorUsedError;
+  @JsonKey(name: 'total_minutes')
   double get totalMinutes => throw _privateConstructorUsedError;
+  @JsonKey(name: 'skills_practiced')
   int get skillsPracticed => throw _privateConstructorUsedError;
+  @JsonKey(name: 'objectives_completed')
   int get objectivesCompleted => throw _privateConstructorUsedError;
+  @JsonKey(name: 'avg_energy_level')
   double get avgEnergyLevel => throw _privateConstructorUsedError;
-  List<DailyStatsModel> get dailyBreakdown =>
+  @JsonKey(name: 'daily_breakdown')
+  List<ReportsDailyStatsModel> get dailyBreakdown =>
       throw _privateConstructorUsedError;
 
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -41,12 +47,13 @@ abstract class $WeeklyStatsModelCopyWith<$Res> {
       _$WeeklyStatsModelCopyWithImpl<$Res, WeeklyStatsModel>;
   @useResult
   $Res call(
-      {int totalSessions,
-      double totalMinutes,
-      int skillsPracticed,
-      int objectivesCompleted,
-      double avgEnergyLevel,
-      List<DailyStatsModel> dailyBreakdown});
+      {@JsonKey(name: 'total_sessions') int totalSessions,
+      @JsonKey(name: 'total_minutes') double totalMinutes,
+      @JsonKey(name: 'skills_practiced') int skillsPracticed,
+      @JsonKey(name: 'objectives_completed') int objectivesCompleted,
+      @JsonKey(name: 'avg_energy_level') double avgEnergyLevel,
+      @JsonKey(name: 'daily_breakdown')
+      List<ReportsDailyStatsModel> dailyBreakdown});
 }
 
 /// @nodoc
@@ -93,7 +100,7 @@ class _$WeeklyStatsModelCopyWithImpl<$Res, $Val extends WeeklyStatsModel>
       dailyBreakdown: null == dailyBreakdown
           ? _value.dailyBreakdown
           : dailyBreakdown // ignore: cast_nullable_to_non_nullable
-              as List<DailyStatsModel>,
+              as List<ReportsDailyStatsModel>,
     ) as $Val);
   }
 }
@@ -107,12 +114,13 @@ abstract class _$$WeeklyStatsModelImplCopyWith<$Res>
   @override
   @useResult
   $Res call(
-      {int totalSessions,
-      double totalMinutes,
-      int skillsPracticed,
-      int objectivesCompleted,
-      double avgEnergyLevel,
-      List<DailyStatsModel> dailyBreakdown});
+      {@JsonKey(name: 'total_sessions') int totalSessions,
+      @JsonKey(name: 'total_minutes') double totalMinutes,
+      @JsonKey(name: 'skills_practiced') int skillsPracticed,
+      @JsonKey(name: 'objectives_completed') int objectivesCompleted,
+      @JsonKey(name: 'avg_energy_level') double avgEnergyLevel,
+      @JsonKey(name: 'daily_breakdown')
+      List<ReportsDailyStatsModel> dailyBreakdown});
 }
 
 /// @nodoc
@@ -157,7 +165,7 @@ class __$$WeeklyStatsModelImplCopyWithImpl<$Res>
       dailyBreakdown: null == dailyBreakdown
           ? _value._dailyBreakdown
           : dailyBreakdown // ignore: cast_nullable_to_non_nullable
-              as List<DailyStatsModel>,
+              as List<ReportsDailyStatsModel>,
     ));
   }
 }
@@ -166,12 +174,13 @@ class __$$WeeklyStatsModelImplCopyWithImpl<$Res>
 @JsonSerializable()
 class _$WeeklyStatsModelImpl extends _WeeklyStatsModel {
   const _$WeeklyStatsModelImpl(
-      {this.totalSessions = 0,
-      this.totalMinutes = 0.0,
-      this.skillsPracticed = 0,
-      this.objectivesCompleted = 0,
-      this.avgEnergyLevel = 0.0,
-      final List<DailyStatsModel> dailyBreakdown = const []})
+      {@JsonKey(name: 'total_sessions') this.totalSessions = 0,
+      @JsonKey(name: 'total_minutes') this.totalMinutes = 0.0,
+      @JsonKey(name: 'skills_practiced') this.skillsPracticed = 0,
+      @JsonKey(name: 'objectives_completed') this.objectivesCompleted = 0,
+      @JsonKey(name: 'avg_energy_level') this.avgEnergyLevel = 0.0,
+      @JsonKey(name: 'daily_breakdown')
+      final List<ReportsDailyStatsModel> dailyBreakdown = const []})
       : _dailyBreakdown = dailyBreakdown,
         super._();
 
@@ -179,24 +188,24 @@ class _$WeeklyStatsModelImpl extends _WeeklyStatsModel {
       _$$WeeklyStatsModelImplFromJson(json);
 
   @override
-  @JsonKey()
+  @JsonKey(name: 'total_sessions')
   final int totalSessions;
   @override
-  @JsonKey()
+  @JsonKey(name: 'total_minutes')
   final double totalMinutes;
   @override
-  @JsonKey()
+  @JsonKey(name: 'skills_practiced')
   final int skillsPracticed;
   @override
-  @JsonKey()
+  @JsonKey(name: 'objectives_completed')
   final int objectivesCompleted;
   @override
-  @JsonKey()
+  @JsonKey(name: 'avg_energy_level')
   final double avgEnergyLevel;
-  final List<DailyStatsModel> _dailyBreakdown;
+  final List<ReportsDailyStatsModel> _dailyBreakdown;
   @override
-  @JsonKey()
-  List<DailyStatsModel> get dailyBreakdown {
+  @JsonKey(name: 'daily_breakdown')
+  List<ReportsDailyStatsModel> get dailyBreakdown {
     if (_dailyBreakdown is EqualUnmodifiableListView) return _dailyBreakdown;
     // ignore: implicit_dynamic_type
     return EqualUnmodifiableListView(_dailyBreakdown);
@@ -254,29 +263,37 @@ class _$WeeklyStatsModelImpl extends _WeeklyStatsModel {
 
 abstract class _WeeklyStatsModel extends WeeklyStatsModel {
   const factory _WeeklyStatsModel(
-      {final int totalSessions,
-      final double totalMinutes,
-      final int skillsPracticed,
-      final int objectivesCompleted,
-      final double avgEnergyLevel,
-      final List<DailyStatsModel> dailyBreakdown}) = _$WeeklyStatsModelImpl;
+          {@JsonKey(name: 'total_sessions') final int totalSessions,
+          @JsonKey(name: 'total_minutes') final double totalMinutes,
+          @JsonKey(name: 'skills_practiced') final int skillsPracticed,
+          @JsonKey(name: 'objectives_completed') final int objectivesCompleted,
+          @JsonKey(name: 'avg_energy_level') final double avgEnergyLevel,
+          @JsonKey(name: 'daily_breakdown')
+          final List<ReportsDailyStatsModel> dailyBreakdown}) =
+      _$WeeklyStatsModelImpl;
   const _WeeklyStatsModel._() : super._();
 
   factory _WeeklyStatsModel.fromJson(Map<String, dynamic> json) =
       _$WeeklyStatsModelImpl.fromJson;
 
   @override
+  @JsonKey(name: 'total_sessions')
   int get totalSessions;
   @override
+  @JsonKey(name: 'total_minutes')
   double get totalMinutes;
   @override
+  @JsonKey(name: 'skills_practiced')
   int get skillsPracticed;
   @override
+  @JsonKey(name: 'objectives_completed')
   int get objectivesCompleted;
   @override
+  @JsonKey(name: 'avg_energy_level')
   double get avgEnergyLevel;
   @override
-  List<DailyStatsModel> get dailyBreakdown;
+  @JsonKey(name: 'daily_breakdown')
+  List<ReportsDailyStatsModel> get dailyBreakdown;
   @override
   @JsonKey(ignore: true)
   _$$WeeklyStatsModelImplCopyWith<_$WeeklyStatsModelImpl> get copyWith =>

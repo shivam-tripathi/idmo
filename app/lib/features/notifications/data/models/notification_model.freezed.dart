@@ -20,15 +20,21 @@ NotificationModel _$NotificationModelFromJson(Map<String, dynamic> json) {
 
 /// @nodoc
 mixin _$NotificationModel {
+  @JsonKey(name: 'notification_id')
   String get notificationId => throw _privateConstructorUsedError;
+  @JsonKey(name: 'parent_id')
   String get parentId => throw _privateConstructorUsedError;
+  @JsonKey(name: 'child_id')
   String get childId => throw _privateConstructorUsedError;
   String get type => throw _privateConstructorUsedError;
   String get title => throw _privateConstructorUsedError;
   String get body => throw _privateConstructorUsedError;
   Map<String, dynamic> get data => throw _privateConstructorUsedError;
+  @JsonKey(name: 'sent_at')
   DateTime get sentAt => throw _privateConstructorUsedError;
+  @JsonKey(name: 'read_at')
   DateTime? get readAt => throw _privateConstructorUsedError;
+  @JsonKey(name: 'action_url')
   String? get actionUrl => throw _privateConstructorUsedError;
 
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -44,16 +50,16 @@ abstract class $NotificationModelCopyWith<$Res> {
       _$NotificationModelCopyWithImpl<$Res, NotificationModel>;
   @useResult
   $Res call(
-      {String notificationId,
-      String parentId,
-      String childId,
+      {@JsonKey(name: 'notification_id') String notificationId,
+      @JsonKey(name: 'parent_id') String parentId,
+      @JsonKey(name: 'child_id') String childId,
       String type,
       String title,
       String body,
       Map<String, dynamic> data,
-      DateTime sentAt,
-      DateTime? readAt,
-      String? actionUrl});
+      @JsonKey(name: 'sent_at') DateTime sentAt,
+      @JsonKey(name: 'read_at') DateTime? readAt,
+      @JsonKey(name: 'action_url') String? actionUrl});
 }
 
 /// @nodoc
@@ -134,16 +140,16 @@ abstract class _$$NotificationModelImplCopyWith<$Res>
   @override
   @useResult
   $Res call(
-      {String notificationId,
-      String parentId,
-      String childId,
+      {@JsonKey(name: 'notification_id') String notificationId,
+      @JsonKey(name: 'parent_id') String parentId,
+      @JsonKey(name: 'child_id') String childId,
       String type,
       String title,
       String body,
       Map<String, dynamic> data,
-      DateTime sentAt,
-      DateTime? readAt,
-      String? actionUrl});
+      @JsonKey(name: 'sent_at') DateTime sentAt,
+      @JsonKey(name: 'read_at') DateTime? readAt,
+      @JsonKey(name: 'action_url') String? actionUrl});
 }
 
 /// @nodoc
@@ -217,16 +223,16 @@ class __$$NotificationModelImplCopyWithImpl<$Res>
 @JsonSerializable()
 class _$NotificationModelImpl extends _NotificationModel {
   const _$NotificationModelImpl(
-      {required this.notificationId,
-      required this.parentId,
-      required this.childId,
+      {@JsonKey(name: 'notification_id') required this.notificationId,
+      @JsonKey(name: 'parent_id') required this.parentId,
+      @JsonKey(name: 'child_id') required this.childId,
       required this.type,
       required this.title,
       required this.body,
       final Map<String, dynamic> data = const {},
-      required this.sentAt,
-      this.readAt,
-      this.actionUrl})
+      @JsonKey(name: 'sent_at') required this.sentAt,
+      @JsonKey(name: 'read_at') this.readAt,
+      @JsonKey(name: 'action_url') this.actionUrl})
       : _data = data,
         super._();
 
@@ -234,10 +240,13 @@ class _$NotificationModelImpl extends _NotificationModel {
       _$$NotificationModelImplFromJson(json);
 
   @override
+  @JsonKey(name: 'notification_id')
   final String notificationId;
   @override
+  @JsonKey(name: 'parent_id')
   final String parentId;
   @override
+  @JsonKey(name: 'child_id')
   final String childId;
   @override
   final String type;
@@ -255,10 +264,13 @@ class _$NotificationModelImpl extends _NotificationModel {
   }
 
   @override
+  @JsonKey(name: 'sent_at')
   final DateTime sentAt;
   @override
+  @JsonKey(name: 'read_at')
   final DateTime? readAt;
   @override
+  @JsonKey(name: 'action_url')
   final String? actionUrl;
 
   @override
@@ -318,15 +330,16 @@ class _$NotificationModelImpl extends _NotificationModel {
 
 abstract class _NotificationModel extends NotificationModel {
   const factory _NotificationModel(
-      {required final String notificationId,
-      required final String parentId,
-      required final String childId,
+      {@JsonKey(name: 'notification_id') required final String notificationId,
+      @JsonKey(name: 'parent_id') required final String parentId,
+      @JsonKey(name: 'child_id') required final String childId,
       required final String type,
       required final String title,
       required final String body,
       final Map<String, dynamic> data,
-      required final DateTime sentAt,
-      final DateTime? readAt,
+      @JsonKey(name: 'sent_at') required final DateTime sentAt,
+      @JsonKey(name: 'read_at') final DateTime? readAt,
+      @JsonKey(name: 'action_url')
       final String? actionUrl}) = _$NotificationModelImpl;
   const _NotificationModel._() : super._();
 
@@ -334,10 +347,13 @@ abstract class _NotificationModel extends NotificationModel {
       _$NotificationModelImpl.fromJson;
 
   @override
+  @JsonKey(name: 'notification_id')
   String get notificationId;
   @override
+  @JsonKey(name: 'parent_id')
   String get parentId;
   @override
+  @JsonKey(name: 'child_id')
   String get childId;
   @override
   String get type;
@@ -348,10 +364,13 @@ abstract class _NotificationModel extends NotificationModel {
   @override
   Map<String, dynamic> get data;
   @override
+  @JsonKey(name: 'sent_at')
   DateTime get sentAt;
   @override
+  @JsonKey(name: 'read_at')
   DateTime? get readAt;
   @override
+  @JsonKey(name: 'action_url')
   String? get actionUrl;
   @override
   @JsonKey(ignore: true)

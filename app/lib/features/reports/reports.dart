@@ -8,7 +8,7 @@ export 'data/models/win_model.dart';
 export 'data/models/upcoming_item_model.dart';
 export 'data/models/attention_item_model.dart';
 export 'data/models/weekly_stats_model.dart';
-export 'data/models/daily_stats_model.dart';
+export 'data/models/reports_daily_stats_model.dart';
 export 'data/models/detailed_breakdown_model.dart';
 
 // Domain Layer

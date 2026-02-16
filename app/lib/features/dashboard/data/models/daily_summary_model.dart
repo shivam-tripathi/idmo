@@ -2,7 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../domain/entities/daily_summary.dart';
 import 'session_summary_model.dart';
 import 'highlight_model.dart';
-import 'daily_stats_model.dart';
+import 'dashboard_daily_stats_model.dart';
 
 part 'daily_summary_model.freezed.dart';
 part 'daily_summary_model.g.dart';
@@ -14,7 +14,7 @@ class DailySummaryModel with _$DailySummaryModel {
     @JsonKey(name: 'child_id') required String childId,
     @Default([]) List<SessionSummaryModel> sessions,
     @Default([]) List<HighlightModel> highlights,
-    required DailyStatsModel stats,
+    required DashboardDailyStatsModel stats,
   }) = _DailySummaryModel;
 
   factory DailySummaryModel.fromJson(Map<String, dynamic> json) =>

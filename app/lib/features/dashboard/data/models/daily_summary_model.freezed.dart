@@ -25,7 +25,7 @@ mixin _$DailySummaryModel {
   String get childId => throw _privateConstructorUsedError;
   List<SessionSummaryModel> get sessions => throw _privateConstructorUsedError;
   List<HighlightModel> get highlights => throw _privateConstructorUsedError;
-  DailyStatsModel get stats => throw _privateConstructorUsedError;
+  DashboardDailyStatsModel get stats => throw _privateConstructorUsedError;
 
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
   @JsonKey(ignore: true)
@@ -44,9 +44,9 @@ abstract class $DailySummaryModelCopyWith<$Res> {
       @JsonKey(name: 'child_id') String childId,
       List<SessionSummaryModel> sessions,
       List<HighlightModel> highlights,
-      DailyStatsModel stats});
+      DashboardDailyStatsModel stats});
 
-  $DailyStatsModelCopyWith<$Res> get stats;
+  $DashboardDailyStatsModelCopyWith<$Res> get stats;
 }
 
 /// @nodoc
@@ -88,14 +88,14 @@ class _$DailySummaryModelCopyWithImpl<$Res, $Val extends DailySummaryModel>
       stats: null == stats
           ? _value.stats
           : stats // ignore: cast_nullable_to_non_nullable
-              as DailyStatsModel,
+              as DashboardDailyStatsModel,
     ) as $Val);
   }
 
   @override
   @pragma('vm:prefer-inline')
-  $DailyStatsModelCopyWith<$Res> get stats {
-    return $DailyStatsModelCopyWith<$Res>(_value.stats, (value) {
+  $DashboardDailyStatsModelCopyWith<$Res> get stats {
+    return $DashboardDailyStatsModelCopyWith<$Res>(_value.stats, (value) {
       return _then(_value.copyWith(stats: value) as $Val);
     });
   }
@@ -114,10 +114,10 @@ abstract class _$$DailySummaryModelImplCopyWith<$Res>
       @JsonKey(name: 'child_id') String childId,
       List<SessionSummaryModel> sessions,
       List<HighlightModel> highlights,
-      DailyStatsModel stats});
+      DashboardDailyStatsModel stats});
 
   @override
-  $DailyStatsModelCopyWith<$Res> get stats;
+  $DashboardDailyStatsModelCopyWith<$Res> get stats;
 }
 
 /// @nodoc
@@ -157,7 +157,7 @@ class __$$DailySummaryModelImplCopyWithImpl<$Res>
       stats: null == stats
           ? _value.stats
           : stats // ignore: cast_nullable_to_non_nullable
-              as DailyStatsModel,
+              as DashboardDailyStatsModel,
     ));
   }
 }
@@ -202,7 +202,7 @@ class _$DailySummaryModelImpl extends _DailySummaryModel {
   }
 
   @override
-  final DailyStatsModel stats;
+  final DashboardDailyStatsModel stats;
 
   @override
   String toString() {
@@ -253,7 +253,7 @@ abstract class _DailySummaryModel extends DailySummaryModel {
       @JsonKey(name: 'child_id') required final String childId,
       final List<SessionSummaryModel> sessions,
       final List<HighlightModel> highlights,
-      required final DailyStatsModel stats}) = _$DailySummaryModelImpl;
+      required final DashboardDailyStatsModel stats}) = _$DailySummaryModelImpl;
   const _DailySummaryModel._() : super._();
 
   factory _DailySummaryModel.fromJson(Map<String, dynamic> json) =
@@ -269,7 +269,7 @@ abstract class _DailySummaryModel extends DailySummaryModel {
   @override
   List<HighlightModel> get highlights;
   @override
-  DailyStatsModel get stats;
+  DashboardDailyStatsModel get stats;
   @override
   @JsonKey(ignore: true)
   _$$DailySummaryModelImplCopyWith<_$DailySummaryModelImpl> get copyWith =>

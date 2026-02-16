@@ -23,7 +23,9 @@ mixin _$UpcomingItemModel {
   String get type => throw _privateConstructorUsedError;
   String get title => throw _privateConstructorUsedError;
   String get description => throw _privateConstructorUsedError;
+  @JsonKey(name: 'estimated_date')
   DateTime? get estimatedDate => throw _privateConstructorUsedError;
+  @JsonKey(name: 'eta_sessions')
   int? get etaSessions => throw _privateConstructorUsedError;
 
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -42,8 +44,8 @@ abstract class $UpcomingItemModelCopyWith<$Res> {
       {String type,
       String title,
       String description,
-      DateTime? estimatedDate,
-      int? etaSessions});
+      @JsonKey(name: 'estimated_date') DateTime? estimatedDate,
+      @JsonKey(name: 'eta_sessions') int? etaSessions});
 }
 
 /// @nodoc
@@ -102,8 +104,8 @@ abstract class _$$UpcomingItemModelImplCopyWith<$Res>
       {String type,
       String title,
       String description,
-      DateTime? estimatedDate,
-      int? etaSessions});
+      @JsonKey(name: 'estimated_date') DateTime? estimatedDate,
+      @JsonKey(name: 'eta_sessions') int? etaSessions});
 }
 
 /// @nodoc
@@ -155,8 +157,8 @@ class _$UpcomingItemModelImpl extends _UpcomingItemModel {
       {required this.type,
       required this.title,
       required this.description,
-      this.estimatedDate,
-      this.etaSessions})
+      @JsonKey(name: 'estimated_date') this.estimatedDate,
+      @JsonKey(name: 'eta_sessions') this.etaSessions})
       : super._();
 
   factory _$UpcomingItemModelImpl.fromJson(Map<String, dynamic> json) =>
@@ -169,8 +171,10 @@ class _$UpcomingItemModelImpl extends _UpcomingItemModel {
   @override
   final String description;
   @override
+  @JsonKey(name: 'estimated_date')
   final DateTime? estimatedDate;
   @override
+  @JsonKey(name: 'eta_sessions')
   final int? etaSessions;
 
   @override
@@ -215,11 +219,12 @@ class _$UpcomingItemModelImpl extends _UpcomingItemModel {
 
 abstract class _UpcomingItemModel extends UpcomingItemModel {
   const factory _UpcomingItemModel(
-      {required final String type,
-      required final String title,
-      required final String description,
-      final DateTime? estimatedDate,
-      final int? etaSessions}) = _$UpcomingItemModelImpl;
+          {required final String type,
+          required final String title,
+          required final String description,
+          @JsonKey(name: 'estimated_date') final DateTime? estimatedDate,
+          @JsonKey(name: 'eta_sessions') final int? etaSessions}) =
+      _$UpcomingItemModelImpl;
   const _UpcomingItemModel._() : super._();
 
   factory _UpcomingItemModel.fromJson(Map<String, dynamic> json) =
@@ -232,8 +237,10 @@ abstract class _UpcomingItemModel extends UpcomingItemModel {
   @override
   String get description;
   @override
+  @JsonKey(name: 'estimated_date')
   DateTime? get estimatedDate;
   @override
+  @JsonKey(name: 'eta_sessions')
   int? get etaSessions;
   @override
   @JsonKey(ignore: true)

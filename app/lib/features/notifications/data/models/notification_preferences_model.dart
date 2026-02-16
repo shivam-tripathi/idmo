@@ -5,18 +5,17 @@ part 'notification_preferences_model.freezed.dart';
 part 'notification_preferences_model.g.dart';
 
 @freezed
-@JsonSerializable(fieldRename: FieldRename.snake)
 class NotificationPreferencesModel with _$NotificationPreferencesModel {
   const factory NotificationPreferencesModel({
-    required String parentId,
-    @Default(true) bool dailySummary,
-    @Default(true) bool weeklyDigest,
-    @Default(true) bool milestoneAlerts,
-    @Default(true) bool misconceptionAlerts,
-    @Default(true) bool emailEnabled,
-    @Default(false) bool pushEnabled,
-    int? quietHoursStart,
-    int? quietHoursEnd,
+    @JsonKey(name: 'parent_id') required String parentId,
+    @JsonKey(name: 'daily_summary') @Default(true) bool dailySummary,
+    @JsonKey(name: 'weekly_digest') @Default(true) bool weeklyDigest,
+    @JsonKey(name: 'milestone_alerts') @Default(true) bool milestoneAlerts,
+    @JsonKey(name: 'misconception_alerts') @Default(true) bool misconceptionAlerts,
+    @JsonKey(name: 'email_enabled') @Default(true) bool emailEnabled,
+    @JsonKey(name: 'push_enabled') @Default(false) bool pushEnabled,
+    @JsonKey(name: 'quiet_hours_start') int? quietHoursStart,
+    @JsonKey(name: 'quiet_hours_end') int? quietHoursEnd,
   }) = _NotificationPreferencesModel;
 
   factory NotificationPreferencesModel.fromJson(Map<String, dynamic> json) =>

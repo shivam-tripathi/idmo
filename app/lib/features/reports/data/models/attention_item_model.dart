@@ -5,15 +5,14 @@ part 'attention_item_model.freezed.dart';
 part 'attention_item_model.g.dart';
 
 @freezed
-@JsonSerializable(fieldRename: FieldRename.snake)
 class AttentionItemModel with _$AttentionItemModel {
   const factory AttentionItemModel({
     required String type,
     required String title,
     required String description,
     required String severity,
-    String? relatedId,
-    String? actionUrl,
+    @JsonKey(name: 'related_id') String? relatedId,
+    @JsonKey(name: 'action_url') String? actionUrl,
   }) = _AttentionItemModel;
 
   factory AttentionItemModel.fromJson(Map<String, dynamic> json) =>

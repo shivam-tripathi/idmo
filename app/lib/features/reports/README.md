@@ -15,7 +15,7 @@ reports/
 │   │   ├── upcoming_item_model.dart
 │   │   ├── attention_item_model.dart
 │   │   ├── weekly_stats_model.dart
-│   │   ├── daily_stats_model.dart
+│   │   ├── reports_daily_stats_model.dart
 │   │   └── detailed_breakdown_model.dart
 │   └── repositories/
 │       └── reports_repository_impl.dart        # Repository implementation with error handling

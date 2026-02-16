@@ -201,14 +201,14 @@ class AppRouter {
                 GoRoute(
                   path: 'tracks/:id',
                   builder: (context, state) {
-                    final trackId = state.pathParameters['id']!;
+                    final assignmentId = state.pathParameters['id']!;
                     return Consumer(
                       builder: (context, ref, child) {
                         final childId = ref.watch(currentChildProvider);
                         if (childId == null) return const SizedBox.shrink();
                         return TrackDetailScreen(
                           childId: childId,
-                          trackId: trackId,
+                          assignmentId: assignmentId,
                         );
                       },
                     );

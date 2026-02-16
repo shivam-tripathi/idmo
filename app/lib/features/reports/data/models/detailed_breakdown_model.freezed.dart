@@ -22,7 +22,9 @@ DetailedBreakdownModel _$DetailedBreakdownModelFromJson(
 /// @nodoc
 mixin _$DetailedBreakdownModel {
   List<SessionSummaryModel> get sessions => throw _privateConstructorUsedError;
+  @JsonKey(name: 'skill_breakdown')
   Map<String, dynamic> get skillBreakdown => throw _privateConstructorUsedError;
+  @JsonKey(name: 'track_progress')
   Map<String, dynamic> get trackProgress => throw _privateConstructorUsedError;
 
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -39,8 +41,8 @@ abstract class $DetailedBreakdownModelCopyWith<$Res> {
   @useResult
   $Res call(
       {List<SessionSummaryModel> sessions,
-      Map<String, dynamic> skillBreakdown,
-      Map<String, dynamic> trackProgress});
+      @JsonKey(name: 'skill_breakdown') Map<String, dynamic> skillBreakdown,
+      @JsonKey(name: 'track_progress') Map<String, dynamic> trackProgress});
 }
 
 /// @nodoc
@@ -89,8 +91,8 @@ abstract class _$$DetailedBreakdownModelImplCopyWith<$Res>
   @useResult
   $Res call(
       {List<SessionSummaryModel> sessions,
-      Map<String, dynamic> skillBreakdown,
-      Map<String, dynamic> trackProgress});
+      @JsonKey(name: 'skill_breakdown') Map<String, dynamic> skillBreakdown,
+      @JsonKey(name: 'track_progress') Map<String, dynamic> trackProgress});
 }
 
 /// @nodoc
@@ -132,7 +134,9 @@ class __$$DetailedBreakdownModelImplCopyWithImpl<$Res>
 class _$DetailedBreakdownModelImpl extends _DetailedBreakdownModel {
   const _$DetailedBreakdownModelImpl(
       {final List<SessionSummaryModel> sessions = const [],
+      @JsonKey(name: 'skill_breakdown')
       final Map<String, dynamic> skillBreakdown = const {},
+      @JsonKey(name: 'track_progress')
       final Map<String, dynamic> trackProgress = const {}})
       : _sessions = sessions,
         _skillBreakdown = skillBreakdown,
@@ -153,7 +157,7 @@ class _$DetailedBreakdownModelImpl extends _DetailedBreakdownModel {
 
   final Map<String, dynamic> _skillBreakdown;
   @override
-  @JsonKey()
+  @JsonKey(name: 'skill_breakdown')
   Map<String, dynamic> get skillBreakdown {
     if (_skillBreakdown is EqualUnmodifiableMapView) return _skillBreakdown;
     // ignore: implicit_dynamic_type
@@ -162,7 +166,7 @@ class _$DetailedBreakdownModelImpl extends _DetailedBreakdownModel {
 
   final Map<String, dynamic> _trackProgress;
   @override
-  @JsonKey()
+  @JsonKey(name: 'track_progress')
   Map<String, dynamic> get trackProgress {
     if (_trackProgress is EqualUnmodifiableMapView) return _trackProgress;
     // ignore: implicit_dynamic_type
@@ -212,7 +216,9 @@ class _$DetailedBreakdownModelImpl extends _DetailedBreakdownModel {
 abstract class _DetailedBreakdownModel extends DetailedBreakdownModel {
   const factory _DetailedBreakdownModel(
       {final List<SessionSummaryModel> sessions,
+      @JsonKey(name: 'skill_breakdown')
       final Map<String, dynamic> skillBreakdown,
+      @JsonKey(name: 'track_progress')
       final Map<String, dynamic> trackProgress}) = _$DetailedBreakdownModelImpl;
   const _DetailedBreakdownModel._() : super._();
 
@@ -222,8 +228,10 @@ abstract class _DetailedBreakdownModel extends DetailedBreakdownModel {
   @override
   List<SessionSummaryModel> get sessions;
   @override
+  @JsonKey(name: 'skill_breakdown')
   Map<String, dynamic> get skillBreakdown;
   @override
+  @JsonKey(name: 'track_progress')
   Map<String, dynamic> get trackProgress;
   @override
   @JsonKey(ignore: true)

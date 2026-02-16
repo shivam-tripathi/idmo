@@ -10,20 +10,19 @@ part 'weekly_report_model.freezed.dart';
 part 'weekly_report_model.g.dart';
 
 @freezed
-@JsonSerializable(fieldRename: FieldRename.snake)
 class WeeklyReportModel with _$WeeklyReportModel {
   const factory WeeklyReportModel({
-    required String reportId,
-    required String childId,
+    @JsonKey(name: 'report_id') required String reportId,
+    @JsonKey(name: 'child_id') required String childId,
     required String week,
-    required DateTime weekStart,
-    required DateTime weekEnd,
+    @JsonKey(name: 'week_start') required DateTime weekStart,
+    @JsonKey(name: 'week_end') required DateTime weekEnd,
     @Default([]) List<WinModel> wins,
-    required WeeklyStatsModel activitySummary,
-    @Default([]) List<UpcomingItemModel> whatsNext,
-    @Default([]) List<AttentionItemModel> needsAttention,
-    required DetailedBreakdownModel detailedBreakdown,
-    String? exportUrl,
+    @JsonKey(name: 'activity_summary') required WeeklyStatsModel activitySummary,
+    @JsonKey(name: 'whats_next') @Default([]) List<UpcomingItemModel> whatsNext,
+    @JsonKey(name: 'needs_attention') @Default([]) List<AttentionItemModel> needsAttention,
+    @JsonKey(name: 'detailed_breakdown') required DetailedBreakdownModel detailedBreakdown,
+    @JsonKey(name: 'export_url') String? exportUrl,
   }) = _WeeklyReportModel;
 
   factory WeeklyReportModel.fromJson(Map<String, dynamic> json) =>

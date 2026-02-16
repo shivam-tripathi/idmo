@@ -1,6 +1,6 @@
 import 'package:dartz/dartz.dart';
 import '../../../../core/error/failures.dart';
-import '../../../../core/usecases/usecase.dart';
+import '../../../../core/utils/usecase.dart';
 import '../entities/auth_token.dart';
 import '../repositories/auth_refresh_repository.dart';
 

@@ -6,12 +6,11 @@ part 'detailed_breakdown_model.freezed.dart';
 part 'detailed_breakdown_model.g.dart';
 
 @freezed
-@JsonSerializable(fieldRename: FieldRename.snake)
 class DetailedBreakdownModel with _$DetailedBreakdownModel {
   const factory DetailedBreakdownModel({
     @Default([]) List<SessionSummaryModel> sessions,
-    @Default({}) Map<String, dynamic> skillBreakdown,
-    @Default({}) Map<String, dynamic> trackProgress,
+    @JsonKey(name: 'skill_breakdown') @Default({}) Map<String, dynamic> skillBreakdown,
+    @JsonKey(name: 'track_progress') @Default({}) Map<String, dynamic> trackProgress,
   }) = _DetailedBreakdownModel;
 
   factory DetailedBreakdownModel.fromJson(Map<String, dynamic> json) =>

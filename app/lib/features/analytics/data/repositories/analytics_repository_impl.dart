@@ -3,6 +3,7 @@ import '../../../../core/error/failures.dart';
 import '../../domain/entities/cognitive_skills_overview.dart';
 import '../../domain/entities/skill_detail.dart';
 import '../../domain/entities/misconception.dart';
+import '../../domain/entities/track_assignment.dart';
 import '../../domain/repositories/analytics_repository.dart';
 import '../datasources/analytics_remote_data_source.dart';
 

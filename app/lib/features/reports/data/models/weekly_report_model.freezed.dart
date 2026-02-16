@@ -20,18 +20,27 @@ WeeklyReportModel _$WeeklyReportModelFromJson(Map<String, dynamic> json) {
 
 /// @nodoc
 mixin _$WeeklyReportModel {
+  @JsonKey(name: 'report_id')
   String get reportId => throw _privateConstructorUsedError;
+  @JsonKey(name: 'child_id')
   String get childId => throw _privateConstructorUsedError;
   String get week => throw _privateConstructorUsedError;
+  @JsonKey(name: 'week_start')
   DateTime get weekStart => throw _privateConstructorUsedError;
+  @JsonKey(name: 'week_end')
   DateTime get weekEnd => throw _privateConstructorUsedError;
   List<WinModel> get wins => throw _privateConstructorUsedError;
+  @JsonKey(name: 'activity_summary')
   WeeklyStatsModel get activitySummary => throw _privateConstructorUsedError;
+  @JsonKey(name: 'whats_next')
   List<UpcomingItemModel> get whatsNext => throw _privateConstructorUsedError;
+  @JsonKey(name: 'needs_attention')
   List<AttentionItemModel> get needsAttention =>
       throw _privateConstructorUsedError;
+  @JsonKey(name: 'detailed_breakdown')
   DetailedBreakdownModel get detailedBreakdown =>
       throw _privateConstructorUsedError;
+  @JsonKey(name: 'export_url')
   String? get exportUrl => throw _privateConstructorUsedError;
 
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -47,17 +56,18 @@ abstract class $WeeklyReportModelCopyWith<$Res> {
       _$WeeklyReportModelCopyWithImpl<$Res, WeeklyReportModel>;
   @useResult
   $Res call(
-      {String reportId,
-      String childId,
+      {@JsonKey(name: 'report_id') String reportId,
+      @JsonKey(name: 'child_id') String childId,
       String week,
-      DateTime weekStart,
-      DateTime weekEnd,
+      @JsonKey(name: 'week_start') DateTime weekStart,
+      @JsonKey(name: 'week_end') DateTime weekEnd,
       List<WinModel> wins,
-      WeeklyStatsModel activitySummary,
-      List<UpcomingItemModel> whatsNext,
-      List<AttentionItemModel> needsAttention,
+      @JsonKey(name: 'activity_summary') WeeklyStatsModel activitySummary,
+      @JsonKey(name: 'whats_next') List<UpcomingItemModel> whatsNext,
+      @JsonKey(name: 'needs_attention') List<AttentionItemModel> needsAttention,
+      @JsonKey(name: 'detailed_breakdown')
       DetailedBreakdownModel detailedBreakdown,
-      String? exportUrl});
+      @JsonKey(name: 'export_url') String? exportUrl});
 
   $WeeklyStatsModelCopyWith<$Res> get activitySummary;
   $DetailedBreakdownModelCopyWith<$Res> get detailedBreakdown;
@@ -163,17 +173,18 @@ abstract class _$$WeeklyReportModelImplCopyWith<$Res>
   @override
   @useResult
   $Res call(
-      {String reportId,
-      String childId,
+      {@JsonKey(name: 'report_id') String reportId,
+      @JsonKey(name: 'child_id') String childId,
       String week,
-      DateTime weekStart,
-      DateTime weekEnd,
+      @JsonKey(name: 'week_start') DateTime weekStart,
+      @JsonKey(name: 'week_end') DateTime weekEnd,
       List<WinModel> wins,
-      WeeklyStatsModel activitySummary,
-      List<UpcomingItemModel> whatsNext,
-      List<AttentionItemModel> needsAttention,
+      @JsonKey(name: 'activity_summary') WeeklyStatsModel activitySummary,
+      @JsonKey(name: 'whats_next') List<UpcomingItemModel> whatsNext,
+      @JsonKey(name: 'needs_attention') List<AttentionItemModel> needsAttention,
+      @JsonKey(name: 'detailed_breakdown')
       DetailedBreakdownModel detailedBreakdown,
-      String? exportUrl});
+      @JsonKey(name: 'export_url') String? exportUrl});
 
   @override
   $WeeklyStatsModelCopyWith<$Res> get activitySummary;
@@ -257,17 +268,19 @@ class __$$WeeklyReportModelImplCopyWithImpl<$Res>
 @JsonSerializable()
 class _$WeeklyReportModelImpl extends _WeeklyReportModel {
   const _$WeeklyReportModelImpl(
-      {required this.reportId,
-      required this.childId,
+      {@JsonKey(name: 'report_id') required this.reportId,
+      @JsonKey(name: 'child_id') required this.childId,
       required this.week,
-      required this.weekStart,
-      required this.weekEnd,
+      @JsonKey(name: 'week_start') required this.weekStart,
+      @JsonKey(name: 'week_end') required this.weekEnd,
       final List<WinModel> wins = const [],
-      required this.activitySummary,
+      @JsonKey(name: 'activity_summary') required this.activitySummary,
+      @JsonKey(name: 'whats_next')
       final List<UpcomingItemModel> whatsNext = const [],
+      @JsonKey(name: 'needs_attention')
       final List<AttentionItemModel> needsAttention = const [],
-      required this.detailedBreakdown,
-      this.exportUrl})
+      @JsonKey(name: 'detailed_breakdown') required this.detailedBreakdown,
+      @JsonKey(name: 'export_url') this.exportUrl})
       : _wins = wins,
         _whatsNext = whatsNext,
         _needsAttention = needsAttention,
@@ -277,14 +290,18 @@ class _$WeeklyReportModelImpl extends _WeeklyReportModel {
       _$$WeeklyReportModelImplFromJson(json);
 
   @override
+  @JsonKey(name: 'report_id')
   final String reportId;
   @override
+  @JsonKey(name: 'child_id')
   final String childId;
   @override
   final String week;
   @override
+  @JsonKey(name: 'week_start')
   final DateTime weekStart;
   @override
+  @JsonKey(name: 'week_end')
   final DateTime weekEnd;
   final List<WinModel> _wins;
   @override
@@ -296,10 +313,11 @@ class _$WeeklyReportModelImpl extends _WeeklyReportModel {
   }
 
   @override
+  @JsonKey(name: 'activity_summary')
   final WeeklyStatsModel activitySummary;
   final List<UpcomingItemModel> _whatsNext;
   @override
-  @JsonKey()
+  @JsonKey(name: 'whats_next')
   List<UpcomingItemModel> get whatsNext {
     if (_whatsNext is EqualUnmodifiableListView) return _whatsNext;
     // ignore: implicit_dynamic_type
@@ -308,7 +326,7 @@ class _$WeeklyReportModelImpl extends _WeeklyReportModel {
 
   final List<AttentionItemModel> _needsAttention;
   @override
-  @JsonKey()
+  @JsonKey(name: 'needs_attention')
   List<AttentionItemModel> get needsAttention {
     if (_needsAttention is EqualUnmodifiableListView) return _needsAttention;
     // ignore: implicit_dynamic_type
@@ -316,8 +334,10 @@ class _$WeeklyReportModelImpl extends _WeeklyReportModel {
   }
 
   @override
+  @JsonKey(name: 'detailed_breakdown')
   final DetailedBreakdownModel detailedBreakdown;
   @override
+  @JsonKey(name: 'export_url')
   final String? exportUrl;
 
   @override
@@ -383,43 +403,56 @@ class _$WeeklyReportModelImpl extends _WeeklyReportModel {
 
 abstract class _WeeklyReportModel extends WeeklyReportModel {
   const factory _WeeklyReportModel(
-      {required final String reportId,
-      required final String childId,
-      required final String week,
-      required final DateTime weekStart,
-      required final DateTime weekEnd,
-      final List<WinModel> wins,
-      required final WeeklyStatsModel activitySummary,
-      final List<UpcomingItemModel> whatsNext,
-      final List<AttentionItemModel> needsAttention,
-      required final DetailedBreakdownModel detailedBreakdown,
-      final String? exportUrl}) = _$WeeklyReportModelImpl;
+          {@JsonKey(name: 'report_id') required final String reportId,
+          @JsonKey(name: 'child_id') required final String childId,
+          required final String week,
+          @JsonKey(name: 'week_start') required final DateTime weekStart,
+          @JsonKey(name: 'week_end') required final DateTime weekEnd,
+          final List<WinModel> wins,
+          @JsonKey(name: 'activity_summary')
+          required final WeeklyStatsModel activitySummary,
+          @JsonKey(name: 'whats_next') final List<UpcomingItemModel> whatsNext,
+          @JsonKey(name: 'needs_attention')
+          final List<AttentionItemModel> needsAttention,
+          @JsonKey(name: 'detailed_breakdown')
+          required final DetailedBreakdownModel detailedBreakdown,
+          @JsonKey(name: 'export_url') final String? exportUrl}) =
+      _$WeeklyReportModelImpl;
   const _WeeklyReportModel._() : super._();
 
   factory _WeeklyReportModel.fromJson(Map<String, dynamic> json) =
       _$WeeklyReportModelImpl.fromJson;
 
   @override
+  @JsonKey(name: 'report_id')
   String get reportId;
   @override
+  @JsonKey(name: 'child_id')
   String get childId;
   @override
   String get week;
   @override
+  @JsonKey(name: 'week_start')
   DateTime get weekStart;
   @override
+  @JsonKey(name: 'week_end')
   DateTime get weekEnd;
   @override
   List<WinModel> get wins;
   @override
+  @JsonKey(name: 'activity_summary')
   WeeklyStatsModel get activitySummary;
   @override
+  @JsonKey(name: 'whats_next')
   List<UpcomingItemModel> get whatsNext;
   @override
+  @JsonKey(name: 'needs_attention')
   List<AttentionItemModel> get needsAttention;
   @override
+  @JsonKey(name: 'detailed_breakdown')
   DetailedBreakdownModel get detailedBreakdown;
   @override
+  @JsonKey(name: 'export_url')
   String? get exportUrl;
   @override
   @JsonKey(ignore: true)

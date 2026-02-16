@@ -21,14 +21,23 @@ NotificationPreferencesModel _$NotificationPreferencesModelFromJson(
 
 /// @nodoc
 mixin _$NotificationPreferencesModel {
+  @JsonKey(name: 'parent_id')
   String get parentId => throw _privateConstructorUsedError;
+  @JsonKey(name: 'daily_summary')
   bool get dailySummary => throw _privateConstructorUsedError;
+  @JsonKey(name: 'weekly_digest')
   bool get weeklyDigest => throw _privateConstructorUsedError;
+  @JsonKey(name: 'milestone_alerts')
   bool get milestoneAlerts => throw _privateConstructorUsedError;
+  @JsonKey(name: 'misconception_alerts')
   bool get misconceptionAlerts => throw _privateConstructorUsedError;
+  @JsonKey(name: 'email_enabled')
   bool get emailEnabled => throw _privateConstructorUsedError;
+  @JsonKey(name: 'push_enabled')
   bool get pushEnabled => throw _privateConstructorUsedError;
+  @JsonKey(name: 'quiet_hours_start')
   int? get quietHoursStart => throw _privateConstructorUsedError;
+  @JsonKey(name: 'quiet_hours_end')
   int? get quietHoursEnd => throw _privateConstructorUsedError;
 
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -46,15 +55,15 @@ abstract class $NotificationPreferencesModelCopyWith<$Res> {
           NotificationPreferencesModel>;
   @useResult
   $Res call(
-      {String parentId,
-      bool dailySummary,
-      bool weeklyDigest,
-      bool milestoneAlerts,
-      bool misconceptionAlerts,
-      bool emailEnabled,
-      bool pushEnabled,
-      int? quietHoursStart,
-      int? quietHoursEnd});
+      {@JsonKey(name: 'parent_id') String parentId,
+      @JsonKey(name: 'daily_summary') bool dailySummary,
+      @JsonKey(name: 'weekly_digest') bool weeklyDigest,
+      @JsonKey(name: 'milestone_alerts') bool milestoneAlerts,
+      @JsonKey(name: 'misconception_alerts') bool misconceptionAlerts,
+      @JsonKey(name: 'email_enabled') bool emailEnabled,
+      @JsonKey(name: 'push_enabled') bool pushEnabled,
+      @JsonKey(name: 'quiet_hours_start') int? quietHoursStart,
+      @JsonKey(name: 'quiet_hours_end') int? quietHoursEnd});
 }
 
 /// @nodoc
@@ -132,15 +141,15 @@ abstract class _$$NotificationPreferencesModelImplCopyWith<$Res>
   @override
   @useResult
   $Res call(
-      {String parentId,
-      bool dailySummary,
-      bool weeklyDigest,
-      bool milestoneAlerts,
-      bool misconceptionAlerts,
-      bool emailEnabled,
-      bool pushEnabled,
-      int? quietHoursStart,
-      int? quietHoursEnd});
+      {@JsonKey(name: 'parent_id') String parentId,
+      @JsonKey(name: 'daily_summary') bool dailySummary,
+      @JsonKey(name: 'weekly_digest') bool weeklyDigest,
+      @JsonKey(name: 'milestone_alerts') bool milestoneAlerts,
+      @JsonKey(name: 'misconception_alerts') bool misconceptionAlerts,
+      @JsonKey(name: 'email_enabled') bool emailEnabled,
+      @JsonKey(name: 'push_enabled') bool pushEnabled,
+      @JsonKey(name: 'quiet_hours_start') int? quietHoursStart,
+      @JsonKey(name: 'quiet_hours_end') int? quietHoursEnd});
 }
 
 /// @nodoc
@@ -211,15 +220,15 @@ class __$$NotificationPreferencesModelImplCopyWithImpl<$Res>
 @JsonSerializable()
 class _$NotificationPreferencesModelImpl extends _NotificationPreferencesModel {
   const _$NotificationPreferencesModelImpl(
-      {required this.parentId,
-      this.dailySummary = true,
-      this.weeklyDigest = true,
-      this.milestoneAlerts = true,
-      this.misconceptionAlerts = true,
-      this.emailEnabled = true,
-      this.pushEnabled = false,
-      this.quietHoursStart,
-      this.quietHoursEnd})
+      {@JsonKey(name: 'parent_id') required this.parentId,
+      @JsonKey(name: 'daily_summary') this.dailySummary = true,
+      @JsonKey(name: 'weekly_digest') this.weeklyDigest = true,
+      @JsonKey(name: 'milestone_alerts') this.milestoneAlerts = true,
+      @JsonKey(name: 'misconception_alerts') this.misconceptionAlerts = true,
+      @JsonKey(name: 'email_enabled') this.emailEnabled = true,
+      @JsonKey(name: 'push_enabled') this.pushEnabled = false,
+      @JsonKey(name: 'quiet_hours_start') this.quietHoursStart,
+      @JsonKey(name: 'quiet_hours_end') this.quietHoursEnd})
       : super._();
 
   factory _$NotificationPreferencesModelImpl.fromJson(
@@ -227,28 +236,31 @@ class _$NotificationPreferencesModelImpl extends _NotificationPreferencesModel {
       _$$NotificationPreferencesModelImplFromJson(json);
 
   @override
+  @JsonKey(name: 'parent_id')
   final String parentId;
   @override
-  @JsonKey()
+  @JsonKey(name: 'daily_summary')
   final bool dailySummary;
   @override
-  @JsonKey()
+  @JsonKey(name: 'weekly_digest')
   final bool weeklyDigest;
   @override
-  @JsonKey()
+  @JsonKey(name: 'milestone_alerts')
   final bool milestoneAlerts;
   @override
-  @JsonKey()
+  @JsonKey(name: 'misconception_alerts')
   final bool misconceptionAlerts;
   @override
-  @JsonKey()
+  @JsonKey(name: 'email_enabled')
   final bool emailEnabled;
   @override
-  @JsonKey()
+  @JsonKey(name: 'push_enabled')
   final bool pushEnabled;
   @override
+  @JsonKey(name: 'quiet_hours_start')
   final int? quietHoursStart;
   @override
+  @JsonKey(name: 'quiet_hours_end')
   final int? quietHoursEnd;
 
   @override
@@ -314,37 +326,47 @@ class _$NotificationPreferencesModelImpl extends _NotificationPreferencesModel {
 abstract class _NotificationPreferencesModel
     extends NotificationPreferencesModel {
   const factory _NotificationPreferencesModel(
-      {required final String parentId,
-      final bool dailySummary,
-      final bool weeklyDigest,
-      final bool milestoneAlerts,
-      final bool misconceptionAlerts,
-      final bool emailEnabled,
-      final bool pushEnabled,
-      final int? quietHoursStart,
-      final int? quietHoursEnd}) = _$NotificationPreferencesModelImpl;
+          {@JsonKey(name: 'parent_id') required final String parentId,
+          @JsonKey(name: 'daily_summary') final bool dailySummary,
+          @JsonKey(name: 'weekly_digest') final bool weeklyDigest,
+          @JsonKey(name: 'milestone_alerts') final bool milestoneAlerts,
+          @JsonKey(name: 'misconception_alerts') final bool misconceptionAlerts,
+          @JsonKey(name: 'email_enabled') final bool emailEnabled,
+          @JsonKey(name: 'push_enabled') final bool pushEnabled,
+          @JsonKey(name: 'quiet_hours_start') final int? quietHoursStart,
+          @JsonKey(name: 'quiet_hours_end') final int? quietHoursEnd}) =
+      _$NotificationPreferencesModelImpl;
   const _NotificationPreferencesModel._() : super._();
 
   factory _NotificationPreferencesModel.fromJson(Map<String, dynamic> json) =
       _$NotificationPreferencesModelImpl.fromJson;
 
   @override
+  @JsonKey(name: 'parent_id')
   String get parentId;
   @override
+  @JsonKey(name: 'daily_summary')
   bool get dailySummary;
   @override
+  @JsonKey(name: 'weekly_digest')
   bool get weeklyDigest;
   @override
+  @JsonKey(name: 'milestone_alerts')
   bool get milestoneAlerts;
   @override
+  @JsonKey(name: 'misconception_alerts')
   bool get misconceptionAlerts;
   @override
+  @JsonKey(name: 'email_enabled')
   bool get emailEnabled;
   @override
+  @JsonKey(name: 'push_enabled')
   bool get pushEnabled;
   @override
+  @JsonKey(name: 'quiet_hours_start')
   int? get quietHoursStart;
   @override
+  @JsonKey(name: 'quiet_hours_end')
   int? get quietHoursEnd;
   @override
   @JsonKey(ignore: true)

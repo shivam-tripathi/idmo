@@ -20,7 +20,8 @@ _$DailySummaryModelImpl _$$DailySummaryModelImplFromJson(
               ?.map((e) => HighlightModel.fromJson(e as Map<String, dynamic>))
               .toList() ??
           const [],
-      stats: DailyStatsModel.fromJson(json['stats'] as Map<String, dynamic>),
+      stats: DashboardDailyStatsModel.fromJson(
+          json['stats'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$$DailySummaryModelImplToJson(

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../widgets/progress_bar_widget.dart';
 import '../providers/analytics_provider.dart';
 import '../../domain/entities/track_assignment.dart';
 import 'track_detail_screen.dart';
 import '../../../../core/theme/brand_theme.dart';
 import '../../../../core/widgets/bouncy_tap.dart';
+import '../../../../core/navigation/app_router.dart';
 
 class TracksProgressScreen extends ConsumerStatefulWidget {
   final String childId;

@@ -24,7 +24,9 @@ mixin _$AttentionItemModel {
   String get title => throw _privateConstructorUsedError;
   String get description => throw _privateConstructorUsedError;
   String get severity => throw _privateConstructorUsedError;
+  @JsonKey(name: 'related_id')
   String? get relatedId => throw _privateConstructorUsedError;
+  @JsonKey(name: 'action_url')
   String? get actionUrl => throw _privateConstructorUsedError;
 
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -44,8 +46,8 @@ abstract class $AttentionItemModelCopyWith<$Res> {
       String title,
       String description,
       String severity,
-      String? relatedId,
-      String? actionUrl});
+      @JsonKey(name: 'related_id') String? relatedId,
+      @JsonKey(name: 'action_url') String? actionUrl});
 }
 
 /// @nodoc
@@ -110,8 +112,8 @@ abstract class _$$AttentionItemModelImplCopyWith<$Res>
       String title,
       String description,
       String severity,
-      String? relatedId,
-      String? actionUrl});
+      @JsonKey(name: 'related_id') String? relatedId,
+      @JsonKey(name: 'action_url') String? actionUrl});
 }
 
 /// @nodoc
@@ -169,8 +171,8 @@ class _$AttentionItemModelImpl extends _AttentionItemModel {
       required this.title,
       required this.description,
       required this.severity,
-      this.relatedId,
-      this.actionUrl})
+      @JsonKey(name: 'related_id') this.relatedId,
+      @JsonKey(name: 'action_url') this.actionUrl})
       : super._();
 
   factory _$AttentionItemModelImpl.fromJson(Map<String, dynamic> json) =>
@@ -185,8 +187,10 @@ class _$AttentionItemModelImpl extends _AttentionItemModel {
   @override
   final String severity;
   @override
+  @JsonKey(name: 'related_id')
   final String? relatedId;
   @override
+  @JsonKey(name: 'action_url')
   final String? actionUrl;
 
   @override
@@ -233,12 +237,13 @@ class _$AttentionItemModelImpl extends _AttentionItemModel {
 
 abstract class _AttentionItemModel extends AttentionItemModel {
   const factory _AttentionItemModel(
-      {required final String type,
-      required final String title,
-      required final String description,
-      required final String severity,
-      final String? relatedId,
-      final String? actionUrl}) = _$AttentionItemModelImpl;
+          {required final String type,
+          required final String title,
+          required final String description,
+          required final String severity,
+          @JsonKey(name: 'related_id') final String? relatedId,
+          @JsonKey(name: 'action_url') final String? actionUrl}) =
+      _$AttentionItemModelImpl;
   const _AttentionItemModel._() : super._();
 
   factory _AttentionItemModel.fromJson(Map<String, dynamic> json) =
@@ -253,8 +258,10 @@ abstract class _AttentionItemModel extends AttentionItemModel {
   @override
   String get severity;
   @override
+  @JsonKey(name: 'related_id')
   String? get relatedId;
   @override
+  @JsonKey(name: 'action_url')
   String? get actionUrl;
   @override
   @JsonKey(ignore: true)
