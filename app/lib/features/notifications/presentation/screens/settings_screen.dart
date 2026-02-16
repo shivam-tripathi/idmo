@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'notification_preferences_screen.dart';
+import '../../../../core/navigation/app_router.dart';
+import '../../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../../auth/presentation/bloc/auth_event.dart';
 
 class SettingsScreen extends StatelessWidget {
   final String parentId;
@@ -139,9 +144,7 @@ class SettingsScreen extends StatelessWidget {
                         onPressed: () {
                           Navigator.pop(context);
                           // Perform logout
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Logout coming soon')),
-                          );
+                          context.read<AuthBloc>().add(const AuthEvent.logout());
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.red,

@@ -219,7 +219,7 @@ final latestSessionProvider = FutureProvider.family<Map<String, dynamic>, Latest
 );
 
 /// Track Assignments Provider
-final childTrackAssignmentsProvider = FutureProvider.family<List<TrackAssignment>, String>(
+final childTrackAssignmentsListProvider = FutureProvider.family<List<TrackAssignment>, String>(
   (ref, childId) async {
     final repository = ref.watch(analyticsRepositoryProvider);
     final result = await repository.listTrackAssignments(childId);

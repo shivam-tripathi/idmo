@@ -241,7 +241,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
       _amplitudeSubscription?.cancel();
       _amplitudeSubscription = null;
 
-      final sessionId = context.read<ConversationBloc>().state.sessionId;
+      final sessionId = _conversationBloc.state.sessionId;
       if (sessionId == null) {
         AppLogger.w('ChatPage: No active session, discarding recording');
         _stopRecordingTimer();
@@ -305,7 +305,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   Future<void> _sendVoiceMessage(String sessionId, String recordingPath) async {
     if (mounted) setState(() => _isSending = true);
     try {
-      final state = context.read<ConversationBloc>().state;
+      final state = _conversationBloc.state;
       final childId = state.childId;
 
       if (childId == null) {
@@ -350,12 +350,12 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
           if (mounted) setState(() => _isSending = false);
           // Update UI with transcript + response text
           if (mounted) {
-            context.read<ConversationBloc>().add(
-                  ConversationEvent.voiceResponseReceived(
-                    transcript: response.transcript,
-                    responseText: response.responseText,
-                  ),
-                );
+            _conversationBloc.add(
+              ConversationEvent.voiceResponseReceived(
+                transcript: response.transcript,
+                responseText: response.responseText,
+              ),
+            );
           }
 
           // Save TTS response audio
@@ -430,25 +430,14 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                       );
                     },
                     builder: (context, state) {
-                      final messages = state.maybeWhen(
-                        sessionReady: (_, __) => <Message>[],
-                        sendingMessage: (_, __, m, ___) => m,
-                        streaming: (_, __, m, ___, ____) => m,
-                        messageSuccess: (_, __, m, ___) => m,
-                        historyLoaded: (_, __, m) => m,
-                        error: (_, __, ___, m) => m ?? [],
-                        orElse: () => <Message>[],
-                      );
+                      final messages = state.messages ?? [];
 
                       final streamingText = state.maybeWhen(
                         streaming: (_, __, ___, text, ____) => text,
                         orElse: () => null,
                       );
 
-                      final isLoading = state.maybeWhen(
-                        sendingMessage: (_, __, ___, ____) => true,
-                        orElse: () => false,
-                      );
+                      final isLoading = state.isLoading;
 
                       return _buildImmersiveContent(
                         context,
@@ -610,12 +599,14 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                       ),
                     ),
                     child: ClipOval(
-                      child: Image.network(
-                        character.avatarUrl ?? '',
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const Icon(Icons.person, size: 100, color: Colors.grey),
-                      ),
+                      child: (character.avatarUrl != null && character.avatarUrl!.isNotEmpty)
+                        ? Image.network(
+                            character.avatarUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Icon(Icons.person, size: 100, color: Colors.grey),
+                          )
+                        : const Icon(Icons.person, size: 100, color: Colors.grey),
                     ),
                   ),
                 ],
@@ -730,9 +721,9 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     final text = _textController.text.trim();
     if (text.isEmpty) return;
 
-    context.read<ConversationBloc>().add(
-          ConversationEvent.sendMessage(message: text),
-        );
+    _conversationBloc.add(
+      ConversationEvent.sendMessage(message: text),
+    );
 
     _textController.clear();
   }

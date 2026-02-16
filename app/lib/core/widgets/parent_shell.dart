@@ -58,7 +58,7 @@ class ParentShell extends StatelessWidget {
           if (childId == null) return const SizedBox.shrink();
           
           return BouncyTap(
-            onTap: () => context.push(AppRouter.characterSelection),
+            onTap: () => context.go(AppRouter.characterSelection),
             child: Container(
               height: 70,
               width: 70,

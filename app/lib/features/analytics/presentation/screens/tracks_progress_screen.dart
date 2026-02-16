@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../widgets/progress_bar_widget.dart';
 import '../providers/analytics_provider.dart';
 import '../../domain/entities/track_assignment.dart';
-import 'track_detail_screen.dart';
 import '../../../../core/theme/brand_theme.dart';
 import '../../../../core/widgets/bouncy_tap.dart';
 import '../../../../core/navigation/app_router.dart';
@@ -26,7 +25,7 @@ class _TracksProgressScreenState extends ConsumerState<TracksProgressScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final assignmentsAsync = ref.watch(childTrackAssignmentsProvider(widget.childId));
+    final assignmentsAsync = ref.watch(childTrackAssignmentsListProvider(widget.childId));
 
     return Scaffold(
       backgroundColor: theme.colorScheme.background,
@@ -36,7 +35,7 @@ class _TracksProgressScreenState extends ConsumerState<TracksProgressScreen> {
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () {
-              ref.invalidate(childTrackAssignmentsProvider(widget.childId));
+              ref.invalidate(childTrackAssignmentsListProvider(widget.childId));
             },
           ),
         ],
@@ -54,7 +53,7 @@ class _TracksProgressScreenState extends ConsumerState<TracksProgressScreen> {
 
     return RefreshIndicator(
       onRefresh: () async {
-        ref.invalidate(childTrackAssignmentsProvider(widget.childId));
+        ref.invalidate(childTrackAssignmentsListProvider(widget.childId));
       },
       child: CustomScrollView(
         slivers: [
@@ -256,7 +255,7 @@ class _TracksProgressScreenState extends ConsumerState<TracksProgressScreen> {
           Text(message),
           const SizedBox(height: 16),
           ElevatedButton(
-            onPressed: () => ref.invalidate(childTrackAssignmentsProvider(widget.childId)),
+            onPressed: () => ref.invalidate(childTrackAssignmentsListProvider(widget.childId)),
             child: const Text('Retry'),
           ),
         ],
