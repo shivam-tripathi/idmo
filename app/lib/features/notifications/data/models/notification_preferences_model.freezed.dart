@@ -208,8 +208,7 @@ class __$$NotificationPreferencesModelImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-
-@JsonSerializable(fieldRename: FieldRename.snake)
+@JsonSerializable()
 class _$NotificationPreferencesModelImpl extends _NotificationPreferencesModel {
   const _$NotificationPreferencesModelImpl(
       {required this.parentId,

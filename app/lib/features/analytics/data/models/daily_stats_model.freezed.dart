@@ -149,8 +149,7 @@ class __$$DailyStatsModelImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-
-@JsonSerializable(fieldRename: FieldRename.snake)
+@JsonSerializable()
 class _$DailyStatsModelImpl extends _DailyStatsModel {
   const _$DailyStatsModelImpl(
       {this.sessionCount = 0,

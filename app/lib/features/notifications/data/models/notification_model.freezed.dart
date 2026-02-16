@@ -214,8 +214,7 @@ class __$$NotificationModelImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-
-@JsonSerializable(fieldRename: FieldRename.snake)
+@JsonSerializable()
 class _$NotificationModelImpl extends _NotificationModel {
   const _$NotificationModelImpl(
       {required this.notificationId,
