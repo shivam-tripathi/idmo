@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../domain/entities/daily_stats.dart';
+import '../../../../core/theme/brand_theme.dart';
 
 /// Card widget displaying daily statistics
 class StatsCard extends StatelessWidget {
@@ -14,66 +15,88 @@ class StatsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Card(
+    return Container(
       margin: const EdgeInsets.all(16),
-      elevation: 4,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(BrandTheme.cornerRadiusLarge),
+        boxShadow: BrandTheme.softShadow,
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Today\'s Activity',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: BrandTheme.primaryPurple.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(
+                    Icons.insights_rounded,
+                    color: BrandTheme.primaryPurple,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  'Today\'s Activity',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF2D3436),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
 
             // Stats Grid
             Row(
               children: [
                 Expanded(
                   child: _StatItem(
-                    icon: Icons.play_circle_outline,
+                    icon: Icons.play_circle_rounded,
                     label: 'Sessions',
                     value: stats.sessionCount.toString(),
-                    theme: theme,
+                    color: BrandTheme.primaryPurple,
                   ),
                 ),
                 Expanded(
                   child: _StatItem(
-                    icon: Icons.timer_outlined,
+                    icon: Icons.timer_rounded,
                     label: 'Minutes',
                     value: stats.totalMinutes.toInt().toString(),
-                    theme: theme,
+                    color: BrandTheme.secondaryBlue,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
 
             Row(
               children: [
                 Expanded(
                   child: _StatItem(
-                    icon: Icons.trending_up,
+                    icon: Icons.auto_graph_rounded,
                     label: 'Skills',
                     value: stats.skillsPracticed.toString(),
-                    theme: theme,
+                    color: BrandTheme.playfulPink,
                   ),
                 ),
                 Expanded(
                   child: _StatItem(
-                    icon: Icons.check_circle_outline,
+                    icon: Icons.verified_rounded,
                     label: 'Mastered',
                     value: stats.objectivesMastered.toString(),
-                    theme: theme,
+                    color: BrandTheme.mintGreen,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
 
             // Energy Level Bar
             _EnergyLevelBar(
@@ -91,37 +114,45 @@ class _StatItem extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
-  final ThemeData theme;
+  final Color color;
 
   const _StatItem({
     required this.icon,
     required this.label,
     required this.value,
-    required this.theme,
+    required this.color,
   });
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       children: [
-        Icon(
-          icon,
-          size: 32,
-          color: theme.colorScheme.primary,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          value,
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: theme.colorScheme.primary,
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.1),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            icon,
+            size: 28,
+            color: color,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 12),
+        Text(
+          value,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: const Color(0xFF2D3436),
+          ),
+        ),
         Text(
           label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: const Color(0xFF636E72),
+            fontWeight: FontWeight.w500,
           ),
         ),
       ],
@@ -139,59 +170,92 @@ class _EnergyLevelBar extends StatelessWidget {
   });
 
   String _getEnergyLabel(double energy) {
-    if (energy >= 80) return 'Highly Engaged';
-    if (energy >= 60) return 'Good Energy';
-    if (energy >= 40) return 'Moderate Energy';
-    if (energy >= 20) return 'Low Energy';
-    return 'Very Low Energy';
+    if (energy >= 80) return 'Highly Engaged 🚀';
+    if (energy >= 60) return 'Good Energy ✨';
+    if (energy >= 40) return 'Moderate Energy 🌊';
+    if (energy >= 20) return 'Low Energy ☁️';
+    return 'Very Low Energy 😴';
   }
 
   Color _getEnergyColor(double energy) {
-    if (energy >= 80) return Colors.green;
-    if (energy >= 60) return Colors.lightGreen;
-    if (energy >= 40) return Colors.orange;
-    if (energy >= 20) return Colors.deepOrange;
-    return Colors.red;
+    if (energy >= 80) return BrandTheme.mintGreen;
+    if (energy >= 60) return BrandTheme.secondaryBlue;
+    if (energy >= 40) return BrandTheme.accentYellow;
+    if (energy >= 20) return BrandTheme.playfulPink;
+    return Colors.redAccent;
   }
 
   @override
   Widget build(BuildContext context) {
     final energyColor = _getEnergyColor(energyLevel);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Average Energy',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w500,
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceVariant.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(BrandTheme.cornerRadiusMedium),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Average Energy',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF2D3436),
+                ),
               ),
-            ),
-            Text(
-              _getEnergyLabel(energyLevel),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: energyColor,
-                fontWeight: FontWeight.bold,
+              Text(
+                _getEnergyLabel(energyLevel),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: energyColor,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-
-        // Energy bar
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: LinearProgressIndicator(
-            value: energyLevel / 100,
-            minHeight: 12,
-            backgroundColor: theme.colorScheme.surfaceVariant,
-            valueColor: AlwaysStoppedAnimation<Color>(energyColor),
+            ],
           ),
-        ),
-      ],
+          const SizedBox(height: 12),
+
+          // Energy bar
+          LayoutBuilder(
+            builder: (context, constraints) {
+              return Stack(
+                children: [
+                  Container(
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 1000),
+                    curve: Curves.easeOutCubic,
+                    height: 12,
+                    width: constraints.maxWidth * (energyLevel / 100),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [energyColor.withOpacity(0.6), energyColor],
+                      ),
+                      borderRadius: BorderRadius.circular(6),
+                      boxShadow: [
+                        BoxShadow(
+                          color: energyColor.withOpacity(0.3),
+                          blurRadius: 4,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }

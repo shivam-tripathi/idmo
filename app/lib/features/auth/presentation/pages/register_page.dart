@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/auth_bloc.dart';
-import '../bloc/auth_bloc.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -79,10 +78,20 @@ class _RegisterPageState extends State<RegisterPage> {
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _passwordController,
-                        decoration: _inputDecoration('Password', Icons.lock),
+                        decoration: _inputDecoration('Password', Icons.lock).copyWith(
+                          helperText: '8+ chars, with A-Z, 0-9 & special char',
+                          helperStyle: const TextStyle(color: Colors.white70, fontSize: 10),
+                        ),
                         style: const TextStyle(color: Colors.white),
                         obscureText: true,
-                        validator: (v) => v!.length < 8 ? 'Min 8 characters' : null,
+                        validator: (v) {
+                          if (v == null || v.length < 8) return 'Min 8 characters';
+                          if (!v.contains(RegExp(r'[A-Z]'))) return 'Add uppercase letter';
+                          if (!v.contains(RegExp(r'[a-z]'))) return 'Add lowercase letter';
+                          if (!v.contains(RegExp(r'[0-9]'))) return 'Add digit';
+                          if (!v.contains(RegExp(r'[!@#$%^&*(),.?":{}|<>]'))) return 'Add special character';
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 32),
                       ElevatedButton(

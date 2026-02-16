@@ -9,6 +9,7 @@ import 'injection_container.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'core/navigation/app_router.dart';
 import 'core/providers/app_providers.dart';
+import 'core/theme/brand_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -126,14 +127,7 @@ class _MyAppState extends ConsumerState<MyApp> {
         child: MaterialApp.router(
           title: 'IDMO Adventure',
           debugShowCheckedModeBanner: false,
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.deepPurple,
-              brightness: Brightness.light,
-            ),
-            useMaterial3: true,
-            textTheme: GoogleFonts.fredokaTextTheme(),
-          ),
+          theme: BrandTheme.lightTheme,
           routerConfig: router,
         ),
       ),

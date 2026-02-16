@@ -7,6 +7,8 @@ import '../widgets/stats_card.dart';
 import '../widgets/highlight_card.dart';
 import 'session_detail_screen.dart';
 import 'highlights_screen.dart';
+import '../../../../core/theme/brand_theme.dart';
+import '../../../../core/widgets/bouncy_tap.dart';
 
 /// Main dashboard screen showing daily feed
 class DailyFeedScreen extends ConsumerStatefulWidget {
@@ -37,12 +39,12 @@ class _DailyFeedScreenState extends ConsumerState<DailyFeedScreen> {
     );
 
     return Scaffold(
+      backgroundColor: theme.colorScheme.background,
       appBar: AppBar(
         title: const Text('Daily Feed'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.emoji_events),
-            onPressed: () {
+          BouncyTap(
+            onTap: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -52,7 +54,18 @@ class _DailyFeedScreenState extends ConsumerState<DailyFeedScreen> {
                 ),
               );
             },
-            tooltip: 'View Highlights',
+            child: Container(
+              margin: const EdgeInsets.only(right: 16),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: BrandTheme.accentYellow.withOpacity(0.2),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.emoji_events_rounded,
+                color: Color(0xFFD35400),
+              ),
+            ),
           ),
         ],
       ),
@@ -84,19 +97,29 @@ class _DailyFeedScreenState extends ConsumerState<DailyFeedScreen> {
               if (summary.highlights.isNotEmpty) ...[
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    padding: const EdgeInsets.fromLTRB(20, 24, 16, 12),
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.auto_awesome,
-                          size: 20,
-                          color: theme.colorScheme.primary,
-                        ),
-                        const SizedBox(width: 8),
                         Text(
-                          'Highlights',
+                          'Daily Highlights',
                           style: theme.textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.bold,
+                            color: const Color(0xFF2D3436),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: BrandTheme.accentYellow.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            'NEW',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: const Color(0xFFD35400),
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                         const Spacer(),
@@ -146,22 +169,13 @@ class _DailyFeedScreenState extends ConsumerState<DailyFeedScreen> {
               // Sessions Section
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.history,
-                        size: 20,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Sessions',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
+                  padding: const EdgeInsets.fromLTRB(20, 24, 16, 12),
+                  child: Text(
+                    'Learning Sessions',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF2D3436),
+                    ),
                   ),
                 ),
               ),
@@ -169,23 +183,42 @@ class _DailyFeedScreenState extends ConsumerState<DailyFeedScreen> {
               // Session List
               if (summary.sessions.isEmpty)
                 SliverFillRemaining(
+                  hasScrollBody: false,
                   child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.inbox_outlined,
-                          size: 64,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No sessions for this day',
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                    child: Padding(
+                      padding: const EdgeInsets.all(32.0),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(24),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primaryContainer.withOpacity(0.3),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 64,
+                              color: BrandTheme.primaryPurple,
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 24),
+                          Text(
+                            'No sessions today yet!',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'When your child completes an adventure with their AI companion, the summary will appear here.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 )
@@ -330,15 +363,20 @@ class _DateChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: isSelected
-          ? theme.colorScheme.primaryContainer
-          : theme.colorScheme.surface,
-      borderRadius: BorderRadius.circular(12),
-      elevation: isSelected ? 4 : 1,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+    return BouncyTap(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? theme.colorScheme.primary
+              : theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(BrandTheme.cornerRadiusLarge),
+          boxShadow: isSelected ? BrandTheme.bouncyShadow : BrandTheme.softShadow,
+          border: isSelected 
+            ? null 
+            : Border.all(color: theme.colorScheme.primary.withOpacity(0.1), width: 1.5),
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
           child: Column(
@@ -348,8 +386,8 @@ class _DateChip extends StatelessWidget {
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: isSelected
-                      ? theme.colorScheme.onPrimaryContainer
-                      : theme.colorScheme.onSurface,
+                      ? Colors.white
+                      : const Color(0xFF2D3436),
                 ),
               ),
               const SizedBox(height: 4),
@@ -357,8 +395,9 @@ class _DateChip extends StatelessWidget {
                 date,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: isSelected
-                      ? theme.colorScheme.onPrimaryContainer.withOpacity(0.7)
-                      : theme.colorScheme.onSurfaceVariant,
+                      ? Colors.white.withOpacity(0.8)
+                      : const Color(0xFF636E72),
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../injection_container.dart';
+import '../../features/characters/presentation/bloc/character_bloc.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/onboarding_page.dart';
 import '../widgets/parent_shell.dart';
@@ -28,6 +31,11 @@ import '../../features/notifications/presentation/screens/notifications_screen.d
 import '../../features/notifications/presentation/screens/notification_preferences_screen.dart';
 import '../../features/notifications/presentation/screens/settings_screen.dart';
 
+// Characters / Adventure
+import '../../features/characters/presentation/pages/character_selection_page.dart';
+import '../../features/conversation/presentation/pages/chat_page.dart';
+import '../../features/characters/domain/entities/character.dart';
+
 /// GoRouter configuration for the app
 class AppRouter {
   /// Private constructor to prevent instantiation
@@ -49,6 +57,8 @@ class AppRouter {
   static const String notifications = '/notifications';
   static const String settings = '/settings';
   static const String notificationSettings = '/settings/notifications';
+  static const String characterSelection = '/adventure/characters';
+  static const String chat = '/adventure/chat';
 
   /// Mutable auth state used by GoRouter redirects and onboarding route context.
   static final AuthNavigationState defaultAuthState = AuthNavigationState();
@@ -302,6 +312,47 @@ class AppRouter {
                     return NotificationsScreen(parentId: user);
                   },
                 );
+              },
+            ),
+
+            // Adventure / Immersive Experience
+            GoRoute(
+              path: characterSelection,
+              builder: (context, state) {
+                return Consumer(
+                  builder: (context, ref, child) {
+                    final childId = ref.watch(currentChildProvider);
+                    if (childId == null) return const SizedBox.shrink();
+                    return BlocProvider(
+                      create: (context) => sl<CharacterBloc>(),
+                      child: CharacterSelectionPage(childId: childId),
+                    );
+                  },
+                );
+              },
+            ),
+            GoRoute(
+              path: chat,
+              builder: (context, state) {
+                final extra = state.extra as Map<String, dynamic>?;
+                final character = extra?['character'] as Character?;
+                final childId = extra?['childId'] as String?;
+                
+                if (character == null || childId == null) {
+                  // Fallback if data is missing
+                  return Consumer(
+                    builder: (context, ref, child) {
+                      final cid = childId ?? ref.watch(currentChildProvider);
+                      if (cid == null) return const Scaffold(body: Center(child: Text('Error: No child selected')));
+                      return BlocProvider(
+                        create: (context) => sl<CharacterBloc>(),
+                        child: CharacterSelectionPage(childId: cid),
+                      );
+                    },
+                  );
+                }
+                
+                return ChatPage(childId: childId, character: character);
               },
             ),
           ],

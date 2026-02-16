@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import '../../domain/entities/character.dart';
 import '../bloc/character_bloc.dart';
 import '../bloc/character_event.dart';
 import '../bloc/character_state.dart';
-import '../../../conversation/presentation/pages/chat_page.dart';
+import '../../../../core/navigation/app_router.dart';
+import '../../../../core/widgets/bouncy_tap.dart';
+import '../../../../core/theme/brand_theme.dart';
 
 class CharacterSelectionPage extends StatefulWidget {
   final String childId;
@@ -30,13 +33,12 @@ class _CharacterSelectionPageState extends State<CharacterSelectionPage> {
         // Listen for selected state to navigate to chat
         state.whenOrNull(
           selected: (characters, selectedCharacter) {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => ChatPage(
-                  childId: widget.childId,
-                  character: selectedCharacter,
-                ),
-              ),
+            context.pushReplacement(
+              AppRouter.chat,
+              extra: {
+                'character': selectedCharacter,
+                'childId': widget.childId,
+              },
             );
           },
           error: (message, cachedCharacters) {
@@ -287,131 +289,146 @@ class _CharacterListState extends State<_CharacterList> {
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withOpacity(isSelected ? 0.4 : 0.2),
-                blurRadius: isSelected ? 25 : 15,
-                offset: Offset(0, isSelected ? 12 : 8),
+                blurRadius: isSelected ? 30 : 15,
+                offset: Offset(0, isSelected ? 15 : 8),
               ),
             ],
           ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              return SizedBox(
-                height: constraints.maxHeight,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  mainAxisSize: MainAxisSize.max,
-                  children: [
-                    const SizedBox(height: 20),
-                    // Avatar Circle with smooth feeling
-                    TweenAnimationBuilder<double>(
-                      tween: Tween<double>(begin: 0.8, end: 1.0),
-                      duration: const Duration(milliseconds: 500),
-                      curve: Curves.easeOutCubic,
-                      builder: (context, value, child) {
-                        return Transform.scale(
-                          scale: isSelected ? value : 0.9,
-                          child: Container(
-                            width: 140,
-                            height: 140,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.indigo.shade100, 
-                                width: 6,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.indigo.withOpacity(0.1),
-                                  blurRadius: 10,
-                                  spreadRadius: 2,
-                                ),
-                              ],
-                            ),
-                            child: ClipOval(
-                              child: Image.network(
-                                character.avatarUrl ?? '',
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    const Icon(Icons.person, size: 70, color: Colors.grey),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    Text(
-                      character.name,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.indigo,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Text(
-                        character.description,
-                        textAlign: TextAlign.center,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: Colors.grey.shade700,
-                          height: 1.2,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    if (isSelected)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 20),
-                        child: TweenAnimationBuilder<double>(
-                          tween: Tween<double>(begin: 0.0, end: 1.0),
-                          duration: const Duration(milliseconds: 400),
-                          curve: Curves.easeOutCubic,
-                          builder: (context, value, child) {
-                            return Transform.scale(
-                              scale: value,
-                              child: ElevatedButton(
-                                onPressed: () {
-                                  context.read<CharacterBloc>().add(
-                                        CharacterEvent.selectCharacter(
-                                          childId: widget.childId,
-                                          characterId: character.id,
-                                        ),
-                                      );
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.indigo,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 40,
-                                    vertical: 16,
-                                  ),
-                                  elevation: 8,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(25),
-                                  ),
-                                ),
-                                child: const Text(
-                                  'LET\'S GO!',
-                                  style: TextStyle(
-                                    fontSize: 20, 
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 1.5,
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                  ],
-                ),
+          child: BouncyTap(
+            onTap: isSelected ? null : () {
+              _pageController.animateToPage(
+                index,
+                duration: const Duration(milliseconds: 500),
+                curve: Curves.easeOutBack,
               );
             },
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SizedBox(
+                  height: constraints.maxHeight,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    mainAxisSize: MainAxisSize.max,
+                    children: [
+                      const SizedBox(height: 20),
+                      // Avatar Circle with smooth feeling
+                      TweenAnimationBuilder<double>(
+                        tween: Tween<double>(begin: 0.8, end: 1.0),
+                        duration: const Duration(milliseconds: 500),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, value, child) {
+                          return Transform.scale(
+                            scale: isSelected ? value : 0.9,
+                            child: Container(
+                              width: 140,
+                              height: 140,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.indigo.shade100, 
+                                  width: 6,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.indigo.withOpacity(0.1),
+                                    blurRadius: 10,
+                                    spreadRadius: 2,
+                                  ),
+                                ],
+                              ),
+                              child: ClipOval(
+                                child: Image.network(
+                                  character.avatarUrl ?? '',
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      const Icon(Icons.person, size: 70, color: Colors.grey),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      Text(
+                        character.name,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.indigo,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Text(
+                          character.description,
+                          textAlign: TextAlign.center,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: Colors.grey.shade700,
+                            height: 1.2,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      if (isSelected)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 20),
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween<double>(begin: 0.0, end: 1.0),
+                            duration: const Duration(milliseconds: 400),
+                            curve: Curves.easeOutCubic,
+                            builder: (context, value, child) {
+                              return Transform.scale(
+                                scale: value,
+                                child: BouncyTap(
+                                  onTap: () {
+                                    context.read<CharacterBloc>().add(
+                                          CharacterEvent.selectCharacter(
+                                            childId: widget.childId,
+                                            characterId: character.id,
+                                          ),
+                                        );
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 48,
+                                      vertical: 18,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: BrandTheme.primaryPurple,
+                                      borderRadius: BorderRadius.circular(30),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: BrandTheme.primaryPurple.withOpacity(0.4),
+                                          blurRadius: 15,
+                                          offset: const Offset(0, 8),
+                                        ),
+                                      ],
+                                    ),
+                                    child: const Text(
+                                      'LET\'S GO!',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 22, 
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 2.0,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
         );
       },
