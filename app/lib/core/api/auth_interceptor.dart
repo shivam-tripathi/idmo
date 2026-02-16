@@ -13,9 +13,18 @@ import 'session_manager.dart';
 class AuthInterceptor extends Interceptor {
   AuthInterceptor();
 
-  AuthLocalDataSource get _localDataSource => GetIt.I<AuthLocalDataSource>();
-  SessionManager get _sessionManager => GetIt.I<SessionManager>();
-  RefreshToken get _refreshTokenUseCase => GetIt.I<RefreshToken>();
+  AuthLocalDataSource? get _localDataSource =>
+      GetIt.I.isRegistered<AuthLocalDataSource>()
+          ? GetIt.I<AuthLocalDataSource>()
+          : null;
+  SessionManager? get _sessionManager =>
+      GetIt.I.isRegistered<SessionManager>()
+          ? GetIt.I<SessionManager>()
+          : null;
+  RefreshToken? get _refreshTokenUseCase =>
+      GetIt.I.isRegistered<RefreshToken>()
+          ? GetIt.I<RefreshToken>()
+          : null;
 
   /// Reference to the main Dio instance for retries.
   /// Set by ApiClient after construction to avoid DI cycles.
@@ -35,7 +44,15 @@ class AuthInterceptor extends Interceptor {
       return handler.next(options);
     }
 
-    final tokenModel = await _localDataSource.getLastAuthToken();
+    final localDataSource = _localDataSource;
+    if (localDataSource == null) {
+      AppLogger.w(
+        'AuthInterceptor: AuthLocalDataSource is not registered, skipping auth header',
+      );
+      return handler.next(options);
+    }
+
+    final tokenModel = await localDataSource.getLastAuthToken();
     
     if (tokenModel != null) {
       options.headers['Authorization'] = 'Bearer ${tokenModel.accessToken}';
@@ -49,7 +66,7 @@ class AuthInterceptor extends Interceptor {
     // Don't attempt refresh if the error is already from the refresh endpoint
     if (err.requestOptions.path == ApiConstants.authRefresh) {
       AppLogger.e('AuthInterceptor: 401 on refresh endpoint, forcing logout');
-      _sessionManager.sessionExpired();
+      _sessionManager?.sessionExpired();
       return handler.next(err);
     }
 
@@ -59,7 +76,7 @@ class AuthInterceptor extends Interceptor {
       // Don't retry if we've already retried this request once
       if (err.requestOptions.extra['isRetry'] == true) {
         AppLogger.e('AuthInterceptor: 401 on retry, forcing logout');
-        _sessionManager.sessionExpired();
+        _sessionManager?.sessionExpired();
         return handler.next(err);
       }
 
@@ -68,21 +85,31 @@ class AuthInterceptor extends Interceptor {
         return handler.next(err);
       }
 
-      final tokenModel = await _localDataSource.getLastAuthToken();
+      final localDataSource = _localDataSource;
+      final refreshTokenUseCase = _refreshTokenUseCase;
+      if (localDataSource == null || refreshTokenUseCase == null) {
+        AppLogger.e(
+          'AuthInterceptor: Missing refresh dependencies (AuthLocalDataSource/RefreshToken)',
+        );
+        _sessionManager?.sessionExpired();
+        return handler.next(err);
+      }
+
+      final tokenModel = await localDataSource.getLastAuthToken();
       if (tokenModel != null && tokenModel.refreshToken.isNotEmpty) {
         _isRefreshing = true;
         
         try {
           AppLogger.i('AuthInterceptor: Attempting token refresh via use case...');
           
-          final result = await _refreshTokenUseCase(tokenModel.refreshToken);
+          final result = await refreshTokenUseCase(tokenModel.refreshToken);
           
           _isRefreshing = false;
 
           await result.fold(
             (failure) async {
               AppLogger.e('AuthInterceptor: Token refresh use case failed: ${failure.message}');
-              _sessionManager.sessionExpired();
+              _sessionManager?.sessionExpired();
               return handler.next(err);
             },
             (newToken) async {
@@ -104,8 +131,10 @@ class AuthInterceptor extends Interceptor {
                   return handler.next(retryErr);
                 }
               } else {
-                AppLogger.e('AuthInterceptor: Main Dio not set, cannot retry');
-                _sessionManager.sessionExpired();
+                AppLogger.e(
+                  'AuthInterceptor: Main Dio not set, cannot retry',
+                );
+                _sessionManager?.sessionExpired();
                 return handler.next(err);
               }
             },
@@ -114,11 +143,11 @@ class AuthInterceptor extends Interceptor {
         } catch (e) {
           _isRefreshing = false;
           AppLogger.e('AuthInterceptor: Unexpected error during refresh flow: $e');
-          _sessionManager.sessionExpired();
+          _sessionManager?.sessionExpired();
         }
       } else {
         AppLogger.w('AuthInterceptor: No refresh token available, forcing logout');
-        _sessionManager.sessionExpired();
+        _sessionManager?.sessionExpired();
       }
     }
     return handler.next(err);

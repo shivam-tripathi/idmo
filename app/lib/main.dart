@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'core/utils/bloc_observer.dart';
 import 'core/utils/logger.dart';
 import 'injection_container.dart';
@@ -25,6 +24,7 @@ void main() async {
     AppLogger.i('Dependencies initialized successfully');
   } catch (e, stackTrace) {
     AppLogger.e('Failed to initialize dependencies', e, stackTrace);
+    rethrow;
   }
 
   runApp(const ProviderScope(child: MyApp()));

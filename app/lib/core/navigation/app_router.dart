@@ -315,47 +315,51 @@ class AppRouter {
               },
             ),
 
-            // Adventure / Immersive Experience
-            GoRoute(
-              path: characterSelection,
-              builder: (context, state) {
-                return Consumer(
-                  builder: (context, ref, child) {
-                    final childId = ref.watch(currentChildProvider);
-                    if (childId == null) return const SizedBox.shrink();
-                    return BlocProvider(
-                      create: (context) => sl<CharacterBloc>(),
-                      child: CharacterSelectionPage(childId: childId),
-                    );
-                  },
+          ],
+        ),
+        // Adventure / Immersive Experience (outside shell for full-screen)
+        GoRoute(
+          path: characterSelection,
+          builder: (context, state) {
+            return Consumer(
+              builder: (context, ref, child) {
+                final childId = ref.watch(currentChildProvider);
+                if (childId == null) return const SizedBox.shrink();
+                return BlocProvider(
+                  create: (context) => sl<CharacterBloc>(),
+                  child: CharacterSelectionPage(childId: childId),
                 );
               },
-            ),
-            GoRoute(
-              path: chat,
-              builder: (context, state) {
-                final extra = state.extra as Map<String, dynamic>?;
-                final character = extra?['character'] as Character?;
-                final childId = extra?['childId'] as String?;
-                
-                if (character == null || childId == null) {
-                  // Fallback if data is missing
-                  return Consumer(
-                    builder: (context, ref, child) {
-                      final cid = childId ?? ref.watch(currentChildProvider);
-                      if (cid == null) return const Scaffold(body: Center(child: Text('Error: No child selected')));
-                      return BlocProvider(
-                        create: (context) => sl<CharacterBloc>(),
-                        child: CharacterSelectionPage(childId: cid),
-                      );
-                    },
+            );
+          },
+        ),
+        GoRoute(
+          path: chat,
+          builder: (context, state) {
+            final extra = state.extra as Map<String, dynamic>?;
+            final character = extra?['character'] as Character?;
+            final childId = extra?['childId'] as String?;
+            
+            if (character == null || childId == null) {
+              // Fallback if data is missing
+              return Consumer(
+                builder: (context, ref, child) {
+                  final cid = childId ?? ref.watch(currentChildProvider);
+                  if (cid == null) {
+                    return const Scaffold(
+                      body: Center(child: Text('Error: No child selected')),
+                    );
+                  }
+                  return BlocProvider(
+                    create: (context) => sl<CharacterBloc>(),
+                    child: CharacterSelectionPage(childId: cid),
                   );
-                }
-                
-                return ChatPage(childId: childId, character: character);
-              },
-            ),
-          ],
+                },
+              );
+            }
+            
+            return ChatPage(childId: childId, character: character);
+          },
         ),
       ],
       errorBuilder: (context, state) => _ErrorPage(error: state.error),

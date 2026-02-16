@@ -202,8 +202,8 @@ Future<void> initDependencies() async {
   sl.registerLazySingleton<AuthRefreshRepository>(
     () => AuthRefreshRepositoryImpl(localDataSource: sl()),
   );
-  sl.registerLazySingleton(
-    () => RefreshToken(refreshRepository: sl()),
+  sl.registerLazySingleton<RefreshToken>(
+    () => RefreshToken(refreshRepository: sl<AuthRefreshRepository>()),
   );
   sl.registerLazySingleton<AuthRemoteDataSource>(
     () => AuthRemoteDataSourceImpl(apiClient: sl()),
