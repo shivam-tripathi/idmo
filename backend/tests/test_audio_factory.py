@@ -7,6 +7,7 @@ from app.services.audio_factory import (
     _build_stt_service,
     _build_tts_service,
     GeminiSpeechToTextAdapter,
+    GeminiTextToSpeechAdapter,
     OpenAISpeechToTextAdapter,
 )
 
@@ -112,6 +113,18 @@ class TestTTSServiceBuilding:
     """Test TTS service factory functions."""
 
     @patch('app.services.audio_factory.get_settings')
+    def test_build_tts_gemini_provider(self, mock_get_settings):
+        """Test building Gemini TTS service."""
+        mock_settings = MagicMock()
+        mock_get_settings.return_value = mock_settings
+
+        with patch('app.services.audio_factory.GeminiAudioService') as mock_gemini:
+            service = _build_tts_service("gemini")
+
+            assert isinstance(service, GeminiTextToSpeechAdapter)
+            mock_gemini.assert_called_once_with(mock_settings)
+
+    @patch('app.services.audio_factory.get_settings')
     def test_build_tts_kokoro_provider(self, mock_get_settings):
         """Test building Kokoro TTS service."""
         mock_settings = MagicMock()
@@ -182,11 +195,11 @@ class TestServiceGetters:
     def test_get_tts_service(self, mock_get_settings):
         """Test getting TTS service uses correct provider from settings."""
         mock_settings = MagicMock()
-        mock_settings.tts_provider = "kokoro"
+        mock_settings.tts_provider = "gemini"
         mock_get_settings.return_value = mock_settings
 
         with patch('app.services.audio_factory._build_tts_service') as mock_build:
             service = get_tts_service()
 
             assert service == mock_build.return_value
-            mock_build.assert_called_once_with("kokoro")
+            mock_build.assert_called_once_with("gemini")

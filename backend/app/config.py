@@ -18,9 +18,15 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("anthropic_assessment_model", "claude_assessment_model")
     )
 
-    # Gemini API Configuration (for audio transcription)
-    gemini_api_key: Optional[str] = None
+    # Gemini API Configuration (for audio transcription/synthesis)
+    gemini_api_key: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("gemini_api_key", "google_api_key"),
+    )
     gemini_audio_model: str = "gemini-2.5-flash"
+    gemini_tts_model: str = "gemini-2.5-flash-preview-tts"
+    gemini_tts_voice: str = "Kore"
+    gemini_tts_sample_rate: int = 24000
 
     # OpenAI API Configuration (for speech)
     openai_api_key: Optional[str] = None
@@ -45,7 +51,7 @@ class Settings(BaseSettings):
     kokoro_voice: str = "af_heart"
     kokoro_sample_rate: int = 24000
     stt_provider: str = "gemini"
-    tts_provider: str = "kokoro"
+    tts_provider: str = "gemini"
 
     # JWT / Auth
     jwt_secret: str

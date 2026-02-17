@@ -1,4 +1,5 @@
 """Unit tests for GeminiAudioService."""
+import base64
 import pytest
 from unittest.mock import MagicMock, patch
 from app.services.gemini_audio_service import GeminiAudioService
@@ -108,3 +109,58 @@ class TestGeminiAudioService:
             result = service.transcribe(b"audio", "audio/wav")
 
             assert result == "Hello world"
+
+    def test_synthesize_wraps_pcm_to_wav(self):
+        """Test Gemini TTS PCM output gets wrapped as WAV bytes."""
+        mock_genai = MagicMock()
+        mock_client = MagicMock()
+        pcm_data = b"\x00\x00\x01\x00\x02\x00\x03\x00"
+        part = MagicMock()
+        part.inline_data.data = pcm_data
+        candidate = MagicMock()
+        candidate.content.parts = [part]
+        mock_response = MagicMock()
+        mock_response.candidates = [candidate]
+        mock_client.models.generate_content.return_value = mock_response
+        mock_genai.Client.return_value = mock_client
+
+        with patch('app.services.gemini_audio_service.genai', mock_genai):
+            settings = MagicMock()
+            settings.gemini_api_key = "test_key"
+            settings.gemini_audio_model = "gemini-pro"
+            settings.gemini_tts_model = "gemini-tts"
+            settings.gemini_tts_voice = "Kore"
+            settings.gemini_tts_sample_rate = 24000
+
+            service = GeminiAudioService(settings)
+            audio_bytes, sample_rate = service.synthesize("Hello")
+
+            assert sample_rate == 24000
+            assert audio_bytes.startswith(b"RIFF")
+
+    def test_synthesize_decodes_base64_string_audio(self):
+        """Test base64-encoded audio payloads are decoded and wrapped."""
+        mock_genai = MagicMock()
+        mock_client = MagicMock()
+        pcm_data = b"\x00\x00\x01\x00\x02\x00\x03\x00"
+        part = MagicMock()
+        part.inline_data.data = base64.b64encode(pcm_data).decode("ascii")
+        candidate = MagicMock()
+        candidate.content.parts = [part]
+        mock_response = MagicMock()
+        mock_response.candidates = [candidate]
+        mock_client.models.generate_content.return_value = mock_response
+        mock_genai.Client.return_value = mock_client
+
+        with patch('app.services.gemini_audio_service.genai', mock_genai):
+            settings = MagicMock()
+            settings.gemini_api_key = "test_key"
+            settings.gemini_audio_model = "gemini-pro"
+            settings.gemini_tts_model = "gemini-tts"
+            settings.gemini_tts_voice = "Kore"
+            settings.gemini_tts_sample_rate = 24000
+
+            service = GeminiAudioService(settings)
+            audio_bytes, _ = service.synthesize("Hello")
+
+            assert audio_bytes.startswith(b"RIFF")

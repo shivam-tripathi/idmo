@@ -31,6 +31,14 @@ class GeminiSpeechToTextAdapter:
         return self.service.transcribe(audio_bytes, mime_type=mime_type)
 
 
+class GeminiTextToSpeechAdapter:
+    def __init__(self, service: GeminiAudioService):
+        self.service = service
+
+    def synthesize(self, text: str, voice: str | None = None) -> tuple[bytes, int]:
+        return self.service.synthesize(text, voice=voice)
+
+
 class OpenAISpeechToTextAdapter:
     def __init__(self, service: OpenAISpeechToTextService):
         self.service = service
@@ -56,6 +64,8 @@ def _build_stt_service(provider: str) -> SpeechToTextService:
 @lru_cache(maxsize=2)
 def _build_tts_service(provider: str) -> TextToSpeechService:
     settings = get_settings()
+    if provider == "gemini":
+        return GeminiTextToSpeechAdapter(GeminiAudioService(settings))
     if provider == "kokoro":
         return KokoroTTSService(settings)
     if provider == "openai":
