@@ -3,6 +3,7 @@ import '../../../../core/error/exceptions.dart';
 import '../models/daily_summary_model.dart';
 import '../models/session_summary_model.dart';
 import '../models/highlight_model.dart';
+import '../models/conversation_message_model.dart';
 
 abstract class DashboardRemoteDataSource {
   /// Get daily summary for a specific date
@@ -26,6 +27,14 @@ abstract class DashboardRemoteDataSource {
     DateTime? startDate,
     DateTime? endDate,
     int? limit,
+  });
+
+  /// Get conversation history for a session
+  /// GET /api/v1/conversation/history/{session_id}?child_id={child_id}&limit={limit}
+  Future<List<ConversationMessageModel>> getConversationHistory(
+    String childId,
+    String sessionId, {
+    int limit = 100,
   });
 }
 
@@ -136,6 +145,33 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
     return sessionsData
         .map((json) =>
             SessionSummaryModel.fromJson(json as Map<String, dynamic>))
+        .toList();
+  }
+
+  @override
+  Future<List<ConversationMessageModel>> getConversationHistory(
+    String childId,
+    String sessionId, {
+    int limit = 100,
+  }) async {
+    final response = await apiClient.get(
+      '/api/v1/conversation/history/$sessionId',
+      queryParameters: {
+        'child_id': childId,
+        'limit': limit,
+      },
+    );
+
+    // Backend returns: { "messages": [...] }
+    final data = response.data;
+    if (data is! Map<String, dynamic>) {
+      throw const ServerException(
+          'Invalid response format for conversation history');
+    }
+    final messagesData = _expectList(data['messages'], 'messages');
+    return messagesData
+        .map((json) =>
+            ConversationMessageModel.fromJson(json as Map<String, dynamic>))
         .toList();
   }
 }

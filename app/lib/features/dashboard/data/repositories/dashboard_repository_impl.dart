@@ -4,6 +4,7 @@ import '../../../../core/error/failures.dart';
 import '../../domain/entities/daily_summary.dart';
 import '../../domain/entities/session_summary.dart';
 import '../../domain/entities/highlight.dart';
+import '../../domain/entities/conversation_message.dart';
 import '../../domain/repositories/dashboard_repository.dart';
 import '../datasources/dashboard_remote_data_source.dart';
 
@@ -66,6 +67,26 @@ class DashboardRepositoryImpl implements DashboardRepository {
         characterId: characterId,
         startDate: startDate,
         endDate: endDate,
+        limit: limit,
+      );
+      return Right(models.map((m) => m.toDomain()).toList());
+    } on DioException catch (e) {
+      return Left(_handleDioException(e));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<ConversationMessage>>> getConversationHistory({
+    required String childId,
+    required String sessionId,
+    int limit = 100,
+  }) async {
+    try {
+      final models = await remoteDataSource.getConversationHistory(
+        childId,
+        sessionId,
         limit: limit,
       );
       return Right(models.map((m) => m.toDomain()).toList());

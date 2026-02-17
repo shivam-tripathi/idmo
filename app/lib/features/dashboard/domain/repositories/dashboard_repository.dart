@@ -3,6 +3,7 @@ import '../../../../core/error/failures.dart';
 import '../entities/daily_summary.dart';
 import '../entities/session_summary.dart';
 import '../entities/highlight.dart';
+import '../entities/conversation_message.dart';
 
 abstract class DashboardRepository {
   /// Get daily summary for a specific date
@@ -24,5 +25,12 @@ abstract class DashboardRepository {
     DateTime? startDate,
     DateTime? endDate,
     int? limit,
+  });
+
+  /// Get conversation history for a session
+  Future<Either<Failure, List<ConversationMessage>>> getConversationHistory({
+    required String childId,
+    required String sessionId,
+    int limit = 100,
   });
 }

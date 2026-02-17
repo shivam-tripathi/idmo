@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../domain/entities/conversation_message.dart';
+import '../../domain/usecases/get_conversation_history.dart'
+    show ConversationHistoryParams;
 import '../providers/dashboard_provider.dart';
 import '../widgets/key_moment_widget.dart';
 import '../widgets/skill_progress_widget.dart';
@@ -143,6 +146,21 @@ class SessionDetailScreen extends ConsumerWidget {
                   ),
                 ),
               ],
+
+              // Full Conversation Section
+              SliverToBoxAdapter(
+                child: _SectionHeader(
+                  icon: Icons.chat,
+                  title: 'Full Conversation',
+                  theme: theme,
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: _ConversationSection(
+                  childId: childId,
+                  sessionId: sessionId,
+                ),
+              ),
 
               // Bottom padding
               const SliverToBoxAdapter(
@@ -566,6 +584,100 @@ class _AcademicProgressCard extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ConversationSection extends ConsumerWidget {
+  final String childId;
+  final String sessionId;
+
+  const _ConversationSection({
+    required this.childId,
+    required this.sessionId,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final historyAsync = ref.watch(
+      conversationHistoryProvider(
+        ConversationHistoryParams(
+          childId: childId,
+          sessionId: sessionId,
+        ),
+      ),
+    );
+
+    return historyAsync.when(
+      data: (messages) {
+        if (messages.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(
+              child: Text('No messages in this conversation yet.'),
+            ),
+          );
+        }
+
+        return Card(
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            itemCount: messages.length,
+            separatorBuilder: (context, index) => const SizedBox(height: 12),
+            itemBuilder: (context, index) {
+              final message = messages[index];
+              return _MessageBubble(message: message);
+            },
+          ),
+        );
+      },
+      loading: () => const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (error, stack) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text('Error loading conversation: $error'),
+      ),
+    );
+  }
+}
+
+class _MessageBubble extends StatelessWidget {
+  final ConversationMessage message;
+
+  const _MessageBubble({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isUser = message.isUser;
+
+    return Align(
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.75,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: isUser
+              ? theme.colorScheme.primary
+              : theme.colorScheme.surfaceVariant,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          message.content,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: isUser
+                ? theme.colorScheme.onPrimary
+                : theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     );

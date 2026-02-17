@@ -3,10 +3,13 @@ import '../../../../core/providers/app_providers.dart';
 import '../../domain/entities/daily_summary.dart';
 import '../../domain/entities/highlight.dart';
 import '../../domain/entities/session_summary.dart';
+import '../../domain/entities/conversation_message.dart';
 import '../../domain/usecases/get_daily_summary.dart';
 import '../../domain/usecases/get_highlights.dart';
 import '../../domain/usecases/get_session_detail.dart';
 import '../../domain/usecases/list_sessions.dart';
+import '../../domain/usecases/get_conversation_history.dart'
+    show GetConversationHistory, ConversationHistoryParams;
 
 // Infrastructure providers are imported from app_providers.dart
 // (apiClientProvider, dashboardRepositoryProvider)
@@ -35,6 +38,12 @@ final getHighlightsUseCaseProvider = Provider<GetHighlights>((ref) {
 final listSessionsUseCaseProvider = Provider<ListSessions>((ref) {
   final repository = ref.watch(dashboardRepositoryProvider);
   return ListSessions(repository);
+});
+
+/// Provider for GetConversationHistory use case
+final getConversationHistoryUseCaseProvider = Provider<GetConversationHistory>((ref) {
+  final repository = ref.watch(dashboardRepositoryProvider);
+  return GetConversationHistory(repository);
 });
 
 // Data Providers
@@ -202,6 +211,24 @@ final sessionsListProvider = FutureProvider.family<List<SessionSummary>, Session
     return result.fold(
       (failure) => throw Exception(failure.message),
       (sessions) => sessions,
+    );
+  },
+);
+
+/// Provider for conversation history
+final conversationHistoryProvider = FutureProvider.family<List<ConversationMessage>, ConversationHistoryParams>(
+  (ref, params) async {
+    final useCase = ref.watch(getConversationHistoryUseCaseProvider);
+    final result = await useCase(
+      ConversationHistoryParams(
+        childId: params.childId,
+        sessionId: params.sessionId,
+        limit: params.limit,
+      ),
+    );
+    return result.fold(
+      (failure) => throw Exception(failure.message),
+      (messages) => messages,
     );
   },
 );
