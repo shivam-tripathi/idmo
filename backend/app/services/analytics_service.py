@@ -1,7 +1,7 @@
 """Analytics service for parent dashboard insights."""
 from __future__ import annotations
 
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, timezone
 from typing import List, Optional, Dict, Any
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -44,13 +44,18 @@ class AnalyticsService:
     # ── Daily Summaries ────────────────────────────────────────────
 
     async def get_daily_summary(self, child_id: str, target_date: date) -> DailySummary:
-        """Get daily summary for a specific date."""
+        """Get daily summary for a specific date.
+
+        Note: Expands the date range by ±12 hours to account for timezone differences.
+        This ensures sessions created in different timezones on the target date are included.
+        """
         if self.db is None:
             return DailySummary(date=target_date, child_id=child_id, stats=DailyStats())
 
-        # Get all sessions for the day
-        start_dt = datetime.combine(target_date, datetime.min.time())
-        end_dt = datetime.combine(target_date, datetime.max.time())
+        # Get all sessions for the day (using UTC timezone-aware datetimes)
+        # Expand range by ±12 hours to account for timezone differences
+        start_dt = datetime.combine(target_date, datetime.min.time()).replace(tzinfo=timezone.utc) - timedelta(hours=12)
+        end_dt = datetime.combine(target_date, datetime.max.time()).replace(tzinfo=timezone.utc) + timedelta(hours=12)
 
         sessions_cursor = self.db.sessions.find({
             "child_id": child_id,
@@ -220,16 +225,54 @@ class AnalyticsService:
             )
 
         skill_ledger = child.get("skill_ledger", {})
-        active_skills = skill_ledger.get("active_skills", [])
-        success_rate = skill_ledger.get("success_rate", {})
+        active_skills_raw = skill_ledger.get("active_skills", [])
+        success_rate_raw = skill_ledger.get("success_rate", {})
 
-        # Build summary for each skill in catalog
+        # Map legacy IDs to descriptive ones
+        SKILL_ID_TO_DESCRIPTIVE = {
+            "skill_001": "causal_reasoning",
+            "skill_002": "pattern_recognition",
+        }
+
+        def normalize_skill_id(sid: str) -> str:
+            return SKILL_ID_TO_DESCRIPTIVE.get(sid, sid)
+
+        # Normalize active skills and success rate keys
+        active_skills = list(set(normalize_skill_id(sid) for sid in active_skills_raw))
+        
+        success_rate = {}
+        for sid, stats in success_rate_raw.items():
+            norm_id = normalize_skill_id(sid)
+            if norm_id not in success_rate:
+                success_rate[norm_id] = stats.copy()
+            else:
+                # Merge stats if both legacy and descriptive exist
+                success_rate[norm_id]["attempts"] += stats.get("attempts", 0)
+                success_rate[norm_id]["successes"] += stats.get("successes", 0)
+
+        # Build summary for each skill in catalog, de-duplicating by name
+        seen_names = {}
+        processed_skills = []
+
+        # Process descriptive IDs first
+        sorted_catalog_items = sorted(
+            SKILL_CATALOG.items(),
+            key=lambda item: item[0].startswith("skill_")
+        )
+
+        for skill_id, skill_def in sorted_catalog_items:
+            if skill_def.name in seen_names:
+                continue
+            seen_names[skill_def.name] = True
+            processed_skills.append((skill_id, skill_def))
+
         skills = []
         radar_data = []
 
-        for skill_id, skill_def in SKILL_CATALOG.items():
-            # Get stats from ledger
-            skill_stats = success_rate.get(skill_id, {"attempts": 0, "successes": 0})
+        for skill_id, skill_def in processed_skills:
+            # Get stats from ledger using descriptive ID if possible
+            norm_id = normalize_skill_id(skill_id)
+            skill_stats = success_rate.get(norm_id, {"attempts": 0, "successes": 0})
             attempts = skill_stats.get("attempts", 0)
             successes = skill_stats.get("successes", 0)
             rate = successes / attempts if attempts > 0 else 0.0
@@ -245,18 +288,18 @@ class AnalyticsService:
             last_practiced = None
             recent_attempts = skill_ledger.get("recent_attempts", [])
             for attempt in reversed(recent_attempts):
-                if attempt.get("skill_id") == skill_id:
+                if normalize_skill_id(attempt.get("skill_id", "")) == norm_id:
                     last_practiced = attempt.get("timestamp")
                     break
 
             summary = CognitiveSkillSummary(
-                skill_id=skill_id,
+                skill_id=norm_id,
                 skill_name=skill_def.name,
                 description=skill_def.description,
                 current_level=level,
                 progress=progress,
                 trend=trend,
-                is_active=(skill_id in active_skills),
+                is_active=(norm_id in active_skills),
                 attempts=attempts,
                 success_rate=rate,
                 last_practiced=last_practiced
@@ -264,7 +307,7 @@ class AnalyticsService:
             skills.append(summary)
 
             radar_data.append(RadarDataPoint(
-                skill_id=skill_id,
+                skill_id=norm_id,
                 skill_name=skill_def.name,
                 value=float(level)
             ))

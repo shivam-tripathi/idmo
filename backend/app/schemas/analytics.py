@@ -272,6 +272,23 @@ class LatestSession(BaseModel):
     message_count: int
 
 
+class SkillDefinitionResponse(BaseModel):
+    """Canonical skill definition."""
+    id: str
+    name: str
+    description: str
+    category: str
+    difficulty: int
+    prerequisites: List[str] = []
+    examples: List[str] = []
+
+
+class SkillLibraryResponse(BaseModel):
+    """Response containing all available skills."""
+    skills: List[SkillDefinitionResponse]
+    total: int
+
+
 # ── Notifications ──────────────────────────────────────────────────
 
 class NotificationPreferences(BaseModel):

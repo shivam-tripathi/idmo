@@ -75,6 +75,31 @@ class MicroSkillModel {
         return SkillCategory.sequencing;
       case 'classification':
         return SkillCategory.classification;
+      case 'prediction':
+        return SkillCategory.prediction;
+      case 'creative_thinking':
+      case 'creativethinking':
+        return SkillCategory.creativeThinking;
+      case 'logical_deduction':
+      case 'logicaldeduction':
+        return SkillCategory.logicalDeduction;
+      case 'spatial_reasoning':
+      case 'spatialreasoning':
+        return SkillCategory.spatialReasoning;
+      case 'problem_decomposition':
+      case 'problemdecomposition':
+        return SkillCategory.problemDecomposition;
+      case 'analogical_thinking':
+      case 'analogicalthinking':
+        return SkillCategory.analogicalThinking;
+      case 'hypothesis_formation':
+      case 'hypothesisformation':
+        return SkillCategory.hypothesisFormation;
+      case 'metacognition':
+        return SkillCategory.metacognition;
+      case 'numerical_reasoning':
+      case 'numericalreasoning':
+        return SkillCategory.numericalReasoning;
       default:
         return SkillCategory.causalReasoning;
     }

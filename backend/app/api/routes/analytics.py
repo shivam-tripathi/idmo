@@ -15,15 +15,72 @@ from app.schemas import (
     WeeklyReport,
     NotificationPreferences,
     Notification,
+    SkillLibraryResponse,
+    SkillDefinitionResponse,
 )
 from app.services.analytics_service import analytics_service
 from app.services.misconception_service import misconception_service
 from app.services.notification_service import notification_service
 from app.api.deps import get_current_parent, verify_child_ownership, require_admin
+from app.skills.skill_catalog import SKILL_CATALOG
 from app.logger import get_logger
 
 logger = get_logger(__name__)
 router = APIRouter(prefix="/api/v1", tags=["analytics"])
+
+
+# Map legacy numeric skill IDs to proper category names
+SKILL_ID_TO_CATEGORY = {
+    "skill_001": "causal_reasoning",
+    "skill_002": "pattern_recognition",
+}
+
+
+def get_skill_category(skill_id: str) -> str:
+    """Get the proper category name for a skill ID."""
+    # For legacy numeric IDs, use the mapping
+    if skill_id in SKILL_ID_TO_CATEGORY:
+        return SKILL_ID_TO_CATEGORY[skill_id]
+    # For modern descriptive IDs, the ID itself is the category
+    return skill_id
+
+
+# ── Skills ─────────────────────────────────────────────────────────
+
+@router.get("/skills", response_model=SkillLibraryResponse)
+async def get_skill_library(
+    parent: dict = Depends(get_current_parent),
+):
+    """Get the canonical library of all cognitive skills."""
+    # De-duplicate by name, preferring descriptive IDs over legacy numeric ones
+    seen_names = {}
+    
+    # Process skills in an order that prioritizes descriptive IDs
+    sorted_catalog_items = sorted(
+        SKILL_CATALOG.items(),
+        key=lambda item: item[0].startswith("skill_")
+    )
+    
+    for skill_id, skill in sorted_catalog_items:
+        if skill.name not in seen_names:
+            # For legacy numeric IDs, we want to return the descriptive ID in the library
+            # so the frontend consistently uses descriptive IDs for lookups.
+            norm_id = get_skill_category(skill_id)
+            seen_names[skill.name] = (norm_id, skill)
+    
+    skills = [
+        SkillDefinitionResponse(
+            id=sid,
+            name=skill.name,
+            description=skill.description,
+            category=get_skill_category(sid),
+            difficulty=skill.difficulty_levels,
+            prerequisites=[],
+            examples=[]
+        )
+        for sid, skill in seen_names.values()
+    ]
+    return SkillLibraryResponse(skills=skills, total=len(skills))
 
 
 # ── Daily Summaries ────────────────────────────────────────────────

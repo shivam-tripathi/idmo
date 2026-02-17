@@ -14,6 +14,22 @@ class SkillDefinition(BaseModel):
 
 SKILL_CATALOG: Dict[str, SkillDefinition] = {
     # Core cognitive skills (existing)
+    "skill_001": SkillDefinition(
+        id="skill_001",
+        name="Causal Reasoning",
+        description="Understanding cause and effect relationships",
+        age_range=[6, 10],
+        prompt_types=["prediction", "explanation", "causal"],
+        difficulty_levels=2,
+    ),
+    "skill_002": SkillDefinition(
+        id="skill_002",
+        name="Pattern Recognition",
+        description="Finding patterns and similarities",
+        age_range=[5, 10],
+        prompt_types=["pattern", "observation"],
+        difficulty_levels=3,
+    ),
     "causal_reasoning": SkillDefinition(
         id="causal_reasoning",
         name="Causal Reasoning",

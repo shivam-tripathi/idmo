@@ -17,7 +17,21 @@ class SkillRemoteDataSourceImpl implements SkillRemoteDataSource {
   @override
   Future<List<MicroSkillModel>> getSkillLibrary() async {
     try {
-      return _getMockSkillLibrary();
+      final response = await apiClient.get('/api/v1/skills');
+      
+      final data = response.data;
+      if (data is! Map<String, dynamic>) {
+        throw const ServerException('Invalid response format for skill library');
+      }
+      
+      final skills = data['skills'];
+      if (skills is! List<dynamic>) {
+        throw const ServerException('Invalid response format: missing or invalid "skills"');
+      }
+      
+      return skills
+          .map((json) => MicroSkillModel.fromJson(json as Map<String, dynamic>))
+          .toList();
     } catch (e) {
       throw ServerException('Failed to get skill library: $e');
     }
@@ -49,28 +63,5 @@ class SkillRemoteDataSourceImpl implements SkillRemoteDataSource {
     } catch (e) {
       throw ServerException('Failed to get attempt history: $e');
     }
-  }
-
-  List<MicroSkillModel> _getMockSkillLibrary() {
-    return [
-      const MicroSkillModel(
-        id: 'skill_001',
-        name: 'Causal Reasoning',
-        description: 'Understanding cause and effect relationships',
-        category: 'causal_reasoning',
-        difficulty: 2,
-        prerequisites: [],
-        examples: ['Why did that happen?', 'What caused this?'],
-      ),
-      const MicroSkillModel(
-        id: 'skill_002',
-        name: 'Pattern Recognition',
-        description: 'Finding patterns and similarities',
-        category: 'pattern_recognition',
-        difficulty: 3,
-        prerequisites: ['skill_001'],
-        examples: ['What do these have in common?', 'What comes next?'],
-      ),
-    ];
   }
 }

@@ -42,6 +42,15 @@ enum SkillCategory {
   comparison,
   sequencing,
   classification,
+  prediction,
+  creativeThinking,
+  logicalDeduction,
+  spatialReasoning,
+  problemDecomposition,
+  analogicalThinking,
+  hypothesisFormation,
+  metacognition,
+  numericalReasoning,
 }
 
 /// Skill attempt record from assessment
