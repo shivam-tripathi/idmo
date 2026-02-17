@@ -136,8 +136,10 @@ async def seed_parent_children(db, parent_email: str) -> str:
         "updated_at": now,
     }
     update_doc = {"$set": parent_doc, "$setOnInsert": {"created_at": now}}
-    if existing_parent is None:
-        update_doc["$setOnInsert"]["hashed_password"] = hash_password("Password123!")
+    
+    # Always set/update password for the target demo account to ensure it's known
+    update_doc["$set"]["hashed_password"] = hash_password("Shivam123@password")
+    
     await db.parents.update_one({"parent_id": parent_id}, update_doc, upsert=True)
 
     children = [
@@ -159,13 +161,14 @@ async def seed_parent_children(db, parent_email: str) -> str:
                 "module_success_history": [{"module_id": "why_chain", "score": 0.86, "at": _dt(days_ago=2)}],
             },
             "skill_ledger": {
-                "active_skills": ["causal_reasoning", "comparison", "prediction"],
+                "active_skills": ["causal_reasoning", "pattern_recognition", "comparison", "prediction"],
                 "recent_attempts": [
-                    {"skill_id": "causal_reasoning", "confidence": 0.84, "label": "independent", "timestamp": _dt(days_ago=1, hours_ago=2)},
+                    {"skill_id": "causal_reasoning", "confidence": 0.88, "label": "independent", "timestamp": _dt(days_ago=1, hours_ago=3)},
                     {"skill_id": "comparison", "confidence": 0.71, "label": "scaffolded", "timestamp": _dt(days_ago=1, hours_ago=1)},
                 ],
                 "success_rate": {
-                    "causal_reasoning": {"attempts": 12, "successes": 9},
+                    "causal_reasoning": {"attempts": 22, "successes": 17},
+                    "pattern_recognition": {"attempts": 5, "successes": 3},
                     "comparison": {"attempts": 8, "successes": 5},
                     "prediction": {"attempts": 6, "successes": 4},
                 },
@@ -196,9 +199,13 @@ async def seed_parent_children(db, parent_email: str) -> str:
                 "module_success_history": [{"module_id": "guided_reflection", "score": 0.8, "at": _dt(days_ago=3)}],
             },
             "skill_ledger": {
-                "active_skills": ["prediction", "memory"],
-                "recent_attempts": [{"skill_id": "prediction", "confidence": 0.77, "label": "independent", "timestamp": _dt(days_ago=2)}],
+                "active_skills": ["causal_reasoning", "prediction", "memory"],
+                "recent_attempts": [
+                    {"skill_id": "causal_reasoning", "confidence": 0.82, "label": "independent", "timestamp": _dt(days_ago=1)},
+                    {"skill_id": "prediction", "confidence": 0.77, "label": "independent", "timestamp": _dt(days_ago=2)}
+                ],
                 "success_rate": {
+                    "causal_reasoning": {"attempts": 7, "successes": 5},
                     "prediction": {"attempts": 10, "successes": 7},
                     "memory": {"attempts": 5, "successes": 3},
                 },
@@ -675,9 +682,12 @@ async def seed_analytics(db) -> int:
                 {
                     "skill_id": "causal_reasoning",
                     "skill_name": "Causal Reasoning",
-                    "demonstrations": 2,
+                    "demonstrations": 5,
                     "trend": "up",
-                    "examples": ["Explained moon phases using cause-effect."],
+                    "examples": [
+                        "Connected events logically during the session.",
+                        "Explained moon phases using cause-effect."
+                    ],
                 }
             ],
             "academic_snapshot": {
