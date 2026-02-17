@@ -61,6 +61,20 @@ class MisconceptionService:
             f"obj={objective_id}, desc={description}"
         )
 
+        # Trigger notification
+        try:
+            from app.services.notification_service import notification_service
+            parent_id = await notification_service._get_parent_id(child_id)
+            if parent_id:
+                await notification_service.send_misconception_alert(
+                    parent_id=parent_id,
+                    child_id=child_id,
+                    misconception_id=misconception_id,
+                    description=description
+                )
+        except Exception as e:
+            logger.error(f"Error triggering misconception notification: {str(e)}")
+
         return misconception
 
     async def get_misconceptions(

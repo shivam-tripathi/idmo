@@ -97,6 +97,22 @@ class SummaryService:
         # Cache the summary
         await self._cache_summary(summary)
 
+        # Trigger notification
+        try:
+            from app.services.notification_service import notification_service
+            parent_id = await notification_service._get_parent_id(session["child_id"])
+            if parent_id:
+                # Get highlights for notification body
+                highlights = [m.description for m in key_moments]
+                await notification_service.send_daily_summary_notification(
+                    parent_id=parent_id,
+                    child_id=session["child_id"],
+                    session_count=1, # This is a per-session alert currently
+                    highlights=highlights
+                )
+        except Exception as e:
+            logger.error(f"Error triggering summary notification: {str(e)}")
+
         return summary
 
     def _build_conversation_text(self, turns: List[dict]) -> str:

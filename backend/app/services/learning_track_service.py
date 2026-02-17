@@ -403,6 +403,29 @@ class LearningTrackService:
             obj_progress.status = "mastered"
             obj_progress.mastered_at = datetime.utcnow()
 
+            # Trigger notification for mastery
+            try:
+                from app.services.notification_service import notification_service
+                parent_id = await notification_service._get_parent_id(assignment.child_id)
+                if parent_id:
+                    # Find objective title
+                    obj_title = objective_id
+                    track = await self.get_track(assignment.track_id)
+                    if track:
+                        for obj in track.objectives:
+                            if obj.objective_id == objective_id:
+                                obj_title = obj.title
+                                break
+                    
+                    await notification_service.send_milestone_alert(
+                        parent_id=parent_id,
+                        child_id=assignment.child_id,
+                        milestone_type="objective_mastered",
+                        description=f"Great news! Your child mastered: {obj_title}"
+                    )
+            except Exception as e:
+                logger.error(f"Error triggering mastery notification: {str(e)}")
+
             # Advance to next objective
             await self._advance_to_next_objective(assignment, objective_id)
 
@@ -465,6 +488,25 @@ class LearningTrackService:
                     }
                 },
             )
+
+            # Trigger notification for track completion
+            try:
+                from app.services.notification_service import notification_service
+                parent_id = await notification_service._get_parent_id(assignment.child_id)
+                if parent_id:
+                    track_title = "a learning track"
+                    track = await self.get_track(assignment.track_id)
+                    if track:
+                        track_title = track.title
+                    
+                    await notification_service.send_milestone_alert(
+                        parent_id=parent_id,
+                        child_id=assignment.child_id,
+                        milestone_type="track_completed",
+                        description=f"Congratulations! Your child completed the {track_title} track! 🎓"
+                    )
+            except Exception as e:
+                logger.error(f"Error triggering track completion notification: {str(e)}")
 
             # Remove from child's active tracks
             await self.db.children.update_one(

@@ -138,6 +138,16 @@ class NotificationService:
             "read_at": None
         })
 
+    async def _get_parent_id(self, child_id: str) -> Optional[str]:
+        """Helper to get parent_id from child_id."""
+        if self.db is None:
+            return None
+        
+        child = await self.db.children.find_one({"child_id": child_id})
+        if child:
+            return child.get("parent_id")
+        return None
+
     # ── Notification Triggers ──────────────────────────────────────
 
     async def send_daily_summary_notification(

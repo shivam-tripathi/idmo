@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../domain/entities/notification.dart';
 import '../providers/notifications_provider.dart';
 import '../widgets/notification_card.dart';
 import '../../../../core/widgets/loading_widget.dart';
 import '../../../../core/widgets/error_display_widget.dart';
 import '../../../../core/error/failures.dart';
+import '../../../../core/navigation/app_router.dart';
 
 class NotificationsScreen extends ConsumerWidget {
   final String parentId;
@@ -45,12 +47,28 @@ class NotificationsScreen extends ConsumerWidget {
 
     // Navigate to action URL if available
     if (notification.actionUrl != null && context.mounted) {
-      // TODO: Implement navigation to action URL
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Navigate to: ${notification.actionUrl}'),
-        ),
-      );
+      final url = notification.actionUrl!;
+      
+      if (url.contains('/daily-summary')) {
+        context.go(AppRouter.home);
+      } else if (url.contains('/weekly-report')) {
+        context.go(AppRouter.reports);
+      } else if (url.contains('/progress')) {
+        context.go(AppRouter.progress);
+      } else if (url.contains('/misconceptions/')) {
+        final parts = url.split('/misconceptions/');
+        if (parts.length > 1) {
+          final id = parts[1];
+          context.go(AppRouter.misconceptionDetail.replaceAll(':id', id));
+        } else {
+          context.go(AppRouter.progress);
+        }
+      } else {
+        // Fallback for unknown URLs
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unknown destination: $url')),
+        );
+      }
     }
   }
 
