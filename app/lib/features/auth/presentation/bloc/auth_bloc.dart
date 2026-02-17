@@ -97,11 +97,21 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     );
 
     await result.fold(
-      (failure) async => emit(AuthState.error(message: failure.message)),
+      (failure) async {
+        emit(AuthState.error(message: failure.message));
+        // Transition back to unauthenticated state after showing error
+        await Future.delayed(const Duration(milliseconds: 100));
+        if (!emit.isDone) emit(const AuthState.unauthenticated());
+      },
       (token) async {
         final parentResult = await authRepository.getCurrentParent();
         parentResult.fold(
-          (failure) => emit(AuthState.error(message: failure.message)),
+          (failure) {
+            emit(AuthState.error(message: failure.message));
+            Future.delayed(const Duration(milliseconds: 100)).then((_) {
+              if (!emit.isDone) emit(const AuthState.unauthenticated());
+            });
+          },
           (parent) => emit(AuthState.onboardingRequired(
             user: AppUser(parent: parent, token: token)
           )),
@@ -118,7 +128,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     );
 
     await result.fold(
-      (failure) async => emit(AuthState.error(message: failure.message)),
+      (failure) async {
+        emit(AuthState.error(message: failure.message));
+        // Transition back to unauthenticated state after showing error
+        await Future.delayed(const Duration(milliseconds: 100));
+        if (!emit.isDone) emit(const AuthState.unauthenticated());
+      },
       (token) async {
         add(const AuthEvent.appStarted());
       }
@@ -130,7 +145,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     final result = await authRepository.loginWithGoogle();
 
     await result.fold(
-      (failure) async => emit(AuthState.error(message: failure.message)),
+      (failure) async {
+        emit(AuthState.error(message: failure.message));
+        // Transition back to unauthenticated state after showing error
+        await Future.delayed(const Duration(milliseconds: 100));
+        if (!emit.isDone) emit(const AuthState.unauthenticated());
+      },
       (token) async {
         add(const AuthEvent.appStarted());
       }
@@ -156,7 +176,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     );
 
     await result.fold(
-      (failure) async => emit(AuthState.error(message: failure.message)),
+      (failure) async {
+        emit(AuthState.error(message: failure.message));
+        // Transition back to unauthenticated state after showing error
+        await Future.delayed(const Duration(milliseconds: 100));
+        if (!emit.isDone) emit(const AuthState.unauthenticated());
+      },
       (childId) async {
         await authRepository.setSelectedChildId(childId);
         add(const AuthEvent.appStarted());
