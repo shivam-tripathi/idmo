@@ -338,12 +338,14 @@ class _CharacterListState extends State<_CharacterList> {
                                 ],
                               ),
                               child: ClipOval(
-                                child: Image.network(
-                                  character.avatarUrl ?? '',
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      const Icon(Icons.person, size: 70, color: Colors.grey),
-                                ),
+                                child: (character.avatarUrl != null && character.avatarUrl!.isNotEmpty)
+                                  ? Image.network(
+                                      character.avatarUrl!,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (context, error, stackTrace) =>
+                                          const Icon(Icons.person, size: 70, color: Colors.grey),
+                                    )
+                                  : const Icon(Icons.person, size: 70, color: Colors.grey),
                               ),
                             ),
                           );

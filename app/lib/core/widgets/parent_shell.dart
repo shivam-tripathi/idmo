@@ -52,43 +52,12 @@ class ParentShell extends StatelessWidget {
         ),
         child: child,
       ),
-      floatingActionButton: Consumer(
-        builder: (context, ref, _) {
-          final childId = ref.watch(currentChildProvider);
-          if (childId == null) return const SizedBox.shrink();
-          
-          return BouncyTap(
-            onTap: () => context.go(AppRouter.characterSelection),
-            child: Container(
-              height: 70,
-              width: 70,
-              decoration: BoxDecoration(
-                gradient: BrandTheme.adventureGradient,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: BrandTheme.primaryPurple.withOpacity(0.4),
-                    blurRadius: 15,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.play_arrow_rounded,
-                color: Colors.white,
-                size: 45,
-              ),
-            ),
-          );
-        },
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: const _BottomNavBar(),
     );
   }
 }
 
-class _BottomNavBar extends StatelessWidget {
+class _BottomNavBar extends ConsumerWidget {
   const _BottomNavBar();
 
   int _calculateSelectedIndex(BuildContext context) {
@@ -127,8 +96,9 @@ class _BottomNavBar extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final selectedIndex = _calculateSelectedIndex(context);
+    final childId = ref.watch(currentChildProvider);
 
     return Container(
       decoration: BoxDecoration(
@@ -144,36 +114,120 @@ class _BottomNavBar extends StatelessWidget {
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: NavigationBar(
-            selectedIndex: selectedIndex,
-            onDestinationSelected: (index) => _onItemTapped(context, index),
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            height: 64,
-            indicatorColor: BrandTheme.primaryPurple.withOpacity(0.1),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.dashboard_rounded),
-                selectedIcon: Icon(Icons.dashboard_rounded, color: BrandTheme.primaryPurple),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _NavBarItem(
+                icon: Icons.dashboard_rounded,
                 label: 'Home',
+                isSelected: selectedIndex == 0,
+                onTap: () => _onItemTapped(context, 0),
               ),
-              NavigationDestination(
-                icon: Icon(Icons.auto_graph_rounded),
-                selectedIcon: Icon(Icons.auto_graph_rounded, color: BrandTheme.primaryPurple),
+              _NavBarItem(
+                icon: Icons.auto_graph_rounded,
                 label: 'Progress',
+                isSelected: selectedIndex == 1,
+                onTap: () => _onItemTapped(context, 1),
               ),
-              NavigationDestination(
-                icon: Icon(Icons.map_rounded),
-                selectedIcon: Icon(Icons.map_rounded, color: BrandTheme.primaryPurple),
+              if (childId != null)
+                _PlayNavBarButton(
+                  onTap: () => context.go(AppRouter.characterSelection),
+                )
+              else
+                const SizedBox(width: 56),
+              _NavBarItem(
+                icon: Icons.map_rounded,
                 label: 'Tracks',
+                isSelected: selectedIndex == 2,
+                onTap: () => _onItemTapped(context, 2),
               ),
-              NavigationDestination(
-                icon: Icon(Icons.settings_rounded),
-                selectedIcon: Icon(Icons.settings_rounded, color: BrandTheme.primaryPurple),
+              _NavBarItem(
+                icon: Icons.settings_rounded,
                 label: 'Settings',
+                isSelected: selectedIndex == 3,
+                onTap: () => _onItemTapped(context, 3),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavBarItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _NavBarItem({
+    required this.icon,
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isSelected ? BrandTheme.primaryPurple : const Color(0xFF636E72);
+    
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              color: color,
+              size: 26,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PlayNavBarButton extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _PlayNavBarButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return BouncyTap(
+      onTap: onTap,
+      child: Container(
+        height: 52,
+        width: 52,
+        decoration: BoxDecoration(
+          gradient: BrandTheme.adventureGradient,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: BrandTheme.primaryPurple.withOpacity(0.3),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: const Icon(
+          Icons.play_arrow_rounded,
+          color: Colors.white,
+          size: 32,
         ),
       ),
     );

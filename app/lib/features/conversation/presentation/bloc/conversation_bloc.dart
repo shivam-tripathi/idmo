@@ -135,13 +135,15 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
             AppLogger.d(
                 '[Bloc] Got response text (${streamingText.length} chars), emitting streaming state');
             if (!emit.isDone) {
-              emit(ConversationState.streaming(
+              final nextState = ConversationState.streaming(
                 sessionId: _currentSessionId!,
                 childId: _currentChildId!,
                 messages: _currentMessages,
                 streamingText: streamingText,
                 energyLevel: lastEnergyLevel,
-              ));
+              );
+              AppLogger.d('[Bloc] Emitting: $nextState');
+              emit(nextState);
             }
 
             // If this response has high confidence (>0.7), it's likely the final complete response

@@ -25,11 +25,13 @@ import '../../../characters/domain/entities/character.dart';
 class ChatPage extends StatefulWidget {
   final String childId;
   final Character character;
+  final String? existingSessionId;
 
   const ChatPage({
     Key? key,
     required this.childId,
     required this.character,
+    this.existingSessionId,
   }) : super(key: key);
 
   @override
@@ -69,11 +71,21 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _audioStorage = sl<AudioStorageService>();
-    _conversationBloc = sl<ConversationBloc>()
-      ..add(ConversationEvent.createSession(
+    _conversationBloc = sl<ConversationBloc>();
+
+    // Resume existing session or create new one
+    if (widget.existingSessionId != null) {
+      _conversationBloc.add(ConversationEvent.resumeSession(
+        sessionId: widget.existingSessionId!,
         childId: widget.childId,
         characterId: widget.character.id,
       ));
+    } else {
+      _conversationBloc.add(ConversationEvent.createSession(
+        childId: widget.childId,
+        characterId: widget.character.id,
+      ));
+    }
 
     // Pulse animation for avatar
     _pulseController = AnimationController(
@@ -430,22 +442,35 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                       );
                     },
                     builder: (context, state) {
-                      final messages = state.messages ?? [];
+                      try {
+                        AppLogger.d('ChatPage: Building with state: ${state.runtimeType}');
+                        final messages = state.messages ?? [];
 
-                      final streamingText = state.maybeWhen(
-                        streaming: (_, __, ___, text, ____) => text,
-                        orElse: () => null,
-                      );
+                        final streamingText = state.maybeWhen(
+                          streaming: (_, __, ___, text, ____) => text,
+                          orElse: () => null,
+                        );
 
-                      final isLoading = state.isLoading;
+                        final isLoading = state.isLoading;
+                        
+                        AppLogger.d('ChatPage: messages count=${messages.length}, streamingText length=${streamingText?.length}, isLoading=$isLoading');
 
-                      return _buildImmersiveContent(
-                        context,
-                        character: widget.character,
-                        messages: messages,
-                        streamingText: streamingText,
-                        isLoading: isLoading,
-                      );
+                        return _buildImmersiveContent(
+                          context,
+                          character: widget.character,
+                          messages: messages,
+                          streamingText: streamingText,
+                          isLoading: isLoading,
+                        );
+                      } catch (e, stack) {
+                        AppLogger.e('ChatPage: Error in builder', e, stack);
+                        return Center(
+                          child: Text(
+                            'Something went wrong. Reconnecting...',
+                            style: TextStyle(color: Colors.white),
+                          ),
+                        );
+                      }
                     },
                   ),
                 ),
@@ -521,18 +546,36 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     required String? streamingText,
     required bool isLoading,
   }) {
-    final lastAssistantMessage = streamingText ??
-        (messages.isNotEmpty
-            ? messages.last.role == MessageRole.assistant
-                ? messages.last.content
-                : ''
-            : character.greetingMessage);
+    String messageToDisplay = streamingText ?? '';
+    
+    if (messageToDisplay.isEmpty) {
+      // Look for last assistant message in history
+      final lastAssistant = messages.lastWhere(
+        (m) => m.role == MessageRole.assistant,
+        orElse: () => Message(
+          id: 'default',
+          sessionId: '',
+          role: MessageRole.assistant,
+          content: character.greetingMessage,
+          timestamp: DateTime.now(),
+        ),
+      );
+      messageToDisplay = lastAssistant.content;
+    }
+    
+    // Ensure we never pass an empty string to ValueKey if it might cause issues, 
+    // though Text("") is fine, TweenAnimationBuilder with key changes might be the issue.
+    if (messageToDisplay.isEmpty) {
+      messageToDisplay = character.greetingMessage;
+    }
 
     // Determine if character is "talking" (streaming or loading)
-    final isTalking = streamingText != null || isLoading;
+    final isTalking = (streamingText != null && streamingText.isNotEmpty) || isLoading;
     
     // Determine if we should show thinking state
     final isThinking = (isLoading || _isSending) && (streamingText == null || streamingText.isEmpty);
+    
+    final displayKey = isThinking ? 'thinking' : messageToDisplay;
 
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -617,7 +660,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
         const SizedBox(height: 48),
         // Playful Speech Bubble with pop-in animation
         TweenAnimationBuilder<double>(
-          key: ValueKey(lastAssistantMessage),
+          key: ValueKey(displayKey),
           tween: Tween<double>(begin: 0.8, end: 1.0),
           duration: const Duration(milliseconds: 400),
           curve: Curves.easeOutBack,
@@ -671,7 +714,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                   child: Column(
                     children: [
                       Text(
-                        isThinking ? 'Thinking...' : lastAssistantMessage,
+                        isThinking ? 'Thinking...' : messageToDisplay,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 22,
