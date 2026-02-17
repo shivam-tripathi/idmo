@@ -92,15 +92,15 @@ Future<void> initDependencies() async {
   AppLogger.d('Registering core network services...');
   // Core - Network & API
   sl.registerLazySingleton<SessionManager>(() => SessionManager());
-  
+
   sl.registerLazySingleton<AuthLocalDataSource>(
     () => AuthLocalDataSourceImpl(sharedPreferences: sl()),
   );
-  
+
   sl.registerLazySingleton<AuthInterceptor>(() => AuthInterceptor());
 
   sl.registerLazySingleton<ApiClient>(() => ApiClient(authInterceptor: sl()));
-  
+
   sl.registerLazySingleton<WebSocketClient>(() => WebSocketClient());
   sl.registerLazySingleton<NetworkInfo>(() => NetworkInfoImpl(sl()));
 
@@ -216,7 +216,8 @@ Future<void> initDependencies() async {
       googleSignIn: sl(),
     ),
   );
-  sl.registerFactory(() => AuthBloc(authRepository: sl(), sessionManager: sl()));
+  sl.registerFactory(
+      () => AuthBloc(authRepository: sl(), sessionManager: sl()));
 
   AppLogger.d('Registering Notifications feature...');
   // Notifications Feature
@@ -259,4 +260,9 @@ Future<void> initDependencies() async {
       networkInfo: sl(),
     ),
   );
+
+  AppLogger.d('Registering Settings feature...');
+  // Settings Feature
+  // Data sources, repositories, use cases, and BLoCs will be registered here
+  // as they are implemented in subsequent tasks
 }
