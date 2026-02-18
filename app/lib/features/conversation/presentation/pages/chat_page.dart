@@ -574,11 +574,25 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     if (assistantMessages.isEmpty) return;
 
     final latestAssistantIndex = assistantMessages.length - 1;
-    final boundedIndex = (_lastDisplayedMessageIndex != null &&
-            _lastDisplayedMessageIndex! >= 0 &&
-            _lastDisplayedMessageIndex! <= latestAssistantIndex)
-        ? _lastDisplayedMessageIndex!
-        : latestAssistantIndex;
+
+    // Advance to latest message when not streaming (message complete)
+    // Only preserve saved index on initial load or when explicitly navigated
+    final isStreaming = state.maybeWhen(
+      streaming: (_, __, ___, ____, _____) => true,
+      orElse: () => false,
+    );
+
+    final shouldAdvanceToLatest = !isStreaming &&
+                                   _lastDisplayedMessageIndex != null &&
+                                   _lastDisplayedMessageIndex! < latestAssistantIndex;
+
+    final boundedIndex = shouldAdvanceToLatest
+        ? latestAssistantIndex
+        : ((_lastDisplayedMessageIndex != null &&
+                _lastDisplayedMessageIndex! >= 0 &&
+                _lastDisplayedMessageIndex! <= latestAssistantIndex)
+            ? _lastDisplayedMessageIndex!
+            : latestAssistantIndex);
 
     if (_lastDisplayedMessageIndex != boundedIndex) {
       _lastDisplayedMessageIndex = boundedIndex;

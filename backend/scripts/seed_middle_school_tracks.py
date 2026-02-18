@@ -351,7 +351,7 @@ async def seed_middle_school_tracks():
             logger.info(f"Track already exists: {track_data['slug']}, updating...")
             await db.learning_tracks.update_one(
                 {"slug": track_data["slug"]},
-                {"$set": {**track_data, "updated_at": existing.get("created_at")}},
+                {"$set": {**track_data, "updated_at": datetime.utcnow()}},
             )
         else:
             logger.info(f"Creating track: {track_data['slug']}")

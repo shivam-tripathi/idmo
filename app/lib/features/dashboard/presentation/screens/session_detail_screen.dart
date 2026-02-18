@@ -22,7 +22,12 @@ class SessionDetailScreen extends ConsumerWidget {
     required this.sessionId,
   });
 
-  void _resumeSession(BuildContext context, WidgetRef ref, String characterId) async {
+  void _resumeSession(
+    BuildContext context,
+    WidgetRef ref,
+    String characterId,
+    String? trackId,
+  ) async {
     try {
       // Fetch character details
       final characterRepository = ref.read(characterRepositoryProvider);
@@ -38,13 +43,14 @@ class SessionDetailScreen extends ConsumerWidget {
         },
         (character) {
           if (context.mounted) {
-            // Navigate to chat with character and existing session
+            // Navigate to chat with character, session, and track context
             context.go(
               AppRouter.chat,
               extra: {
                 'childId': childId,
                 'character': character,
-                'sessionId': sessionId, // Pass existing session ID
+                'sessionId': sessionId,
+                if (trackId != null) 'trackId': trackId,
               },
             );
           }
@@ -77,7 +83,12 @@ class SessionDetailScreen extends ConsumerWidget {
       ),
       floatingActionButton: sessionAsync.maybeWhen(
         data: (session) => FloatingActionButton.extended(
-          onPressed: () => _resumeSession(context, ref, session.characterId),
+          onPressed: () => _resumeSession(
+            context,
+            ref,
+            session.characterId,
+            session.academicSnapshot?.trackId,
+          ),
           icon: const Icon(Icons.play_arrow),
           label: const Text('Resume'),
         ),
