@@ -19,6 +19,7 @@ abstract class NotificationsRemoteDataSource {
   /// [unreadOnly] If true, only fetch unread notifications (default: false)
   Future<List<NotificationModel>> getNotifications(
     String parentId, {
+    String? childId,
     int limit = 50,
     bool unreadOnly = false,
   });
@@ -66,11 +67,13 @@ class NotificationsRemoteDataSourceImpl
   @override
   Future<List<NotificationModel>> getNotifications(
     String parentId, {
+    String? childId,
     int limit = 50,
     bool unreadOnly = false,
   }) async {
     final queryParams = <String, dynamic>{
       'limit': limit,
+      if (childId != null) 'child_id': childId,
       if (unreadOnly) 'unread_only': true,
     };
 

@@ -20,6 +20,7 @@ abstract class NotificationsRepository {
   /// [unreadOnly] If true, only fetch unread notifications (default: false)
   Future<Either<Failure, List<NotificationEntity>>> getNotifications(
     String parentId, {
+    String? childId,
     int limit = 50,
     bool unreadOnly = false,
   });

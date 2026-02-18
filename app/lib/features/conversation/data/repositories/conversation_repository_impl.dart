@@ -23,11 +23,11 @@ class ConversationRepositoryImpl implements ConversationRepository {
 
   @override
   Future<Either<Failure, String>> createSession(
-      String childId, String? characterId) async {
+      String childId, String? characterId, String? trackId) async {
     if (await networkInfo.isConnected) {
       try {
         final sessionId =
-            await remoteDataSource.createSession(childId, characterId);
+            await remoteDataSource.createSession(childId, characterId, trackId);
         await localDataSource.cacheLastSession(childId, sessionId);
         return Right(sessionId);
       } on ServerException catch (e) {

@@ -683,16 +683,33 @@ class _ConversationSection extends ConsumerWidget {
     return historyAsync.when(
       data: (messages) {
         if (messages.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.all(32),
+          return Padding(
+            padding: const EdgeInsets.all(32),
             child: Center(
-              child: Text('No messages in this conversation yet.'),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: const [
+                  Icon(Icons.chat_bubble_outline, size: 48, color: Colors.grey),
+                  SizedBox(height: 16),
+                  Text('No messages in this conversation yet.'),
+                ],
+              ),
             ),
           );
         }
 
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                '${messages.length} messages',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
             Card(
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: ListView.separated(
@@ -725,9 +742,15 @@ class _ConversationSection extends ConsumerWidget {
         padding: EdgeInsets.all(32),
         child: Center(child: CircularProgressIndicator()),
       ),
-      error: (error, stack) => Padding(
+      error: (error, _) => Padding(
         padding: const EdgeInsets.all(16),
-        child: Text('Error loading conversation: $error'),
+        child: Column(
+          children: [
+            const Icon(Icons.error_outline, color: Colors.red, size: 48),
+            const SizedBox(height: 16),
+            Text('Error loading conversation: $error'),
+          ],
+        ),
       ),
     );
   }

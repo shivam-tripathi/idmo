@@ -90,6 +90,7 @@ class NotificationService:
     async def get_notifications(
         self,
         parent_id: str,
+        child_id: Optional[str] = None,
         limit: int = 50,
         unread_only: bool = False
     ) -> List[Notification]:
@@ -98,6 +99,8 @@ class NotificationService:
             return []
 
         query = {"parent_id": parent_id}
+        if child_id:
+            query["child_id"] = child_id
         if unread_only:
             query["read_at"] = None
 
@@ -128,15 +131,18 @@ class NotificationService:
 
         return None
 
-    async def get_unread_count(self, parent_id: str) -> int:
+    async def get_unread_count(self, parent_id: str, child_id: Optional[str] = None) -> int:
         """Get count of unread notifications."""
         if self.db is None:
             return 0
 
-        return await self.db.notifications.count_documents({
+        query = {
             "parent_id": parent_id,
             "read_at": None
-        })
+        }
+        if child_id:
+            query["child_id"] = child_id
+        return await self.db.notifications.count_documents(query)
 
     async def _get_parent_id(self, child_id: str) -> Optional[str]:
         """Helper to get parent_id from child_id."""

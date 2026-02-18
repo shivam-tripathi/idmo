@@ -8,6 +8,7 @@ import '../../../../core/widgets/loading_widget.dart';
 import '../../../../core/widgets/error_display_widget.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/navigation/app_router.dart';
+import '../../../../core/providers/app_providers.dart';
 
 class NotificationsScreen extends ConsumerWidget {
   final String parentId;
@@ -30,6 +31,7 @@ class NotificationsScreen extends ConsumerWidget {
             MarkAsReadParams(
               parentId: parentId,
               notificationId: notification.notificationId,
+              childId: notification.childId,
             ),
           ).future,
         );
@@ -75,10 +77,12 @@ class NotificationsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unreadOnly = ref.watch(unreadFilterProvider);
+    final childId = ref.watch(currentChildProvider);
     final notificationsAsync = ref.watch(
       notificationsProvider(
         NotificationsParams(
           parentId: parentId,
+          childId: childId,
           unreadOnly: unreadOnly,
         ),
       ),

@@ -36,11 +36,13 @@ final markNotificationReadUseCaseProvider = Provider<MarkNotificationRead>((ref)
 @immutable
 class NotificationsParams {
   final String parentId;
+  final String? childId;
   final bool unreadOnly;
   final int limit;
 
   const NotificationsParams({
     required this.parentId,
+    this.childId,
     this.unreadOnly = false,
     this.limit = 50,
   });
@@ -50,11 +52,16 @@ class NotificationsParams {
       identical(this, other) ||
       other is NotificationsParams &&
           parentId == other.parentId &&
+          childId == other.childId &&
           unreadOnly == other.unreadOnly &&
           limit == other.limit;
 
   @override
-  int get hashCode => parentId.hashCode ^ unreadOnly.hashCode ^ limit.hashCode;
+  int get hashCode =>
+      parentId.hashCode ^
+      (childId?.hashCode ?? 0) ^
+      unreadOnly.hashCode ^
+      limit.hashCode;
 }
 
 /// Provider for notifications list
@@ -64,6 +71,7 @@ final notificationsProvider = FutureProvider.family<List<NotificationEntity>, No
     final result = await useCase(
       GetNotificationsParams(
         parentId: params.parentId,
+        childId: params.childId,
         unreadOnly: params.unreadOnly,
         limit: params.limit,
       ),
@@ -76,12 +84,34 @@ final notificationsProvider = FutureProvider.family<List<NotificationEntity>, No
 );
 
 /// Provider for unread notifications count
-final unreadCountProvider = FutureProvider.family<int, String>(
-  (ref, parentId) async {
+@immutable
+class UnreadCountParams {
+  final String parentId;
+  final String? childId;
+
+  const UnreadCountParams({
+    required this.parentId,
+    this.childId,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UnreadCountParams &&
+          parentId == other.parentId &&
+          childId == other.childId;
+
+  @override
+  int get hashCode => parentId.hashCode ^ (childId?.hashCode ?? 0);
+}
+
+final unreadCountProvider = FutureProvider.family<int, UnreadCountParams>(
+  (ref, params) async {
     final useCase = ref.watch(getNotificationsUseCaseProvider);
     final result = await useCase(
       GetNotificationsParams(
-        parentId: parentId,
+        parentId: params.parentId,
+        childId: params.childId,
         unreadOnly: true,
         limit: 100,
       ),
@@ -115,10 +145,12 @@ final notificationPreferencesProvider = FutureProvider.family<NotificationPrefer
 class MarkAsReadParams {
   final String parentId;
   final String notificationId;
+  final String? childId;
 
   const MarkAsReadParams({
     required this.parentId,
     required this.notificationId,
+    this.childId,
   });
 }
 
@@ -138,7 +170,10 @@ final markNotificationAsReadProvider = FutureProvider.family<void, MarkAsReadPar
       (_) {
         // Invalidate the notifications list and count to refresh
         ref.invalidate(notificationsProvider);
-        ref.invalidate(unreadCountProvider(params.parentId));
+        ref.invalidate(unreadCountProvider(UnreadCountParams(
+          parentId: params.parentId,
+          childId: params.childId,
+        )));
       },
     );
   },

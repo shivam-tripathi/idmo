@@ -8,7 +8,7 @@ import '../entities/voice_turn_response.dart';
 abstract class ConversationRepository {
   /// Create a new conversation session (returns session ID)
   Future<Either<Failure, String>> createSession(
-      String childId, String? characterId);
+      String childId, String? characterId, String? trackId);
 
   /// Send a message and get streaming response
   Stream<Either<Failure, AgentResponse>> sendMessage({

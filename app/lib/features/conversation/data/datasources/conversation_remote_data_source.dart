@@ -12,7 +12,7 @@ import '../models/voice_turn_response_model.dart';
 
 abstract class ConversationRemoteDataSource {
   /// Create a new conversation session
-  Future<String> createSession(String childId, String? characterId);
+  Future<String> createSession(String childId, String? characterId, String? trackId);
 
   /// Send message via REST API (non-streaming)
   Future<AgentResponseModel> sendMessageRest({
@@ -69,11 +69,18 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
   }
 
   @override
-  Future<String> createSession(String childId, String? characterId) async {
+  Future<String> createSession(
+    String childId,
+    String? characterId,
+    String? trackId,
+  ) async {
     try {
       final queryParams = {'child_id': childId};
       if (characterId != null) {
         queryParams['character_id'] = characterId;
+      }
+      if (trackId != null) {
+        queryParams['track_id'] = trackId;
       }
 
       final response = await apiClient.post(

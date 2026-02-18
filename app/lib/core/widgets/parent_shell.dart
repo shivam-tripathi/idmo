@@ -20,8 +20,12 @@ class ParentShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final parentId = ref.watch(authStateProvider).userId;
+    final childId = ref.watch(currentChildProvider);
     final unreadCountAsync = parentId != null 
-        ? ref.watch(unreadCountProvider(parentId))
+        ? ref.watch(unreadCountProvider(UnreadCountParams(
+            parentId: parentId,
+            childId: childId,
+          )))
         : const AsyncValue.data(0);
 
     return Scaffold(
@@ -149,7 +153,7 @@ class _BottomNavBar extends ConsumerWidget {
               _PlayNavBarButton(
                 onTap: () {
                   if (childId != null) {
-                    context.go(AppRouter.characterSelection);
+                    context.go(AppRouter.trackSelection);
                   } else {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Please select a child first')),

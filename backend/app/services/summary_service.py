@@ -277,7 +277,16 @@ Respond in JSON format:
             )
 
             # Parse response
-            result = json.loads(response.content[0].text)
+            if not response or not response.content or len(response.content) == 0:
+                logger.warning("Empty response from Claude API for summary generation")
+                raise ValueError("Empty response from Claude")
+            
+            content_block = response.content[0]
+            if not hasattr(content_block, 'text') or not content_block.text:
+                logger.warning(f"Invalid content block from Claude: {content_block}")
+                raise ValueError("Invalid content block")
+            
+            result = json.loads(content_block.text)
 
             summary_text = result.get("summary", "Had a learning conversation")
 

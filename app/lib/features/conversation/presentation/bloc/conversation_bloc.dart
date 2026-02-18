@@ -45,6 +45,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     final result = await createSession(CreateSessionParams(
       childId: event.childId,
       characterId: event.characterId,
+      trackId: event.trackId,
     ));
 
     result.fold(

@@ -184,12 +184,13 @@ async def get_conversation_history(
 async def create_session(
     child_id: str,
     character_id: str = None,
+    track_id: str = None,
     parent: dict = Depends(get_current_parent),
 ) -> dict:
-    """Create a new conversation session."""
+    """Create a new conversation session with optional learning track."""
     verify_child_ownership(parent, child_id)
 
-    logger.info(f"Creating new session for child_id: {child_id}")
+    logger.info(f"Creating new session for child_id: {child_id}, track_id: {track_id}")
     import uuid
     session_id = str(uuid.uuid4())
 
@@ -198,6 +199,23 @@ async def create_session(
         persistence = get_persistence_service()
         await persistence.ensure_child(child_id)
         await persistence.ensure_session(session_id, child_id, character_id)
+
+        # If track_id provided, ensure track assignment exists
+        if track_id:
+            from app.services.learning_track_service import learning_track_service
+
+            # Check if assignment already exists
+            existing = await db.track_assignments.find_one({
+                "child_id": child_id,
+                "track_id": track_id,
+                "status": {"$in": ["active", "paused"]}
+            })
+
+            if not existing:
+                # Create new assignment
+                parent_id = parent.get("parent_id")
+                logger.info(f"Creating track assignment: child={child_id}, track={track_id}")
+                await learning_track_service.assign_track(child_id, track_id, parent_id)
 
     return {
         "session_id": session_id,

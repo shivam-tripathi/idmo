@@ -16,6 +16,12 @@ abstract class ConversationLocalDataSource {
   /// Get last session ID for a child
   Future<String?> getLastSession(String childId);
 
+  /// Cache last displayed assistant message index for a session
+  Future<void> cacheLastDisplayedMessageIndex(String sessionId, int index);
+
+  /// Get last displayed assistant message index for a session
+  Future<int?> getLastDisplayedMessageIndex(String sessionId);
+
   /// Clear cache for session
   Future<void> clearSession(String sessionId);
 
@@ -28,6 +34,7 @@ class ConversationLocalDataSourceImpl implements ConversationLocalDataSource {
 
   static const String _messagesPrefix = 'messages_';
   static const String _lastSessionPrefix = 'last_session_';
+  static const String _lastDisplayedMessageIndexPrefix = 'last_displayed_message_index_';
 
   ConversationLocalDataSourceImpl({required this.sharedPreferences});
 
@@ -83,10 +90,32 @@ class ConversationLocalDataSourceImpl implements ConversationLocalDataSource {
   }
 
   @override
+  Future<void> cacheLastDisplayedMessageIndex(String sessionId, int index) async {
+    try {
+      final key = _lastDisplayedMessageIndexPrefix + sessionId;
+      await sharedPreferences.setInt(key, index);
+    } catch (e) {
+      throw CacheException('Failed to cache last displayed message index: $e');
+    }
+  }
+
+  @override
+  Future<int?> getLastDisplayedMessageIndex(String sessionId) async {
+    try {
+      final key = _lastDisplayedMessageIndexPrefix + sessionId;
+      return sharedPreferences.getInt(key);
+    } catch (e) {
+      throw CacheException('Failed to get last displayed message index: $e');
+    }
+  }
+
+  @override
   Future<void> clearSession(String sessionId) async {
     try {
       final key = _messagesPrefix + sessionId;
+      final indexKey = _lastDisplayedMessageIndexPrefix + sessionId;
       await sharedPreferences.remove(key);
+      await sharedPreferences.remove(indexKey);
     } catch (e) {
       throw CacheException('Failed to clear session: $e');
     }
@@ -97,7 +126,10 @@ class ConversationLocalDataSourceImpl implements ConversationLocalDataSource {
     try {
       final keys = sharedPreferences.getKeys();
       final conversationKeys = keys.where(
-        (key) => key.startsWith(_messagesPrefix) || key.startsWith(_lastSessionPrefix),
+        (key) =>
+            key.startsWith(_messagesPrefix) ||
+            key.startsWith(_lastSessionPrefix) ||
+            key.startsWith(_lastDisplayedMessageIndexPrefix),
       );
 
       for (final key in conversationKeys) {

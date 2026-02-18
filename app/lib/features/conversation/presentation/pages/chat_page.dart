@@ -16,6 +16,7 @@ import '../../../../core/storage/audio_storage_service.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../injection_container.dart';
+import '../../data/datasources/conversation_local_data_source.dart';
 import '../../domain/entities/message.dart';
 import '../../domain/usecases/send_voice_turn.dart';
 import '../bloc/conversation_bloc.dart';
@@ -28,12 +29,14 @@ class ChatPage extends StatefulWidget {
   final String childId;
   final Character character;
   final String? existingSessionId;
+  final String? trackId;
 
   const ChatPage({
     Key? key,
     required this.childId,
     required this.character,
     this.existingSessionId,
+    this.trackId,
   }) : super(key: key);
 
   @override
@@ -63,6 +66,9 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   String _currentRecordingPath = '';
   final TextEditingController _textController = TextEditingController();
   late final ConversationBloc _conversationBloc;
+  late final ConversationLocalDataSource _conversationLocalDataSource;
+  int? _lastDisplayedMessageIndex;
+  bool _lastDisplayedMessageIndexLoaded = false;
 
   // Animations
   late AnimationController _pulseController;
@@ -74,18 +80,23 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     super.initState();
     _audioStorage = sl<AudioStorageService>();
     _conversationBloc = sl<ConversationBloc>();
+    _conversationLocalDataSource = sl<ConversationLocalDataSource>();
 
     // Resume existing session or create new one
     if (widget.existingSessionId != null) {
+      _loadLastDisplayedMessageIndex(widget.existingSessionId!);
       _conversationBloc.add(ConversationEvent.resumeSession(
         sessionId: widget.existingSessionId!,
         childId: widget.childId,
         characterId: widget.character.id,
       ));
     } else {
+      // For new sessions, no saved index to load - mark as loaded immediately
+      _lastDisplayedMessageIndexLoaded = true;
       _conversationBloc.add(ConversationEvent.createSession(
         childId: widget.childId,
         characterId: widget.character.id,
+        trackId: widget.trackId,
       ));
     }
 
@@ -453,6 +464,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                   Expanded(
                     child: BlocConsumer<ConversationBloc, ConversationState>(
                       listener: (context, state) {
+                        _syncLastDisplayedMessageIndex(state);
                         state.maybeWhen(
                           error: (message, _, __, ___) {
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -478,6 +490,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
 
                           return _buildImmersiveContent(
                             context,
+                            sessionId: state.sessionId,
                             character: widget.character,
                             messages: messages,
                             streamingText: streamingText,
@@ -507,7 +520,70 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   }
 
   void _exitImmersive(BuildContext context) {
-    context.go(AppRouter.characterSelection);
+    // Pass childId and trackId to preserve track context when returning to character selection
+    context.go(
+      AppRouter.characterSelection,
+      extra: {
+        'childId': widget.childId,
+        if (widget.trackId != null) 'trackId': widget.trackId,
+      },
+    );
+  }
+
+  Future<void> _loadLastDisplayedMessageIndex(String sessionId) async {
+    try {
+      final savedIndex = await _conversationLocalDataSource
+          .getLastDisplayedMessageIndex(sessionId);
+      if (!mounted) return;
+      setState(() {
+        _lastDisplayedMessageIndex = savedIndex;
+        _lastDisplayedMessageIndexLoaded = true;
+      });
+    } catch (e) {
+      AppLogger.w('ChatPage: Failed to load last displayed message index: $e');
+      // Even on error, mark as loaded so sync can proceed
+      if (mounted) {
+        setState(() => _lastDisplayedMessageIndexLoaded = true);
+      }
+    }
+  }
+
+  Future<void> _persistLastDisplayedMessageIndex(
+    String sessionId,
+    int index,
+  ) async {
+    try {
+      await _conversationLocalDataSource
+          .cacheLastDisplayedMessageIndex(sessionId, index);
+    } catch (e) {
+      AppLogger.w('ChatPage: Failed to save last displayed message index: $e');
+    }
+  }
+
+  void _syncLastDisplayedMessageIndex(ConversationState state) {
+    final sessionId = state.sessionId;
+    final messages = state.messages ?? const <Message>[];
+    if (sessionId == null || messages.isEmpty) return;
+
+    // Guard: Don't sync until the saved index has been loaded (prevents race condition)
+    if (!_lastDisplayedMessageIndexLoaded) return;
+
+    final assistantMessages = messages
+        .where((m) => m.role == MessageRole.assistant)
+        .toList();
+    if (assistantMessages.isEmpty) return;
+
+    final latestAssistantIndex = assistantMessages.length - 1;
+    final boundedIndex = (_lastDisplayedMessageIndex != null &&
+            _lastDisplayedMessageIndex! >= 0 &&
+            _lastDisplayedMessageIndex! <= latestAssistantIndex)
+        ? _lastDisplayedMessageIndex!
+        : latestAssistantIndex;
+
+    if (_lastDisplayedMessageIndex != boundedIndex) {
+      _lastDisplayedMessageIndex = boundedIndex;
+      _persistLastDisplayedMessageIndex(sessionId, boundedIndex);
+    }
   }
 
   Color _parseHexColor(String? hex, Color fallback) {
@@ -567,6 +643,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
 
   Widget _buildImmersiveContent(
     BuildContext context, {
+    required String? sessionId,
     required Character character,
     required List<Message> messages,
     required String? streamingText,
@@ -575,18 +652,22 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     String messageToDisplay = streamingText ?? '';
     
     if (messageToDisplay.isEmpty) {
-      // Look for last assistant message in history
-      final lastAssistant = messages.lastWhere(
-        (m) => m.role == MessageRole.assistant,
-        orElse: () => Message(
-          id: 'default',
-          sessionId: '',
-          role: MessageRole.assistant,
-          content: character.greetingMessage,
-          timestamp: DateTime.now(),
-        ),
-      );
-      messageToDisplay = lastAssistant.content;
+      final assistantMessages = messages
+          .where((m) => m.role == MessageRole.assistant)
+          .toList();
+      if (assistantMessages.isNotEmpty) {
+        final latestAssistantIndex = assistantMessages.length - 1;
+        final selectedIndex = (_lastDisplayedMessageIndex != null &&
+                _lastDisplayedMessageIndex! >= 0 &&
+                _lastDisplayedMessageIndex! <= latestAssistantIndex)
+            ? _lastDisplayedMessageIndex!
+            : latestAssistantIndex;
+        messageToDisplay = assistantMessages[selectedIndex].content;
+        _lastDisplayedMessageIndex = selectedIndex;
+        if (sessionId != null) {
+          _persistLastDisplayedMessageIndex(sessionId, selectedIndex);
+        }
+      }
     }
     
     // Ensure we never pass an empty string to ValueKey if it might cause issues, 

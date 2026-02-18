@@ -11,8 +11,13 @@ import '../../../../core/theme/brand_theme.dart';
 
 class CharacterSelectionPage extends StatefulWidget {
   final String childId;
+  final String? trackId;
 
-  const CharacterSelectionPage({super.key, required this.childId});
+  const CharacterSelectionPage({
+    super.key,
+    required this.childId,
+    this.trackId,
+  });
 
   @override
   State<CharacterSelectionPage> createState() => _CharacterSelectionPageState();
@@ -38,6 +43,7 @@ class _CharacterSelectionPageState extends State<CharacterSelectionPage> {
               extra: {
                 'character': selectedCharacter,
                 'childId': widget.childId,
+                if (widget.trackId != null) 'trackId': widget.trackId,
               },
             );
           },
@@ -61,68 +67,82 @@ class _CharacterSelectionPageState extends State<CharacterSelectionPage> {
               colors: [Colors.indigo.shade900, Colors.purple.shade800],
             ),
           ),
-          child: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const SizedBox(height: 50),
-                const Icon(
-                  Icons.auto_awesome_rounded,
-                  color: Colors.yellowAccent,
-                  size: 40,
+          child: Stack(
+            children: [
+              SafeArea(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const SizedBox(height: 50),
+                    const Icon(
+                      Icons.auto_awesome_rounded,
+                      color: Colors.yellowAccent,
+                      size: 40,
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Pick Your Friend!',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 36,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Who should we play with today?',
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.9),
+                        fontSize: 20,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    Expanded(
+                      child: BlocBuilder<CharacterBloc, CharacterState>(
+                        builder: (context, state) {
+                          return state.whenOrNull(
+                                initial: () => _buildLoadingState(),
+                                loading: () => _buildLoadingState(),
+                                loaded: (characters, selectedCharacterId) =>
+                                    _CharacterList(
+                                  characters: characters,
+                                  selectedCharacterId: selectedCharacterId,
+                                  childId: widget.childId,
+                                ),
+                                selecting: (characters, characterId) =>
+                                    _buildSelectingState(characters, characterId),
+                                selected: (characters, selectedCharacter) =>
+                                    _CharacterList(
+                                  characters: characters,
+                                  selectedCharacterId: selectedCharacter.id,
+                                  childId: widget.childId,
+                                ),
+                                error: (message, cachedCharacters) =>
+                                    _buildErrorState(
+                                  message,
+                                  cachedCharacters,
+                                ),
+                              ) ??
+                              _buildLoadingState();
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 40),
+                  ],
                 ),
-                const SizedBox(height: 10),
-                const Text(
-                  'Pick Your Friend!',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 36,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.5,
+              ),
+              Positioned(
+                top: 40,
+                left: 16,
+                child: SafeArea(
+                  child: IconButton(
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 28),
+                    onPressed: () => context.go(AppRouter.trackSelection),
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'Who should we play with today?',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.9),
-                    fontSize: 20,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                Expanded(
-                  child: BlocBuilder<CharacterBloc, CharacterState>(
-                    builder: (context, state) {
-                      return state.whenOrNull(
-                            initial: () => _buildLoadingState(),
-                            loading: () => _buildLoadingState(),
-                            loaded: (characters, selectedCharacterId) =>
-                                _CharacterList(
-                              characters: characters,
-                              selectedCharacterId: selectedCharacterId,
-                              childId: widget.childId,
-                            ),
-                            selecting: (characters, characterId) =>
-                                _buildSelectingState(characters, characterId),
-                            selected: (characters, selectedCharacter) =>
-                                _CharacterList(
-                              characters: characters,
-                              selectedCharacterId: selectedCharacter.id,
-                              childId: widget.childId,
-                            ),
-                            error: (message, cachedCharacters) =>
-                                _buildErrorState(
-                              message,
-                              cachedCharacters,
-                            ),
-                          ) ??
-                          _buildLoadingState();
-                    },
-                  ),
-                ),
-                const SizedBox(height: 40),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

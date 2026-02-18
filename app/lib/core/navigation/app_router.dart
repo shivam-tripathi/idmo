@@ -32,6 +32,7 @@ import '../../features/notifications/presentation/screens/notification_preferenc
 import '../../features/notifications/presentation/screens/settings_screen.dart';
 
 // Characters / Adventure
+import '../../features/tracks/presentation/pages/track_selection_page.dart';
 import '../../features/characters/presentation/pages/character_selection_page.dart';
 import '../../features/conversation/presentation/pages/chat_page.dart';
 import '../../features/characters/domain/entities/character.dart';
@@ -57,6 +58,7 @@ class AppRouter {
   static const String notifications = '/notifications';
   static const String settings = '/settings';
   static const String notificationSettings = '/settings/notifications';
+  static const String trackSelection = '/adventure/tracks';
   static const String characterSelection = '/adventure/characters';
   static const String chat = '/adventure/chat';
 
@@ -318,16 +320,38 @@ class AppRouter {
           ],
         ),
         // Adventure / Immersive Experience (outside shell for full-screen)
+        // Track Selection (Step 1)
         GoRoute(
-          path: characterSelection,
+          path: trackSelection,
           builder: (context, state) {
             return Consumer(
               builder: (context, ref, child) {
                 final childId = ref.watch(currentChildProvider);
                 if (childId == null) return const SizedBox.shrink();
+                // TODO: Get child's age from profile for filtering
+                return TrackSelectionPage(childId: childId);
+              },
+            );
+          },
+        ),
+        // Character Selection (Step 2) - receives trackId
+        GoRoute(
+          path: characterSelection,
+          builder: (context, state) {
+            final extra = state.extra as Map<String, dynamic>?;
+            final childId = extra?['childId'] as String?;
+            final trackId = extra?['trackId'] as String?;
+
+            return Consumer(
+              builder: (context, ref, child) {
+                final cid = childId ?? ref.watch(currentChildProvider);
+                if (cid == null) return const SizedBox.shrink();
                 return BlocProvider(
                   create: (context) => sl<CharacterBloc>(),
-                  child: CharacterSelectionPage(childId: childId),
+                  child: CharacterSelectionPage(
+                    childId: cid,
+                    trackId: trackId,
+                  ),
                 );
               },
             );
@@ -340,6 +364,7 @@ class AppRouter {
             final character = extra?['character'] as Character?;
             final childId = extra?['childId'] as String?;
             final sessionId = extra?['sessionId'] as String?;
+            final trackId = extra?['trackId'] as String?;
 
             if (character == null || childId == null) {
               // Fallback if data is missing
@@ -363,6 +388,7 @@ class AppRouter {
               childId: childId,
               character: character,
               existingSessionId: sessionId,
+              trackId: trackId,
             );
           },
         ),

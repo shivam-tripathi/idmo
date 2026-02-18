@@ -18,7 +18,7 @@ final _privateConstructorUsedError = UnsupportedError(
 mixin _$ConversationEvent {
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId)
+    required TResult Function(String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -34,7 +34,7 @@ mixin _$ConversationEvent {
       throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -48,7 +48,7 @@ mixin _$ConversationEvent {
       throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -125,7 +125,7 @@ abstract class _$$CreateSessionEventImplCopyWith<$Res> {
           $Res Function(_$CreateSessionEventImpl) then) =
       __$$CreateSessionEventImplCopyWithImpl<$Res>;
   @useResult
-  $Res call({String childId, String? characterId});
+  $Res call({String childId, String? characterId, String? trackId});
 }
 
 /// @nodoc
@@ -141,6 +141,7 @@ class __$$CreateSessionEventImplCopyWithImpl<$Res>
   $Res call({
     Object? childId = null,
     Object? characterId = freezed,
+    Object? trackId = freezed,
   }) {
     return _then(_$CreateSessionEventImpl(
       childId: null == childId
@@ -151,6 +152,10 @@ class __$$CreateSessionEventImplCopyWithImpl<$Res>
           ? _value.characterId
           : characterId // ignore: cast_nullable_to_non_nullable
               as String?,
+      trackId: freezed == trackId
+          ? _value.trackId
+          : trackId // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -158,16 +163,19 @@ class __$$CreateSessionEventImplCopyWithImpl<$Res>
 /// @nodoc
 
 class _$CreateSessionEventImpl implements CreateSessionEvent {
-  const _$CreateSessionEventImpl({required this.childId, this.characterId});
+  const _$CreateSessionEventImpl(
+      {required this.childId, this.characterId, this.trackId});
 
   @override
   final String childId;
   @override
   final String? characterId;
+  @override
+  final String? trackId;
 
   @override
   String toString() {
-    return 'ConversationEvent.createSession(childId: $childId, characterId: $characterId)';
+    return 'ConversationEvent.createSession(childId: $childId, characterId: $characterId, trackId: $trackId)';
   }
 
   @override
@@ -177,11 +185,12 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
             other is _$CreateSessionEventImpl &&
             (identical(other.childId, childId) || other.childId == childId) &&
             (identical(other.characterId, characterId) ||
-                other.characterId == characterId));
+                other.characterId == characterId) &&
+            (identical(other.trackId, trackId) || other.trackId == trackId));
   }
 
   @override
-  int get hashCode => Object.hash(runtimeType, childId, characterId);
+  int get hashCode => Object.hash(runtimeType, childId, characterId, trackId);
 
   @JsonKey(ignore: true)
   @override
@@ -193,7 +202,7 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
   @override
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId)
+    required TResult Function(String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -206,13 +215,13 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     required TResult Function(String transcript, String responseText)
         voiceResponseReceived,
   }) {
-    return createSession(childId, characterId);
+    return createSession(childId, characterId, trackId);
   }
 
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -223,13 +232,13 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     TResult? Function(String transcript, String responseText)?
         voiceResponseReceived,
   }) {
-    return createSession?.call(childId, characterId);
+    return createSession?.call(childId, characterId, trackId);
   }
 
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -242,7 +251,7 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     required TResult orElse(),
   }) {
     if (createSession != null) {
-      return createSession(childId, characterId);
+      return createSession(childId, characterId, trackId);
     }
     return orElse();
   }
@@ -301,10 +310,12 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
 abstract class CreateSessionEvent implements ConversationEvent {
   const factory CreateSessionEvent(
       {required final String childId,
-      final String? characterId}) = _$CreateSessionEventImpl;
+      final String? characterId,
+      final String? trackId}) = _$CreateSessionEventImpl;
 
   String get childId;
   String? get characterId;
+  String? get trackId;
   @JsonKey(ignore: true)
   _$$CreateSessionEventImplCopyWith<_$CreateSessionEventImpl> get copyWith =>
       throw _privateConstructorUsedError;
@@ -384,7 +395,7 @@ class _$SendMessageEventImpl implements SendMessageEvent {
   @override
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId)
+    required TResult Function(String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -403,7 +414,7 @@ class _$SendMessageEventImpl implements SendMessageEvent {
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -420,7 +431,7 @@ class _$SendMessageEventImpl implements SendMessageEvent {
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -566,7 +577,7 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
   @override
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId)
+    required TResult Function(String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -585,7 +596,7 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -602,7 +613,7 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -764,7 +775,7 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
   @override
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId)
+    required TResult Function(String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -783,7 +794,7 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -800,7 +811,7 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -921,7 +932,7 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
   @override
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId)
+    required TResult Function(String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -940,7 +951,7 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -957,7 +968,7 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -1068,7 +1079,7 @@ class _$RetryEventImpl implements RetryEvent {
   @override
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId)
+    required TResult Function(String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -1087,7 +1098,7 @@ class _$RetryEventImpl implements RetryEvent {
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -1104,7 +1115,7 @@ class _$RetryEventImpl implements RetryEvent {
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -1215,7 +1226,7 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
   @override
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId)
+    required TResult Function(String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -1234,7 +1245,7 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -1251,7 +1262,7 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -1403,7 +1414,7 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
   @override
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId)
+    required TResult Function(String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -1422,7 +1433,7 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -1439,7 +1450,7 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)? createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?

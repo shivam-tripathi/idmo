@@ -314,20 +314,38 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
         child_profile: Optional[ChildProfile]
     ) -> AgentResponse:
         """Parse Claude response into structured AgentResponse.
-        
+
         Tries to extract JSON from response. Falls back to creating
         a basic structured response if parsing fails.
         """
+        # Strip markdown code fences if present
+        cleaned_text = response_text.strip()
+
+        # Remove ```json and ``` markers
+        if cleaned_text.startswith('```'):
+            # Find the first newline after opening fence
+            first_newline = cleaned_text.find('\n')
+            if first_newline > 0:
+                cleaned_text = cleaned_text[first_newline + 1:]
+
+            # Remove closing fence
+            if cleaned_text.endswith('```'):
+                cleaned_text = cleaned_text[:-3]
+
+        cleaned_text = cleaned_text.strip()
+
         # Try to find JSON in response
-        start = response_text.find('{')
-        end = response_text.rfind('}') + 1
-        
+        start = cleaned_text.find('{')
+        end = cleaned_text.rfind('}') + 1
+
         if start >= 0 and end > start:
-            json_str = response_text[start:end]
+            json_str = cleaned_text[start:end]
             try:
                 data = json.loads(json_str)
                 return AgentResponse(**data)
-            except (json.JSONDecodeError, ValidationError):
+            except (json.JSONDecodeError, ValidationError) as e:
+                logger.warning(f"Failed to parse structured response: {e}")
+                logger.debug(f"Response text: {response_text[:500]}")
                 pass
         
         # Fallback: create basic response

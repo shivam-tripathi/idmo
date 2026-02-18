@@ -72,6 +72,7 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
   @override
   Future<Either<Failure, List<NotificationEntity>>> getNotifications(
     String parentId, {
+    String? childId,
     int limit = 50,
     bool unreadOnly = false,
   }) async {
@@ -79,6 +80,7 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
       try {
         final models = await remoteDataSource.getNotifications(
           parentId,
+          childId: childId,
           limit: limit,
           unreadOnly: unreadOnly,
         );

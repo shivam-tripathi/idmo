@@ -9,6 +9,7 @@ class ConversationEvent with _$ConversationEvent {
   const factory ConversationEvent.createSession({
     required String childId,
     String? characterId,
+    String? trackId,
   }) = CreateSessionEvent;
 
   /// Send a message in current session

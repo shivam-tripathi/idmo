@@ -13,6 +13,7 @@ class GetNotifications implements UseCase<List<NotificationEntity>, GetNotificat
   Future<Either<Failure, List<NotificationEntity>>> call(GetNotificationsParams params) async {
     return await repository.getNotifications(
       params.parentId,
+      childId: params.childId,
       limit: params.limit,
       unreadOnly: params.unreadOnly,
     );
@@ -21,11 +22,13 @@ class GetNotifications implements UseCase<List<NotificationEntity>, GetNotificat
 
 class GetNotificationsParams {
   final String parentId;
+  final String? childId;
   final int limit;
   final bool unreadOnly;
 
   const GetNotificationsParams({
     required this.parentId,
+    this.childId,
     this.limit = 50,
     this.unreadOnly = false,
   });

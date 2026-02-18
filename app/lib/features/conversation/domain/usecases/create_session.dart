@@ -11,7 +11,11 @@ class CreateSessionUseCase implements UseCase<String, CreateSessionParams> {
 
   @override
   Future<Either<Failure, String>> call(CreateSessionParams params) {
-    return repository.createSession(params.childId, params.characterId);
+    return repository.createSession(
+      params.childId,
+      params.characterId,
+      params.trackId,
+    );
   }
 }
 
@@ -19,9 +23,11 @@ class CreateSessionUseCase implements UseCase<String, CreateSessionParams> {
 class CreateSessionParams {
   final String childId;
   final String? characterId;
+  final String? trackId;
 
   CreateSessionParams({
     required this.childId,
     this.characterId,
+    this.trackId,
   });
 }
