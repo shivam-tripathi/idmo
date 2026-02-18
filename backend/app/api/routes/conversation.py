@@ -77,35 +77,29 @@ async def send_message(
     )
     try:
         # Load conversation history from database
-        conversation_history = []
-        db = get_db()
-        if db is not None:
-            persistence = get_persistence_service()
-            conversation_history = await persistence.get_recent_conversation_history(
-                session_id=request.session_id, limit=10
-            )
+        persistence = get_persistence_service()
+        conversation_history = await persistence.get_recent_conversation_history(
+            session_id=request.session_id, limit=10
+        )
 
         # Get character_id from session
-        character_id = None
-        if db is not None:
-            session_doc = await persistence.get_session(request.session_id)
-            character_id = session_doc.get("character_id") if session_doc else None
+        session_doc = await persistence.get_session(request.session_id)
+        character_id = session_doc.get("character_id") if session_doc else None
 
         child_profile = None
-        if db is not None:
-            child_doc = await persistence.get_child(request.child_id)
-            if child_doc:
-                interests = child_doc.get("interest_graph", {}).get("core_obsessions", [])
-                skill_ledger = child_doc.get("skill_ledger", {})
-                child_profile = ChildProfile(
-                    child_id=request.child_id,
-                    age=child_doc.get("age") or 8,
-                    interests=interests,
-                    skill_ledger=skill_ledger,
-                    relationships={},
-                    active_skills=skill_ledger.get("active_skills", []),
-                    energy_history=[],
-                )
+        child_doc = await persistence.get_child(request.child_id)
+        if child_doc:
+            interests = child_doc.get("interest_graph", {}).get("core_obsessions", [])
+            skill_ledger = child_doc.get("skill_ledger", {})
+            child_profile = ChildProfile(
+                child_id=request.child_id,
+                age=child_doc.get("age") or 8,
+                interests=interests,
+                skill_ledger=skill_ledger,
+                relationships={},
+                active_skills=skill_ledger.get("active_skills", []),
+                energy_history=[],
+            )
 
         # Get response (accumulate stream into single response)
         response_data = None
@@ -152,32 +146,31 @@ async def send_message(
 async def get_conversation_history(
     session_id: str,
     child_id: str,
-    limit: int = 50,
+    limit: int = 200,  # Increased default limit
     parent: dict = Depends(get_current_parent),
 ) -> ConversationHistoryResponse:
     """Get conversation history for a session."""
     await verify_session_child(session_id, parent, expected_child_id=child_id)
 
-    logger.debug(f"Getting conversation history for session_id: {session_id}")
-    db = get_db()
-    if db is None:
-        raise HTTPException(status_code=503, detail="MongoDB not configured")
+    logger.debug(f"Getting conversation history for session_id: {session_id}, limit: {limit}")
     persistence = get_persistence_service()
     turns = await persistence.list_turns(session_id=session_id, limit=limit)
     messages = []
     for turn in turns:
         input_data = turn.get("input") or {}
         output_data = turn.get("output") or {}
-        if input_data.get("text_redacted"):
+        input_text = input_data.get("text_redacted")
+        output_text = output_data.get("text_redacted")
+        if input_text:
             messages.append({
                 "role": "user",
-                "content": input_data["text_redacted"],
+                "content": input_text,
                 "message_id": turn.get("message_id"),
             })
-        if output_data and output_data.get("text_redacted"):
+        if output_text:
             messages.append({
                 "role": "assistant",
-                "content": output_data["text_redacted"],
+                "content": output_text,
                 "message_id": turn.get("message_id"),
             })
     return ConversationHistoryResponse(

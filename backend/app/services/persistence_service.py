@@ -58,7 +58,6 @@ class PersistenceService:
             "age": None,
             "created_at": now,
             "updated_at": now,
-            "memory_opt_in": False,
             "retention_days": 7,
             "pii_redaction_version": 1,
             "interest_graph": {
@@ -96,13 +95,10 @@ class PersistenceService:
     async def update_memory_policy(
         self,
         child_id: str,
-        memory_opt_in: Optional[bool] = None,
         retention_days: Optional[int] = None,
         pii_redaction_version: Optional[int] = None,
     ) -> Optional[Dict[str, Any]]:
         update: Dict[str, Any] = {}
-        if memory_opt_in is not None:
-            update["memory_opt_in"] = memory_opt_in
         if retention_days is not None:
             update["retention_days"] = retention_days
         if pii_redaction_version is not None:
@@ -158,8 +154,7 @@ class PersistenceService:
         retention = RetentionPolicy(days=int(child.get("retention_days", 7)))
         now = datetime.utcnow()
 
-        store_text = bool(child.get("memory_opt_in", False))
-        redacted = _redact_text(user_text) if store_text else None
+        redacted = _redact_text(user_text)
         doc = {
             "message_id": message_id,
             "session_id": session_id,
@@ -202,14 +197,11 @@ class PersistenceService:
     ) -> None:
         message_id = str(message_id)
         now = datetime.utcnow()
-        # Only store redacted text if memory opt-in is enabled.
         turn = await self.db.turns.find_one({"message_id": message_id})
         child_id = turn.get("child_id") if turn else None
-        store_text = False
         if child_id:
-            child = await self.ensure_child(child_id)
-            store_text = bool(child.get("memory_opt_in", False))
-        redacted = _redact_text(response_text) if store_text else None
+            await self.ensure_child(child_id)
+        redacted = _redact_text(response_text)
         update = {
             "$set": {
                 "output": {
@@ -286,10 +278,11 @@ class PersistenceService:
             }
         })
 
-    async def list_turns(self, session_id: str, limit: int = 50) -> list[Dict[str, Any]]:
+    async def list_turns(self, session_id: str, limit: int = 200) -> list[Dict[str, Any]]:
+        """Get turns for a session, sorted chronologically (oldest first)."""
         cursor = (
             self.db.turns.find({"session_id": str(session_id)})
-            .sort("created_at", 1)
+            .sort("created_at", 1)  # 1 = ascending (oldest first)
             .limit(limit)
         )
         return await cursor.to_list(length=limit)
@@ -319,7 +312,16 @@ class PersistenceService:
         session_id: str,
         limit: int = 10,
     ) -> list[Dict[str, str]]:
-        turns = await self.list_turns(session_id=session_id, limit=limit)
+        # Fetch the latest turns
+        cursor = (
+            self.db.turns.find({"session_id": str(session_id)})
+            .sort("created_at", -1)
+            .limit(limit)
+        )
+        turns = await cursor.to_list(length=limit)
+        # Reverse to get chronological order
+        turns.reverse()
+        
         history: list[Dict[str, str]] = []
         for turn in turns:
             input_data = turn.get("input") or {}

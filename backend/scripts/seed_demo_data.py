@@ -148,7 +148,6 @@ async def seed_parent_children(db, parent_email: str) -> str:
             "name": "Aarav",
             "parent_id": parent_id,
             "age": 8,
-            "memory_opt_in": True,
             "retention_days": 30,
             "pii_redaction_version": 1,
             "interest_graph": {
@@ -186,7 +185,6 @@ async def seed_parent_children(db, parent_email: str) -> str:
             "name": "Mira",
             "parent_id": parent_id,
             "age": 7,
-            "memory_opt_in": True,
             "retention_days": 21,
             "pii_redaction_version": 1,
             "interest_graph": {

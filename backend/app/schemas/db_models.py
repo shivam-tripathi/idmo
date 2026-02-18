@@ -37,7 +37,6 @@ class ChildDocument(BaseModel):
     age: Optional[int] = None
     created_at: datetime
     updated_at: datetime
-    memory_opt_in: bool
     retention_days: int
     pii_redaction_version: int
     interest_graph: InterestGraph

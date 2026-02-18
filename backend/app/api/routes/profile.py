@@ -53,14 +53,12 @@ class UpdateSkillResponse(MessageResponse):
 
 class MemoryPolicyRequest(BaseModel):
     """Update memory policy for a child."""
-    memory_opt_in: bool | None = None
     retention_days: int | None = Field(default=None, ge=1, le=365)
     pii_redaction_version: int | None = Field(default=None, ge=1)
 
 
 class MemoryPolicyResponse(BaseModel):
     child_id: str
-    memory_opt_in: bool
     retention_days: int
     pii_redaction_version: int
 
@@ -230,7 +228,6 @@ async def get_memory_policy(
         raise HTTPException(status_code=404, detail="Profile not found")
     return MemoryPolicyResponse(
         child_id=child_id,
-        memory_opt_in=bool(doc.get("memory_opt_in", False)),
         retention_days=int(doc.get("retention_days", 7)),
         pii_redaction_version=int(doc.get("pii_redaction_version", 1)),
     )
@@ -248,7 +245,6 @@ async def update_memory_policy(
 
     updated = await persistence.update_memory_policy(
         child_id=child_id,
-        memory_opt_in=request.memory_opt_in,
         retention_days=request.retention_days,
         pii_redaction_version=request.pii_redaction_version,
     )
@@ -256,7 +252,6 @@ async def update_memory_policy(
         raise HTTPException(status_code=404, detail="Profile not found")
     return MemoryPolicyResponse(
         child_id=child_id,
-        memory_opt_in=bool(updated.get("memory_opt_in", False)),
         retention_days=int(updated.get("retention_days", 7)),
         pii_redaction_version=int(updated.get("pii_redaction_version", 1)),
     )

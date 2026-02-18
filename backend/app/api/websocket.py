@@ -271,15 +271,13 @@ class ConversationWebSocketHandler:
                         response_text=response_text,
                         meta=meta,
                     )
-                    child_doc = await self.persistence_service.get_child(child_id)
-                    if child_doc and child_doc.get("memory_opt_in", False):
-                        turns = await self.persistence_service.list_turns(session_id=session_id, limit=6)
-                        summary = self.persistence_service.build_simple_summary(turns)
-                        if summary:
-                            await self.persistence_service.update_session_summary(
-                                session_id=session_id,
-                                summary=summary,
-                            )
+                    turns = await self.persistence_service.list_turns(session_id=session_id, limit=6)
+                    summary = self.persistence_service.build_simple_summary(turns)
+                    if summary:
+                        await self.persistence_service.update_session_summary(
+                            session_id=session_id,
+                            summary=summary,
+                        )
                 
                 if self.persistence_service is None:
                     conversation_history.append({
