@@ -39,7 +39,7 @@ class _TrackSelectionPageState extends ConsumerState<TrackSelectionPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.pop(),
+          onPressed: () => context.go(AppRouter.home),
         ),
       ),
       body: tracksAsync.when(
