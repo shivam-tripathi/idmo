@@ -37,6 +37,10 @@ class _TrackSelectionPageState extends ConsumerState<TrackSelectionPage> {
       appBar: AppBar(
         title: const Text('Choose Learning Track'),
         elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
       ),
       body: tracksAsync.when(
         data: (tracks) {

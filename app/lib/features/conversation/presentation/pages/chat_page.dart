@@ -670,6 +670,8 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
           .where((m) => m.role == MessageRole.assistant)
           .toList();
       if (assistantMessages.isNotEmpty) {
+        // Just READ the index - don't set or persist here
+        // _syncLastDisplayedMessageIndex handles index management
         final latestAssistantIndex = assistantMessages.length - 1;
         final selectedIndex = (_lastDisplayedMessageIndex != null &&
                 _lastDisplayedMessageIndex! >= 0 &&
@@ -677,10 +679,6 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
             ? _lastDisplayedMessageIndex!
             : latestAssistantIndex;
         messageToDisplay = assistantMessages[selectedIndex].content;
-        _lastDisplayedMessageIndex = selectedIndex;
-        if (sessionId != null) {
-          _persistLastDisplayedMessageIndex(sessionId, selectedIndex);
-        }
       }
     }
     
