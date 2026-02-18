@@ -131,12 +131,18 @@ class SafetyService:
         """Check for inappropriate content using conservative heuristics."""
         text_lower = text.lower()
 
-        if any(phrase in text_lower for phrase in self.BENIGN_HURT_CONTEXT):
+        # Check benign contexts FIRST before pattern matching to avoid false positives
+        has_benign_hurt_context = any(
+            phrase in text_lower for phrase in self.BENIGN_HURT_CONTEXT
+        )
+        if has_benign_hurt_context:
             return False
 
+        # Now check inappropriate patterns
         for pattern in self.INAPPROPRIATE_PATTERNS:
             if pattern.search(text):
                 return True
+
         return False
     
     def redact_pii(self, text: str) -> str:
