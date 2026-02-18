@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../domain/entities/notification.dart';
+import '../../../../core/utils/date_time_utils.dart';
 
 part 'notification_model.freezed.dart';
 part 'notification_model.g.dart';
@@ -32,8 +33,8 @@ class NotificationModel with _$NotificationModel {
         title: title,
         body: body,
         data: data,
-        sentAt: sentAt,
-        readAt: readAt,
+        sentAt: utcToLocal(sentAt),
+        readAt: readAt != null ? utcToLocal(readAt!) : null,
         actionUrl: actionUrl,
       );
 }

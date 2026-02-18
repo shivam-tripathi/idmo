@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../domain/entities/conversation_message.dart';
+import '../../../../core/utils/date_time_utils.dart';
 
 part 'conversation_message_model.freezed.dart';
 part 'conversation_message_model.g.dart';
@@ -22,6 +23,6 @@ class ConversationMessageModel with _$ConversationMessageModel {
         messageId: messageId,
         role: role,
         content: content,
-        timestamp: timestamp,
+        timestamp: timestamp != null ? utcToLocal(timestamp!) : null,
       );
 }

@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../domain/entities/highlight.dart';
+import '../../../../core/utils/date_time_utils.dart';
 
 part 'highlight_model.freezed.dart';
 part 'highlight_model.g.dart';
@@ -25,7 +26,7 @@ class HighlightModel with _$HighlightModel {
         title: title,
         description: description,
         icon: icon,
-        timestamp: timestamp,
+        timestamp: utcToLocal(timestamp),
         relatedId: relatedId,
       );
 }

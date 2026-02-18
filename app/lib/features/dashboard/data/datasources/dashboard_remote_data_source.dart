@@ -43,6 +43,13 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
 
   DashboardRemoteDataSourceImpl({required this.apiClient});
 
+  String _localDateParam(DateTime value) {
+    final local = value.toLocal();
+    final month = local.month.toString().padLeft(2, '0');
+    final day = local.day.toString().padLeft(2, '0');
+    return '${local.year}-$month-$day';
+  }
+
   Map<String, dynamic> _expectMap(dynamic value, String key) {
     if (value is Map<String, dynamic>) return value;
     throw ServerException('Invalid response format: missing or invalid "$key"');
@@ -56,7 +63,7 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
   @override
   Future<DailySummaryModel> getDailySummary(
       String childId, DateTime date) async {
-    final dateStr = date.toIso8601String().split('T')[0]; // Format: YYYY-MM-DD
+    final dateStr = _localDateParam(date); // Format: YYYY-MM-DD in user's local time
     final response = await apiClient.get(
       '/api/v1/children/$childId/daily-summary',
       queryParameters: {'target_date': dateStr},
@@ -120,12 +127,10 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
       queryParams['character_id'] = characterId;
     }
     if (startDate != null) {
-      queryParams['start_date'] =
-          startDate.toIso8601String().split('T')[0]; // YYYY-MM-DD
+      queryParams['start_date'] = _localDateParam(startDate); // YYYY-MM-DD local
     }
     if (endDate != null) {
-      queryParams['end_date'] =
-          endDate.toIso8601String().split('T')[0]; // YYYY-MM-DD
+      queryParams['end_date'] = _localDateParam(endDate); // YYYY-MM-DD local
     }
     if (limit != null) {
       queryParams['limit'] = limit;

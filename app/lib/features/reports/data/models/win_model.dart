@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../domain/entities/win.dart';
+import '../../../../core/utils/date_time_utils.dart';
 
 part 'win_model.freezed.dart';
 part 'win_model.g.dart';
@@ -24,6 +25,6 @@ class WinModel with _$WinModel {
         title: title,
         description: description,
         icon: icon,
-        date: date,
+        date: utcToLocal(date),
       );
 }

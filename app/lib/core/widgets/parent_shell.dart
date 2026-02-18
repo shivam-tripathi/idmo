@@ -145,12 +145,18 @@ class _BottomNavBar extends ConsumerWidget {
                 isSelected: selectedIndex == 1,
                 onTap: () => _onItemTapped(context, 1),
               ),
-              if (childId != null)
-                _PlayNavBarButton(
-                  onTap: () => context.go(AppRouter.characterSelection),
-                )
-              else
-                const SizedBox(width: 56),
+              // Show play button to start new session
+              _PlayNavBarButton(
+                onTap: () {
+                  if (childId != null) {
+                    context.go(AppRouter.characterSelection);
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Please select a child first')),
+                    );
+                  }
+                },
+              ),
               _NavBarItem(
                 icon: Icons.map_rounded,
                 label: 'Tracks',

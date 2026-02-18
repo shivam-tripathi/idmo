@@ -3,6 +3,7 @@ import '../../domain/entities/session_summary.dart';
 import 'key_moment_model.dart';
 import 'skill_progress_model.dart';
 import 'academic_snapshot_model.dart';
+import '../../../../core/utils/date_time_utils.dart';
 
 part 'session_summary_model.freezed.dart';
 part 'session_summary_model.g.dart';
@@ -34,8 +35,8 @@ class SessionSummaryModel with _$SessionSummaryModel {
         sessionId: sessionId,
         childId: childId,
         characterId: characterId,
-        startedAt: startedAt,
-        endedAt: endedAt,
+        startedAt: utcToLocal(startedAt),
+        endedAt: endedAt != null ? utcToLocal(endedAt!) : null,
         durationMinutes: durationMinutes,
         messageCount: messageCount,
         conversationSummary: conversationSummary,
@@ -43,6 +44,6 @@ class SessionSummaryModel with _$SessionSummaryModel {
         skillsPracticed: skillsPracticed.map((s) => s.toDomain()).toList(),
         academicSnapshot: academicSnapshot?.toDomain(),
         energyTrend: energyTrend,
-        generatedAt: generatedAt,
+        generatedAt: utcToLocal(generatedAt),
       );
 }
