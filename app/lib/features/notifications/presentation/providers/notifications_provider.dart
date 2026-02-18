@@ -75,6 +75,24 @@ final notificationsProvider = FutureProvider.family<List<NotificationEntity>, No
   },
 );
 
+/// Provider for unread notifications count
+final unreadCountProvider = FutureProvider.family<int, String>(
+  (ref, parentId) async {
+    final useCase = ref.watch(getNotificationsUseCaseProvider);
+    final result = await useCase(
+      GetNotificationsParams(
+        parentId: parentId,
+        unreadOnly: true,
+        limit: 100,
+      ),
+    );
+    return result.fold(
+      (failure) => 0,
+      (notifications) => notifications.length,
+    );
+  },
+);
+
 /// State provider for unread filter
 final unreadFilterProvider = StateProvider.autoDispose<bool>((ref) => false);
 
@@ -118,8 +136,9 @@ final markNotificationAsReadProvider = FutureProvider.family<void, MarkAsReadPar
     return result.fold(
       (failure) => throw Exception(failure.message),
       (_) {
-        // Invalidate the notifications list to refresh
+        // Invalidate the notifications list and count to refresh
         ref.invalidate(notificationsProvider);
+        ref.invalidate(unreadCountProvider(params.parentId));
       },
     );
   },

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/navigation/app_router.dart';
+import '../../../../core/providers/app_providers.dart';
 import '../../domain/entities/conversation_message.dart';
 import '../../domain/usecases/get_conversation_history.dart'
     show ConversationHistoryParams;
@@ -19,6 +22,43 @@ class SessionDetailScreen extends ConsumerWidget {
     required this.sessionId,
   });
 
+  void _resumeSession(BuildContext context, WidgetRef ref, String characterId) async {
+    try {
+      // Fetch character details
+      final characterRepository = ref.read(characterRepositoryProvider);
+      final result = await characterRepository.getCharacterById(characterId);
+
+      result.fold(
+        (failure) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Error loading character: ${failure.message}')),
+            );
+          }
+        },
+        (character) {
+          if (context.mounted) {
+            // Navigate to chat with character and existing session
+            context.go(
+              AppRouter.chat,
+              extra: {
+                'childId': childId,
+                'character': character,
+                'sessionId': sessionId, // Pass existing session ID
+              },
+            );
+          }
+        },
+      );
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
@@ -34,6 +74,14 @@ class SessionDetailScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Session Details'),
+      ),
+      floatingActionButton: sessionAsync.maybeWhen(
+        data: (session) => FloatingActionButton.extended(
+          onPressed: () => _resumeSession(context, ref, session.characterId),
+          icon: const Icon(Icons.play_arrow),
+          label: const Text('Resume'),
+        ),
+        orElse: () => null,
       ),
       body: sessionAsync.when(
         data: (session) => RefreshIndicator(
@@ -376,17 +424,39 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isEmpty = summary.trim().isEmpty;
+    
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       elevation: 2,
       child: Padding(
         padding: const EdgeInsets.all(20),
-        child: Text(
-          summary,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            height: 1.6,
-          ),
-        ),
+        child: isEmpty
+            ? Row(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    color: theme.colorScheme.onSurfaceVariant,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Summary will be generated after the session completes.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Text(
+                summary,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  height: 1.6,
+                ),
+              ),
       ),
     );
   }
@@ -621,19 +691,34 @@ class _ConversationSection extends ConsumerWidget {
           );
         }
 
-        return Card(
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
-            itemCount: messages.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              final message = messages[index];
-              return _MessageBubble(message: message);
-            },
-          ),
+        return Column(
+          children: [
+            Card(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(16),
+                itemCount: messages.length,
+                separatorBuilder: (context, index) => const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final message = messages[index];
+                  return _MessageBubble(message: message);
+                },
+              ),
+            ),
+            if (messages.length >= 200) // Show indicator if at limit
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'Showing last 200 messages',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ),
+          ],
         );
       },
       loading: () => const Padding(

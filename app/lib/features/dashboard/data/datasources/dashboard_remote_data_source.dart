@@ -7,7 +7,7 @@ import '../models/conversation_message_model.dart';
 
 abstract class DashboardRemoteDataSource {
   /// Get daily summary for a specific date
-  /// GET /api/v1/children/{child_id}/daily-summary?date={date}
+  /// GET /api/v1/children/{child_id}/daily-summary?target_date={date}
   Future<DailySummaryModel> getDailySummary(String childId, DateTime date);
 
   /// Get session summary by ID
@@ -59,7 +59,7 @@ class DashboardRemoteDataSourceImpl implements DashboardRemoteDataSource {
     final dateStr = date.toIso8601String().split('T')[0]; // Format: YYYY-MM-DD
     final response = await apiClient.get(
       '/api/v1/children/$childId/daily-summary',
-      queryParameters: {'date': dateStr},
+      queryParameters: {'target_date': dateStr},
     );
 
     // Backend returns: { "summary": { ... } }

@@ -5,10 +5,11 @@ import '../navigation/app_router.dart';
 import 'child_switcher.dart';
 import '../theme/brand_theme.dart';
 import '../providers/app_providers.dart';
+import 'package:app/features/notifications/presentation/providers/notifications_provider.dart';
 import 'bouncy_tap.dart';
 
 /// Parent shell with bottom navigation and child switcher
-class ParentShell extends StatelessWidget {
+class ParentShell extends ConsumerWidget {
   final Widget child;
 
   const ParentShell({
@@ -17,7 +18,12 @@ class ParentShell extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final parentId = ref.watch(authStateProvider).userId;
+    final unreadCountAsync = parentId != null 
+        ? ref.watch(unreadCountProvider(parentId))
+        : const AsyncValue.data(0);
+
     return Scaffold(
       appBar: AppBar(
         title: const ChildSwitcher(),
@@ -36,7 +42,17 @@ class ParentShell extends StatelessWidget {
         actions: [
           IconButton(
             onPressed: () => context.push(AppRouter.notifications),
-            icon: const Icon(Icons.notifications_none_rounded),
+            icon: Badge(
+              label: unreadCountAsync.maybeWhen(
+                data: (count) => count > 0 ? Text(count.toString()) : null,
+                orElse: () => null,
+              ),
+              isLabelVisible: unreadCountAsync.maybeWhen(
+                data: (count) => count > 0,
+                orElse: () => false,
+              ),
+              child: const Icon(Icons.notifications_none_rounded),
+            ),
             color: BrandTheme.primaryPurple,
           ),
           const SizedBox(width: 8),

@@ -8,11 +8,13 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/theme/brand_theme.dart';
 import '../../../../core/widgets/bouncy_tap.dart';
 import '../../../../core/audio/silence_detector.dart';
 import '../../../../core/storage/audio_storage_service.dart';
 import '../../../../core/utils/logger.dart';
+import '../../../../core/navigation/app_router.dart';
 import '../../../../injection_container.dart';
 import '../../domain/entities/message.dart';
 import '../../domain/usecases/send_voice_turn.dart';
@@ -370,6 +372,20 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
             );
           }
 
+          // Show error if TTS failed
+          if (response.ttsError != null && mounted) {
+            String errorMessage = 'Audio synthesis failed';
+            if (response.ttsError == 'quota_exceeded') {
+              errorMessage = 'Voice quota exceeded. Please try again in a few minutes.';
+            }
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(errorMessage),
+                duration: const Duration(seconds: 3),
+              ),
+            );
+          }
+
           // Save TTS response audio
           if (response.audioBase64 != null &&
               response.audioBase64!.isNotEmpty) {
@@ -413,75 +429,85 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     return BlocProvider.value(
       value: _conversationBloc,
-      child: Scaffold(
-        body: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                _primaryColor(widget.character),
-                _secondaryColor(widget.character),
-              ],
+      child: WillPopScope(
+        onWillPop: () async {
+          _exitImmersive(context);
+          return false;
+        },
+        child: Scaffold(
+          body: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  _primaryColor(widget.character),
+                  _secondaryColor(widget.character),
+                ],
+              ),
             ),
-          ),
-          child: SafeArea(
-            child: Column(
-              children: [
-                _buildHeader(context, widget.character),
-                Expanded(
-                  child: BlocConsumer<ConversationBloc, ConversationState>(
-                    listener: (context, state) {
-                      state.maybeWhen(
-                        error: (message, _, __, ___) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(message)),
+            child: SafeArea(
+              child: Column(
+                children: [
+                  _buildHeader(context, widget.character),
+                  Expanded(
+                    child: BlocConsumer<ConversationBloc, ConversationState>(
+                      listener: (context, state) {
+                        state.maybeWhen(
+                          error: (message, _, __, ___) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(message)),
+                            );
+                          },
+                          orElse: () {},
+                        );
+                      },
+                      builder: (context, state) {
+                        try {
+                          AppLogger.d('ChatPage: Building with state: ${state.runtimeType}');
+                          final messages = state.messages ?? [];
+
+                          final streamingText = state.maybeWhen(
+                            streaming: (_, __, ___, text, ____) => text,
+                            orElse: () => null,
                           );
-                        },
-                        orElse: () {},
-                      );
-                    },
-                    builder: (context, state) {
-                      try {
-                        AppLogger.d('ChatPage: Building with state: ${state.runtimeType}');
-                        final messages = state.messages ?? [];
 
-                        final streamingText = state.maybeWhen(
-                          streaming: (_, __, ___, text, ____) => text,
-                          orElse: () => null,
-                        );
+                          final isLoading = state.isLoading;
+                          
+                          AppLogger.d('ChatPage: messages count=${messages.length}, streamingText length=${streamingText?.length}, isLoading=$isLoading');
 
-                        final isLoading = state.isLoading;
-                        
-                        AppLogger.d('ChatPage: messages count=${messages.length}, streamingText length=${streamingText?.length}, isLoading=$isLoading');
-
-                        return _buildImmersiveContent(
-                          context,
-                          character: widget.character,
-                          messages: messages,
-                          streamingText: streamingText,
-                          isLoading: isLoading,
-                        );
-                      } catch (e, stack) {
-                        AppLogger.e('ChatPage: Error in builder', e, stack);
-                        return Center(
-                          child: Text(
-                            'Something went wrong. Reconnecting...',
-                            style: TextStyle(color: Colors.white),
-                          ),
-                        );
-                      }
-                    },
+                          return _buildImmersiveContent(
+                            context,
+                            character: widget.character,
+                            messages: messages,
+                            streamingText: streamingText,
+                            isLoading: isLoading,
+                          );
+                        } catch (e, stack) {
+                          AppLogger.e('ChatPage: Error in builder', e, stack);
+                          return Center(
+                            child: Text(
+                              'Something went wrong. Reconnecting...',
+                              style: TextStyle(color: Colors.white),
+                            ),
+                          );
+                        }
+                      },
+                    ),
                   ),
-                ),
-                if (_showTextInput) _buildTextInputBar(context),
-                if (!_showTextInput) _buildVoiceControls(context),
-              ],
+                  if (_showTextInput) _buildTextInputBar(context),
+                  if (!_showTextInput) _buildVoiceControls(context),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  void _exitImmersive(BuildContext context) {
+    context.go(AppRouter.characterSelection);
   }
 
   Color _parseHexColor(String? hex, Color fallback) {
@@ -508,7 +534,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
         children: [
           IconButton(
             icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => _exitImmersive(context),
           ),
           Column(
             children: [
@@ -668,7 +694,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
             return Transform.scale(
               scale: value,
               child: Opacity(
-                opacity: (value - 0.8) / 0.2,
+                opacity: ((value - 0.8) / 0.2).clamp(0.0, 1.0),
                 child: child,
               ),
             );
@@ -739,7 +765,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                                     width: 12,
                                     height: 12,
                                     decoration: BoxDecoration(
-                                      color: _primaryColor(character).withOpacity(0.3 + (0.7 * value)),
+                                      color: _primaryColor(character).withOpacity((0.3 + (0.7 * value)).clamp(0.0, 1.0)),
                                       shape: BoxShape.circle,
                                     ),
                                   );

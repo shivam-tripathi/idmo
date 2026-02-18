@@ -339,7 +339,8 @@ class AppRouter {
             final extra = state.extra as Map<String, dynamic>?;
             final character = extra?['character'] as Character?;
             final childId = extra?['childId'] as String?;
-            
+            final sessionId = extra?['sessionId'] as String?;
+
             if (character == null || childId == null) {
               // Fallback if data is missing
               return Consumer(
@@ -357,8 +358,12 @@ class AppRouter {
                 },
               );
             }
-            
-            return ChatPage(childId: childId, character: character);
+
+            return ChatPage(
+              childId: childId,
+              character: character,
+              existingSessionId: sessionId,
+            );
           },
         ),
       ],
