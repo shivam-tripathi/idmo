@@ -1,7 +1,7 @@
 """Analytics and reporting schemas for parent dashboard."""
 from __future__ import annotations
 
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field
 
@@ -51,7 +51,7 @@ class SessionSummary(BaseModel):
     skills_practiced: List[SkillProgress] = Field(default_factory=list)
     academic_snapshot: Optional[AcademicSnapshot] = None
     energy_trend: List[int] = Field(default_factory=list, description="Energy levels over time")
-    generated_at: datetime = Field(default_factory=datetime.utcnow)
+    generated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 # ── Daily Summaries ────────────────────────────────────────────────
@@ -113,7 +113,7 @@ class CognitiveSkillsOverview(BaseModel):
     skills: List[CognitiveSkillSummary]
     active_skills: List[str] = Field(..., description="Currently coached skill IDs")
     radar_chart_data: List[RadarDataPoint]
-    last_updated: datetime = Field(default_factory=datetime.utcnow)
+    last_updated: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class AssessmentSummary(BaseModel):

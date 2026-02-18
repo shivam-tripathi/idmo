@@ -5,7 +5,7 @@ import hashlib
 import uuid
 from typing import Dict, Optional
 from fastapi import WebSocket, WebSocketDisconnect
-from datetime import datetime
+from datetime import datetime, timezone
 
 from app.services.orchestration import OrchestrationService
 from app.services.safety_service import SafetyService
@@ -93,7 +93,7 @@ class ConversationWebSocketHandler:
                     "child_id": child_id,
                     "character_id": character_id,
                     "conversation_history": [],
-                    "created_at": datetime.utcnow().isoformat(),
+                    "created_at": datetime.now(timezone.utc).isoformat(),
                 }
             else:
                 # Update character_id if provided
@@ -287,7 +287,7 @@ class ConversationWebSocketHandler:
                     
                     # Update session
                     session["conversation_history"] = conversation_history
-                    session["last_message_at"] = datetime.utcnow().isoformat()
+                    session["last_message_at"] = datetime.now(timezone.utc).isoformat()
                 
                 # Trigger cognitive assessment if needed (Layer 1)
                 if response.get("should_assess"):

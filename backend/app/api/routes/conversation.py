@@ -1,7 +1,7 @@
 """Conversation API routes."""
 
 from typing import List, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 import hashlib
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
@@ -202,7 +202,7 @@ async def create_session(
     return {
         "session_id": session_id,
         "child_id": child_id,
-        "created_at": __import__('datetime').datetime.utcnow().isoformat()
+        "created_at": datetime.now(timezone.utc).isoformat()
     }
 
 

@@ -27,7 +27,11 @@ async def connect_mongo() -> Optional[AsyncIOMotorDatabase]:
 
     global _client, _db
     logger.info(f"Connecting to MongoDB at {settings.mongo_uri} (db={settings.mongo_db})")
-    _client = AsyncIOMotorClient(settings.mongo_uri, uuidRepresentation="standard")
+    _client = AsyncIOMotorClient(
+        settings.mongo_uri,
+        uuidRepresentation="standard",
+        tz_aware=True,
+    )
     _db = _client[settings.mongo_db]
     await ensure_indexes(_db)
     return _db

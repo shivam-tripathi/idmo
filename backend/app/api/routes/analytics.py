@@ -1,5 +1,5 @@
 """Analytics and insights API routes for parent dashboard."""
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Depends, Query
 
@@ -95,7 +95,7 @@ async def get_daily_summary(
     verify_child_ownership(parent, child_id)
 
     if target_date is None:
-        target_date = date.today()
+        target_date = datetime.now(timezone.utc).date()
 
     logger.info(f"Parent {parent['parent_id']} requesting daily summary for {child_id} on {target_date}")
 
