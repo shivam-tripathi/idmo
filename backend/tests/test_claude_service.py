@@ -15,6 +15,7 @@ def mock_settings():
     settings.ollama_base_url = "http://localhost:11434"
     settings.ollama_model = "llama2"
     settings.model_name = "claude-3-sonnet-20240229"
+    settings.assessment_model_name = "claude-3-haiku-20240307"
     settings.max_tokens = 1000
     settings.temperature = 0.7
     return settings
@@ -96,7 +97,7 @@ class TestSystemPromptBuilding:
     @pytest.mark.asyncio
     async def test_build_system_prompt_no_character(self, claude_service):
         """Test building system prompt without character."""
-        prompt = await claude_service._build_system_prompt(None, None)
+        prompt = await claude_service.build_system_prompt(None, None)
 
         assert "YOUR PERSONA" in prompt
         assert "You are a friendly and curious AI companion for children" in prompt
@@ -111,7 +112,7 @@ class TestSystemPromptBuilding:
         mock_character.persona_prompt = "You are a pirate AI!"
         mock_character_service.get_by_id = AsyncMock(return_value=mock_character)
 
-        prompt = await claude_service._build_system_prompt(None, "char123")
+        prompt = await claude_service.build_system_prompt(None, "char123")
 
         assert "You are a pirate AI!" in prompt
         mock_character_service.get_by_id.assert_called_once_with("char123")
@@ -119,7 +120,7 @@ class TestSystemPromptBuilding:
     @pytest.mark.asyncio
     async def test_build_system_prompt_with_child_profile(self, claude_service, sample_child_profile):
         """Test building system prompt with child profile."""
-        prompt = await claude_service._build_system_prompt(sample_child_profile, None)
+        prompt = await claude_service.build_system_prompt(sample_child_profile, None)
 
         assert "Age: 8" in prompt
         assert "soccer, drawing" in prompt
@@ -222,8 +223,8 @@ class TestAssessmentAndRouting:
     """Test assessment and routing methods."""
 
     @pytest.mark.asyncio
-    async def test_run_assessment(self, claude_service):
-        """Test running assessment (currently returns mock)."""
+    async def test_run_assessment_uncertain(self, claude_service):
+        """Test running assessment with empty context (returns uncertain)."""
         result = await claude_service.run_assessment(
             child_id="child123",
             skill_id="skill1",
@@ -232,8 +233,8 @@ class TestAssessmentAndRouting:
         )
 
         assert result["skill_id"] == "skill1"
-        assert result["demonstrated"] is True
-        assert result["confidence"] == 0.75
+        assert result["assessment_category"] == "uncertain"
+        assert result["score"] == 0.0
 
     @pytest.mark.asyncio
     async def test_route_to_module(self, claude_service, sample_child_profile):

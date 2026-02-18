@@ -1,5 +1,7 @@
 """Unit tests for GeminiAudioService."""
 import base64
+import io
+import wave
 import pytest
 from unittest.mock import MagicMock, patch
 from app.services.gemini_audio_service import GeminiAudioService
@@ -164,3 +166,68 @@ class TestGeminiAudioService:
             audio_bytes, _ = service.synthesize("Hello")
 
             assert audio_bytes.startswith(b"RIFF")
+
+    def test_synthesize_concatenates_multiple_audio_parts(self):
+        """Test multipart Gemini audio payloads are concatenated before WAV wrap."""
+        mock_genai = MagicMock()
+        mock_client = MagicMock()
+        part1 = MagicMock()
+        part1.inline_data.data = b"\x00\x00\x01\x00"
+        part1.inline_data.mime_type = "audio/pcm"
+        part2 = MagicMock()
+        part2.inline_data.data = b"\x02\x00\x03\x00"
+        part2.inline_data.mime_type = "audio/pcm"
+        candidate = MagicMock()
+        candidate.content.parts = [part1, part2]
+        mock_response = MagicMock()
+        mock_response.candidates = [candidate]
+        mock_client.models.generate_content.return_value = mock_response
+        mock_genai.Client.return_value = mock_client
+
+        with patch('app.services.gemini_audio_service.genai', mock_genai):
+            settings = MagicMock()
+            settings.gemini_api_key = "test_key"
+            settings.gemini_audio_model = "gemini-pro"
+            settings.gemini_tts_model = "gemini-tts"
+            settings.gemini_tts_voice = "Kore"
+            settings.gemini_tts_sample_rate = 24000
+
+            service = GeminiAudioService(settings)
+            audio_bytes, sample_rate = service.synthesize("Hello")
+
+            with wave.open(io.BytesIO(audio_bytes), "rb") as wav_file:
+                raw_pcm = wav_file.readframes(wav_file.getnframes())
+                assert wav_file.getframerate() == 24000
+            assert sample_rate == 24000
+            assert raw_pcm == b"\x00\x00\x01\x00\x02\x00\x03\x00"
+
+    def test_synthesize_skips_wav_wrap_for_mp3(self):
+        """Test that MP3 audio is NOT wrapped in WAV headers."""
+        mock_genai = MagicMock()
+        mock_client = MagicMock()
+        mp3_data = b"ID3\x03\x00\x00\x00\x00\x00\x00\x00fake_mp3_frames"
+        part = MagicMock()
+        part.inline_data.data = mp3_data
+        part.inline_data.mime_type = "audio/mpeg"  # MP3 mime type
+        candidate = MagicMock()
+        candidate.content.parts = [part]
+        mock_response = MagicMock()
+        mock_response.candidates = [candidate]
+        mock_client.models.generate_content.return_value = mock_response
+        mock_genai.Client.return_value = mock_client
+
+        with patch('app.services.gemini_audio_service.genai', mock_genai):
+            settings = MagicMock()
+            settings.gemini_api_key = "test_key"
+            settings.gemini_audio_model = "gemini-pro"
+            settings.gemini_tts_model = "gemini-tts"
+            settings.gemini_tts_voice = "Kore"
+            settings.gemini_tts_sample_rate = 24000
+
+            service = GeminiAudioService(settings)
+            audio_bytes, _ = service.synthesize("Hello")
+
+            # Should NOT start with RIFF
+            assert not audio_bytes.startswith(b"RIFF")
+            # Should match original data exactly
+            assert audio_bytes == mp3_data

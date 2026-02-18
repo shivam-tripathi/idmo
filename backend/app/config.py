@@ -31,8 +31,8 @@ class Settings(BaseSettings):
     # OpenAI API Configuration (for speech)
     openai_api_key: Optional[str] = None
     openai_base_url: str = "https://api.openai.com/v1"
-    openai_stt_model: str = "gpt-4o-mini-transcribe"
-    openai_tts_model: str = "gpt-4o-mini-tts"
+    openai_stt_model: str = "whisper-1"
+    openai_tts_model: str = "tts-1"
     openai_tts_voice: str = "alloy"
     openai_tts_format: str = "wav"
     openai_tts_sample_rate: int = 24000
