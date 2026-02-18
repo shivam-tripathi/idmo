@@ -687,7 +687,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Spacer(),
+        const Spacer(flex: 1),
         // Character Avatar with Pulsing Glow and Voice Orb
         Stack(
           alignment: Alignment.center,
@@ -766,7 +766,9 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
         ),
         const SizedBox(height: 48),
         // Playful Speech Bubble with pop-in animation
-        TweenAnimationBuilder<double>(
+        Flexible(
+          flex: 3,
+          child: TweenAnimationBuilder<double>(
           key: ValueKey(displayKey),
           tween: Tween<double>(begin: 0.8, end: 1.0),
           duration: const Duration(milliseconds: 400),
@@ -819,15 +821,20 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                     ],
                   ),
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        isThinking ? 'Thinking...' : messageToDisplay,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 22,
-                          color: _primaryColor(character),
-                          fontWeight: FontWeight.w900,
-                          height: 1.3,
+                      Flexible(
+                        child: SingleChildScrollView(
+                          child: Text(
+                            isThinking ? 'Thinking...' : messageToDisplay,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 22,
+                              color: _primaryColor(character),
+                              fontWeight: FontWeight.w900,
+                              height: 1.3,
+                            ),
+                          ),
                         ),
                       ),
                       if (isThinking)
@@ -862,7 +869,8 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
             ),
           ),
         ),
-        const Spacer(),
+        ),
+        const Spacer(flex: 1),
       ],
     );
   }

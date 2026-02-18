@@ -128,11 +128,8 @@ class ClaudeService:
             ) as stream:
                 async for text in stream.text_stream:
                     accumulated_text += text
-                    yield json.dumps({
-                        "type": "content_delta",
-                        "delta": text,
-                        "accumulated": accumulated_text
-                    })
+                    # Don't yield content_delta for structured responses
+                    # to avoid showing raw JSON to user
             
             logger.debug(f"Stream finished for child_id: {child_id}, parsing response")
             
