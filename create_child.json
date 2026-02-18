@@ -1,0 +1,6 @@
+{
+  "child_id": "test_child_001",
+  "name": "Test Child",
+  "age": 8,
+  "interests": ["space", "animals"]
+}
