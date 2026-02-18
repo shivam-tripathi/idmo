@@ -13,12 +13,15 @@ class VoiceTurnResponseModel {
   final String? audioBase64;
   @JsonKey(name: 'sample_rate')
   final int sampleRate;
+  @JsonKey(name: 'tts_error')
+  final String? ttsError;
 
   const VoiceTurnResponseModel({
     required this.transcript,
     required this.responseText,
     required this.audioBase64,
     required this.sampleRate,
+    this.ttsError,
   });
 
   factory VoiceTurnResponseModel.fromJson(Map<String, dynamic> json) =>
@@ -31,5 +34,6 @@ class VoiceTurnResponseModel {
         responseText: responseText,
         audioBase64: audioBase64,
         sampleRate: sampleRate,
+        ttsError: ttsError,
       );
 }
