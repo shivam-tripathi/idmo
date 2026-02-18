@@ -162,10 +162,26 @@ class NotificationService:
         if not prefs or not prefs.daily_summary:
             return
 
+        # Get child name for better notification body
+        child_name = "Your child"
+        if self.db is not None:
+            child = await self.db.children.find_one({"child_id": child_id})
+            if child:
+                child_name = child.get("name", "Your child")
+
         title = f"Today's learning summary"
-        body = f"{session_count} conversation{'s' if session_count != 1 else ''} today"
+        
+        if session_count == 1:
+            body = f"{child_name} completed a focused session today."
+        else:
+            body = f"{child_name} completed {session_count} focused sessions today."
+            
         if highlights:
-            body += f" • {highlights[0]}"
+            # Clean up highlight description if it's too long or has period
+            highlight = highlights[0].strip()
+            if highlight.endswith('.'):
+                highlight = highlight[:-1]
+            body += f" They practiced {highlight.lower()}."
 
         await self.create_notification(
             parent_id=parent_id,
@@ -189,8 +205,21 @@ class NotificationService:
         if not prefs or not prefs.weekly_digest:
             return
 
+        # Get child name
+        child_name = "Your child"
+        if self.db is not None:
+            child = await self.db.children.find_one({"child_id": child_id})
+            if child:
+                child_name = child.get("name", "Your child")
+
         title = f"Weekly learning report - {week}"
-        body = f"{wins_count} achievement{'s' if wins_count != 1 else ''} this week"
+        
+        if wins_count == 0:
+            body = f"View {child_name}'s learning activity for the week of {week}."
+        elif wins_count == 1:
+            body = f"{child_name} had a learning win this week!"
+        else:
+            body = f"{child_name} had {wins_count} learning wins this week!"
 
         await self.create_notification(
             parent_id=parent_id,
