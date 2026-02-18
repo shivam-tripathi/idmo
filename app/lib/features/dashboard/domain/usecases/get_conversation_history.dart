@@ -27,7 +27,7 @@ class ConversationHistoryParams {
   const ConversationHistoryParams({
     required this.childId,
     required this.sessionId,
-    this.limit = 100,
+    this.limit = 200, // Increased default limit
   });
 
   @override
