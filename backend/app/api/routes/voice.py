@@ -17,7 +17,6 @@ logger = get_logger(__name__)
 
 router = APIRouter(prefix="/api/v1/voice", tags=["voice"])
 
-
 @router.post("/turn")
 async def voice_turn(
     child_id: str = Form(...),
@@ -107,15 +106,20 @@ async def voice_turn(
 
     # TTS
     audio_b64 = None
+    tts_error = None
     sample_rate = settings.kokoro_sample_rate
     if settings.tts_enabled:
         try:
             tts = get_tts_service()
             wav_bytes, sample_rate = tts.synthesize(response_text)
             audio_b64 = base64.b64encode(wav_bytes).decode("ascii")
-        except Exception:
+        except Exception as e:
             logger.exception("TTS Synthesis failed")
-            # We don't raise here, just return response without audio
+            # Detect 429 Resource Exhausted / Quota Exceeded
+            if "429" in str(e) or "quota" in str(e).lower():
+                tts_error = "quota_exceeded"
+            else:
+                tts_error = "synthesis_failed"
 
     return {
         "message_id": message_id,
@@ -123,4 +127,5 @@ async def voice_turn(
         "response_text": response_text,
         "audio_base64": audio_b64,
         "sample_rate": sample_rate,
+        "tts_error": tts_error,
     }
