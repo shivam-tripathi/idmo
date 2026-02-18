@@ -343,11 +343,26 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
             except (json.JSONDecodeError, ValidationError) as e:
                 logger.warning(f"Failed to parse structured response: {e}")
                 logger.debug(f"Response text: {response_text[:500]}")
-                pass
-        
-        # Fallback: create basic response
+                # Try to at least extract response_text field from JSON
+                try:
+                    data = json.loads(json_str)
+                    extracted_text = data.get("response_text", cleaned_text)
+                    logger.info("Extracted response_text from malformed JSON")
+                    return AgentResponse(
+                        response_text=extracted_text,
+                        energy_level=data.get("energy_level", 5),
+                        should_assess=False,
+                        safety_flags=SafetyFlags(),
+                        mode=data.get("mode", "free_conversation"),
+                        confidence=0.5,
+                        active_skills=child_profile.active_skills if child_profile else []
+                    )
+                except Exception:
+                    pass
+
+        # Final fallback: use cleaned text (without markdown fences)
         return AgentResponse(
-            response_text=response_text,
+            response_text=cleaned_text if cleaned_text else "I'm sorry, I encountered an error. Could you try again?",
             energy_level=5,
             should_assess=False,
             safety_flags=SafetyFlags(),
