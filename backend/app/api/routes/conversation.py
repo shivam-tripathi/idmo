@@ -167,6 +167,7 @@ async def get_conversation_history(
         if input_text:
             messages.append({
                 "id": f"{message_id}_user" if message_id else str(hash(input_text)),
+                "message_id": f"{message_id}_user" if message_id else str(hash(input_text)),
                 "session_id": session_id,
                 "role": "user",
                 "content": input_text,
@@ -175,6 +176,7 @@ async def get_conversation_history(
         if output_text:
             messages.append({
                 "id": f"{message_id}_assistant" if message_id else str(hash(output_text)),
+                "message_id": f"{message_id}_assistant" if message_id else str(hash(output_text)),
                 "session_id": session_id,
                 "role": "assistant",
                 "content": output_text,
