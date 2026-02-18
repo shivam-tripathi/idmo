@@ -161,17 +161,24 @@ async def get_conversation_history(
         output_data = turn.get("output") or {}
         input_text = input_data.get("text_redacted")
         output_text = output_data.get("text_redacted")
+        turn_timestamp = turn.get("timestamp")
+        message_id = turn.get("message_id")
+
         if input_text:
             messages.append({
+                "id": f"{message_id}_user" if message_id else str(hash(input_text)),
+                "session_id": session_id,
                 "role": "user",
                 "content": input_text,
-                "message_id": turn.get("message_id"),
+                "timestamp": turn_timestamp.isoformat() if turn_timestamp else datetime.utcnow().isoformat(),
             })
         if output_text:
             messages.append({
+                "id": f"{message_id}_assistant" if message_id else str(hash(output_text)),
+                "session_id": session_id,
                 "role": "assistant",
                 "content": output_text,
-                "message_id": turn.get("message_id"),
+                "timestamp": turn_timestamp.isoformat() if turn_timestamp else datetime.utcnow().isoformat(),
             })
     return ConversationHistoryResponse(
         session_id=session_id,
