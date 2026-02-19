@@ -107,6 +107,7 @@ async def voice_turn(
     # TTS
     audio_b64 = None
     tts_error = None
+    audio_format = "wav"  # Always WAV (ElevenLabs enforces PCM→WAV, others output WAV)
     sample_rate = settings.kokoro_sample_rate
     if settings.tts_enabled:
         try:
@@ -126,6 +127,7 @@ async def voice_turn(
         "transcript": transcript,
         "response_text": response_text,
         "audio_base64": audio_b64,
+        "audio_format": audio_format,  # Always "wav" (enforced server-side)
         "sample_rate": sample_rate,
         "tts_error": tts_error,
     }
@@ -174,10 +176,20 @@ async def get_streaming_stt_token(
         # Token automatically expires after 15 minutes
         token_response = client.tokens.singleUse.create("realtime_scribe")
 
-        logger.info(f"Generated streaming STT token for parent {parent.get('id')}")
+        # Extract the actual token string from the response object
+        # The SDK returns an object, not a plain string
+        if hasattr(token_response, "token"):
+            token_str = token_response.token
+        elif isinstance(token_response, str):
+            token_str = token_response
+        else:
+            # Fallback: try to serialize or convert to string
+            token_str = str(token_response)
+
+        logger.info(f"Generated streaming STT token for parent {parent.get('parent_id')}")
 
         return {
-            "token": token_response,
+            "token": token_str,
             "expires_in": 900,  # 15 minutes in seconds
             "model": "scribe_v2_realtime",
         }

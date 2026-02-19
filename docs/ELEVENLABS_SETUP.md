@@ -150,19 +150,20 @@ Browse all voices at [ElevenLabs Voice Library](https://elevenlabs.io/voice-libr
 
 ### Output Format
 
-Choose quality vs file size:
+**IMPORTANT:** Only PCM formats are supported. MP3 formats are rejected with an error.
 
 ```bash
-# PCM formats (recommended - wrapped in WAV for consistent playback)
+# PCM formats (wrapped in WAV for consistent playback)
 ELEVENLABS_TTS_OUTPUT_FORMAT=pcm_24000      # Default: high quality
 ELEVENLABS_TTS_OUTPUT_FORMAT=pcm_16000      # Lower quality, smaller size
-
-# MP3 formats (if you prefer compressed audio)
-ELEVENLABS_TTS_OUTPUT_FORMAT=mp3_44100_128  # High quality
-ELEVENLABS_TTS_OUTPUT_FORMAT=mp3_22050_32   # Medium quality
+ELEVENLABS_TTS_OUTPUT_FORMAT=pcm_44100      # Highest quality
 ```
 
-**Note:** PCM formats are automatically wrapped in WAV containers for client playback compatibility.
+**Why PCM only?**
+- Client expects WAV format for consistent playback across platforms
+- PCM is automatically wrapped in WAV container by backend
+- MP3 would break client playback expectations
+- All other TTS providers (Gemini, Kokoro, OpenAI) output WAV
 
 ## Real-Time Streaming STT (Optional)
 
@@ -306,11 +307,24 @@ Check:
 
 Check:
 1. Voice ID is valid (test at [ElevenLabs Voice Library](https://elevenlabs.io/voice-library))
-2. Output format is valid (pcm_24000, pcm_16000, mp3_22050_32, etc.)
+2. Output format is PCM (pcm_24000, pcm_16000, pcm_44100)
 3. Text is not empty or too short
 4. Voice settings are within valid ranges (0.0-1.0)
 
-**Common issue:** If you changed `ELEVENLABS_TTS_OUTPUT_FORMAT` to MP3, the client expects WAV by default. Use PCM formats (recommended) or update client to handle MP3.
+### "Output format must be PCM" error
+
+The backend enforces PCM formats for ElevenLabs TTS to ensure client compatibility. If you see this error:
+
+```
+ValueError: ElevenLabs TTS output format must be PCM (e.g., pcm_24000, pcm_16000)
+```
+
+**Fix:** Set a PCM format in your `.env`:
+```bash
+ELEVENLABS_TTS_OUTPUT_FORMAT=pcm_24000  # Recommended
+```
+
+**Why?** The Flutter client expects WAV files. MP3 formats would break playback.
 
 ### Poor TTS quality
 

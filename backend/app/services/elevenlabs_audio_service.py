@@ -125,6 +125,14 @@ class ElevenLabsTextToSpeechService:
         if not self.api_key:
             raise ValueError("ElevenLabs API key not configured (ELEVENLABS_API_KEY)")
 
+        # Validate output format - enforce PCM for client compatibility
+        if not self.output_format.startswith("pcm_"):
+            raise ValueError(
+                f"ElevenLabs TTS output format must be PCM (e.g., pcm_24000, pcm_16000). "
+                f"Got: {self.output_format}. MP3 formats are not supported because the "
+                f"client expects WAV files. Please set ELEVENLABS_TTS_OUTPUT_FORMAT to a PCM format."
+            )
+
         # Initialize ElevenLabs client
         self.client = ElevenLabs(api_key=self.api_key)
 
