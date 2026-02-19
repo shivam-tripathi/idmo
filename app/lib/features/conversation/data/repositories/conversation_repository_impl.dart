@@ -74,7 +74,8 @@ class ConversationRepositoryImpl implements ConversationRepository {
   Future<Either<Failure, VoiceTurnResponse>> sendVoiceTurn({
     required String sessionId,
     required String childId,
-    required String filePath,
+    String? filePath,
+    String? transcript,
   }) async {
     if (await networkInfo.isConnected) {
       try {
@@ -82,6 +83,7 @@ class ConversationRepositoryImpl implements ConversationRepository {
           sessionId: sessionId,
           childId: childId,
           filePath: filePath,
+          transcript: transcript,
         );
         return Right(responseModel.toDomain());
       } on ServerException catch (e) {

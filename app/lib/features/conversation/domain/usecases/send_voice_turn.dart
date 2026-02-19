@@ -16,6 +16,7 @@ class SendVoiceTurnUseCase implements UseCase<VoiceTurnResponse, SendVoiceTurnPa
       sessionId: params.sessionId,
       childId: params.childId,
       filePath: params.filePath,
+      transcript: params.transcript,
     );
   }
 }
@@ -23,11 +24,15 @@ class SendVoiceTurnUseCase implements UseCase<VoiceTurnResponse, SendVoiceTurnPa
 class SendVoiceTurnParams {
   final String sessionId;
   final String childId;
-  final String filePath;
+  final String? filePath; // Optional for streaming mode
+  final String? transcript; // Optional for batch mode
 
   SendVoiceTurnParams({
     required this.sessionId,
     required this.childId,
-    required this.filePath,
-  });
+    this.filePath,
+    this.transcript,
+  }) : assert(
+            filePath != null || transcript != null,
+            'Either filePath or transcript must be provided');
 }

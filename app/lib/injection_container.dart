@@ -20,6 +20,7 @@ import 'features/conversation/domain/usecases/create_session.dart';
 import 'features/conversation/domain/usecases/load_history.dart';
 import 'features/conversation/domain/usecases/send_message.dart';
 import 'features/conversation/domain/usecases/send_voice_turn.dart';
+import 'features/conversation/data/repositories/voice_config_repository.dart';
 import 'features/conversation/presentation/bloc/conversation_bloc.dart';
 
 // Profile
@@ -133,6 +134,11 @@ Future<void> initDependencies() async {
   sl.registerLazySingleton(() => LoadHistoryUseCase(sl()));
   sl.registerLazySingleton(() => SendVoiceTurnUseCase(sl()));
   sl.registerLazySingleton(() => SendMessageUseCase(sl()));
+
+  // Voice config repository for streaming STT
+  sl.registerLazySingleton<VoiceConfigRepository>(
+    () => VoiceConfigRepository(dio: sl<ApiClient>().dio),
+  );
 
   // Bloc (Factory for fresh instance per screen)
   sl.registerFactory(() => ConversationBloc(

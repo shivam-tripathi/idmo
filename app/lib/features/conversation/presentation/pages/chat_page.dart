@@ -43,7 +43,8 @@ class ChatPage extends StatefulWidget {
   State<ChatPage> createState() => _ChatPageState();
 }
 
-class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
+class _ChatPageState extends State<ChatPage>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   static const int _maxRecordingDurationMs = 60000; // 60 seconds
   static const int _timerUpdateIntervalMs = 100;
 
@@ -78,6 +79,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _audioStorage = sl<AudioStorageService>();
     _conversationBloc = sl<ConversationBloc>();
     _conversationLocalDataSource = sl<ConversationLocalDataSource>();
@@ -119,6 +121,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _amplitudeSubscription?.cancel();
     _recordingTimer?.cancel();
     _textController.dispose();
@@ -130,6 +133,25 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     _pulseController.dispose();
     _recordingPulseController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      _pulseController.stop();
+      _recordingPulseController.stop();
+      unawaited(_audioPlayer.stop());
+      return;
+    }
+
+    if (state == AppLifecycleState.resumed) {
+      _pulseController.repeat(reverse: true);
+      if (_isRecording) {
+        _recordingPulseController.repeat(reverse: true);
+      }
+    }
   }
 
   /// Format milliseconds to MM:SS display
@@ -490,7 +512,6 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
 
                           return _buildImmersiveContent(
                             context,
-                            sessionId: state.sessionId,
                             character: widget.character,
                             messages: messages,
                             streamingText: streamingText,
@@ -539,11 +560,13 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
         _lastDisplayedMessageIndex = savedIndex;
         _lastDisplayedMessageIndexLoaded = true;
       });
+      _syncLastDisplayedMessageIndex(_conversationBloc.state);
     } catch (e) {
       AppLogger.w('ChatPage: Failed to load last displayed message index: $e');
       // Even on error, mark as loaded so sync can proceed
       if (mounted) {
         setState(() => _lastDisplayedMessageIndexLoaded = true);
+        _syncLastDisplayedMessageIndex(_conversationBloc.state);
       }
     }
   }
@@ -657,7 +680,6 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
 
   Widget _buildImmersiveContent(
     BuildContext context, {
-    required String? sessionId,
     required Character character,
     required List<Message> messages,
     required String? streamingText,

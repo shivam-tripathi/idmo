@@ -20,10 +20,12 @@ abstract class ConversationRepository {
   });
 
   /// Send a voice message (transcribe + respond)
+  /// Either filePath (batch mode) or transcript (streaming mode) must be provided
   Future<Either<Failure, VoiceTurnResponse>> sendVoiceTurn({
     required String sessionId,
     required String childId,
-    required String filePath,
+    String? filePath,
+    String? transcript,
   });
 
   /// Get conversation history (limited messages)

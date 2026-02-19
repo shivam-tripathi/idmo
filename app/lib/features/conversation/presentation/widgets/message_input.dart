@@ -7,9 +7,11 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import '../../../../core/audio/silence_detector.dart';
+import '../../../../core/audio/streaming_stt_service.dart';
 import '../../../../core/storage/audio_storage_service.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../injection_container.dart';
+import '../../data/repositories/voice_config_repository.dart';
 import '../../domain/usecases/send_voice_turn.dart';
 import '../bloc/conversation_bloc.dart';
 import '../bloc/conversation_event.dart';
@@ -35,6 +37,13 @@ class _MessageInputState extends State<MessageInput> {
   final SilenceDetector _silenceDetector = SilenceDetector();
   late AudioStorageService _audioStorage;
   StreamSubscription? _amplitudeSubscription;
+  StreamSubscription? _transcriptSubscription;
+
+  // Streaming STT support
+  VoiceConfig? _voiceConfig;
+  StreamingSTTService? _streamingSTT;
+  String _liveTranscript = '';
+  bool _isLoadingConfig = false;
 
   bool _isRecording = false;
   bool _isStopping = false;
@@ -46,17 +55,41 @@ class _MessageInputState extends State<MessageInput> {
   void initState() {
     super.initState();
     _audioStorage = sl<AudioStorageService>();
+    _loadVoiceConfig();
   }
 
   @override
   void dispose() {
     _amplitudeSubscription?.cancel();
+    _transcriptSubscription?.cancel();
+    _streamingSTT?.dispose();
     _controller.dispose();
     _focusNode.dispose();
     _recorder.dispose();
     _audioPlayer.dispose();
     _recordingTimer?.cancel();
     super.dispose();
+  }
+
+  /// Load voice configuration from backend
+  Future<void> _loadVoiceConfig() async {
+    if (_isLoadingConfig) return;
+
+    setState(() => _isLoadingConfig = true);
+
+    try {
+      final repo = sl<VoiceConfigRepository>();
+      _voiceConfig = await repo.getVoiceConfig();
+      AppLogger.i('MessageInput: Voice config loaded: $_voiceConfig');
+    } catch (e) {
+      AppLogger.e('MessageInput: Failed to load voice config', e);
+      // Continue with batch mode as fallback
+      _voiceConfig = null;
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingConfig = false);
+      }
+    }
   }
 
   /// Format milliseconds to MM:SS display
@@ -118,7 +151,7 @@ class _MessageInputState extends State<MessageInput> {
     await _startRecording(context, state);
   }
 
-  /// Start voice recording
+  /// Start voice recording (hybrid: streaming or batch)
   Future<void> _startRecording(
       BuildContext context, ConversationState state) async {
     try {
@@ -132,6 +165,30 @@ class _MessageInputState extends State<MessageInput> {
         return;
       }
 
+      // Check if streaming STT should be used
+      final useStreaming = _voiceConfig?.shouldUseStreaming ?? false;
+
+      if (useStreaming) {
+        AppLogger.i('MessageInput: Starting streaming STT recording');
+        await _startStreamingRecording(context, state);
+      } else {
+        AppLogger.i('MessageInput: Starting batch recording');
+        await _startBatchRecording(context, state);
+      }
+    } catch (e) {
+      AppLogger.e('MessageInput: Error starting recording', e);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error starting recording: $e')),
+        );
+      }
+    }
+  }
+
+  /// Start batch recording (current implementation)
+  Future<void> _startBatchRecording(
+      BuildContext context, ConversationState state) async {
+    try {
       final tempDir = await getTemporaryDirectory();
       final filename = 'voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
       _currentRecordingPath = '${tempDir.path}/$filename';
@@ -164,12 +221,169 @@ class _MessageInputState extends State<MessageInput> {
         }
       });
 
-      AppLogger.i('MessageInput: Started recording to $_currentRecordingPath');
+      AppLogger.i('MessageInput: Started batch recording to $_currentRecordingPath');
     } catch (e) {
-      AppLogger.e('MessageInput: Error starting recording', e);
+      AppLogger.e('MessageInput: Error in batch recording', e);
+      rethrow;
+    }
+  }
+
+  /// Start streaming recording with live transcription
+  Future<void> _startStreamingRecording(
+      BuildContext context, ConversationState state) async {
+    try {
+      // Get streaming token from backend
+      final repo = sl<VoiceConfigRepository>();
+      final tokenResponse = await repo.getStreamingToken();
+
+      // Initialize streaming service
+      _streamingSTT = StreamingSTTService();
+      await _streamingSTT!.connect(tokenResponse.token);
+
+      // Listen for transcript events
+      _transcriptSubscription?.cancel();
+      _transcriptSubscription = _streamingSTT!.transcriptStream.listen(
+        (event) {
+          if (!mounted) return;
+
+          setState(() {
+            _liveTranscript = event.text;
+          });
+
+          AppLogger.d('MessageInput: Transcript event: $event');
+
+          // When final transcript received, send to backend
+          if (event.isFinal && event.text.isNotEmpty) {
+            AppLogger.i('MessageInput: Final transcript: ${event.text}');
+            _sendTranscriptToBackend(context, event.text);
+          }
+        },
+        onError: (error) {
+          AppLogger.e('MessageInput: Streaming STT error', error);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Streaming error: $error')),
+            );
+          }
+          // Fallback to batch mode
+          _streamingSTT?.dispose();
+          _streamingSTT = null;
+          _startBatchRecording(context, state);
+        },
+      );
+
+      // Start recording (PCM for streaming)
+      final tempDir = await getTemporaryDirectory();
+      final filename = 'voice_${DateTime.now().millisecondsSinceEpoch}.wav';
+      _currentRecordingPath = '${tempDir.path}/$filename';
+
+      await _recorder.start(
+        const RecordConfig(
+          encoder: AudioEncoder.pcm16bits,
+          sampleRate: 16000,
+          numChannels: 1,
+        ),
+        path: _currentRecordingPath,
+      );
+
+      setState(() => _isRecording = true);
+      _startRecordingTimer();
+
+      // Note: Audio chunking and streaming to ElevenLabs would go here
+      // For now, we'll send the complete audio on stop
+      // TODO: Implement real-time audio chunking
+
+      AppLogger.i('MessageInput: Started streaming recording');
+    } catch (e) {
+      AppLogger.e('MessageInput: Error starting streaming recording', e);
+      // Fallback to batch mode
+      await _startBatchRecording(context, state);
+    }
+  }
+
+  /// Send transcript to backend (streaming mode)
+  Future<void> _sendTranscriptToBackend(
+      BuildContext context, String transcript) async {
+    try {
+      final state = context.read<ConversationBloc>().state;
+      final sessionId = state.sessionId;
+      final childId = state.childId;
+
+      if (sessionId == null || childId == null) {
+        AppLogger.w('MessageInput: No session/child, cannot send transcript');
+        return;
+      }
+
+      AppLogger.i('MessageInput: Sending transcript to backend: $transcript');
+
+      // Send voice turn with transcript instead of audio
+      final useCase = sl<SendVoiceTurnUseCase>();
+      final result = await useCase(SendVoiceTurnParams(
+        sessionId: sessionId,
+        childId: childId,
+        filePath: null, // No audio file in streaming mode
+        transcript: transcript, // Send transcript instead
+      ));
+
+      result.fold(
+        (failure) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Error: ${failure.message}')),
+            );
+          }
+        },
+        (response) async {
+          // Update UI with response
+          if (mounted) {
+            context.read<ConversationBloc>().add(
+                  ConversationEvent.voiceResponseReceived(
+                    transcript: transcript,
+                    responseText: response.responseText,
+                  ),
+                );
+          }
+
+          // Save and play TTS audio
+          if (response.audioBase64 != null &&
+              response.audioBase64!.isNotEmpty) {
+            try {
+              final bytes = base64Decode(response.audioBase64!);
+              final tempDir = await getTemporaryDirectory();
+              final messageId =
+                  DateTime.now().millisecondsSinceEpoch.toString();
+              final ttsPath = '${tempDir.path}/tts_$messageId.wav';
+              final ttsFile = File(ttsPath);
+              await ttsFile.writeAsBytes(bytes, flush: true);
+
+              // Save to storage
+              await _audioStorage.saveAudio(
+                ttsFile,
+                sessionId,
+                'tts_$messageId',
+              );
+
+              // Play audio
+              if (mounted) {
+                await _audioPlayer.setFilePath(ttsPath);
+                await _audioPlayer.play();
+              }
+            } catch (e) {
+              AppLogger.e('MessageInput: Error handling TTS audio', e);
+            }
+          }
+        },
+      );
+
+      // Cleanup streaming service
+      _streamingSTT?.dispose();
+      _streamingSTT = null;
+      setState(() => _liveTranscript = '');
+    } catch (e) {
+      AppLogger.e('MessageInput: Error sending transcript', e);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error starting recording: $e')),
+          SnackBar(content: Text('Error sending message: $e')),
         );
       }
     }
@@ -198,14 +412,26 @@ class _MessageInputState extends State<MessageInput> {
         _stopRecordingTimer();
         await _recorder.stop();
         _deleteRecordingFile();
+        _streamingSTT?.dispose();
+        _streamingSTT = null;
         if (mounted) {
-          setState(() => _isRecording = false);
+          setState(() {
+            _isRecording = false;
+            _liveTranscript = '';
+          });
         }
         return;
       }
 
       _stopRecordingTimer();
       final path = await _recorder.stop();
+
+      // If using streaming STT, commit the audio stream
+      if (_streamingSTT != null && _streamingSTT!.isConnected) {
+        AppLogger.i('MessageInput: Committing streaming STT');
+        _streamingSTT!.commit();
+        // Don't dispose yet - wait for final transcript
+      }
 
       setState(() => _isRecording = false);
 
@@ -368,25 +594,28 @@ class _MessageInputState extends State<MessageInput> {
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: Colors.red.shade300),
                     ),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const SizedBox(width: 12),
-                        Icon(Icons.mic, color: Colors.red.shade600, size: 20),
-                        const SizedBox(width: 12),
-                        const Text(
-                          'Recording...',
-                          style: TextStyle(
-                            color: Colors.red,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                          ),
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 4,
-                          ),
+                        Row(
+                          children: [
+                            const SizedBox(width: 12),
+                            Icon(Icons.mic, color: Colors.red.shade600, size: 20),
+                            const SizedBox(width: 12),
+                            Text(
+                              _streamingSTT != null ? 'Recording (live)...' : 'Recording...',
+                              style: const TextStyle(
+                                color: Colors.red,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
+                            ),
+                            const Spacer(),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
                           decoration: BoxDecoration(
                             color: Colors.red.shade600,
                             borderRadius: BorderRadius.circular(12),
@@ -404,8 +633,32 @@ class _MessageInputState extends State<MessageInput> {
                         const SizedBox(width: 12),
                       ],
                     ),
-                  ),
-                if (_isRecording) const SizedBox(height: 8),
+                    // Live transcript display (streaming mode only)
+                    if (_liveTranscript.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        margin: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.shade50,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.blue.shade200),
+                        ),
+                        child: Text(
+                          _liveTranscript,
+                          style: TextStyle(
+                            color: Colors.blue.shade900,
+                            fontSize: 13,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (_isRecording) const SizedBox(height: 8),
                 // Input row
                 Row(
                   children: [

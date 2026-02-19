@@ -34,7 +34,8 @@ abstract class ConversationRemoteDataSource {
   Future<VoiceTurnResponseModel> sendVoiceTurn({
     required String sessionId,
     required String childId,
-    required String filePath,
+    String? filePath,
+    String? transcript,
   });
 
   /// Get conversation history
@@ -278,18 +279,37 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
   Future<VoiceTurnResponseModel> sendVoiceTurn({
     required String sessionId,
     required String childId,
-    required String filePath,
+    String? filePath,
+    String? transcript,
   }) async {
     try {
-      final response = await apiClient.postMultipart(
-        ApiConstants.voiceTurn,
-        fields: {
-          'session_id': sessionId,
-          'child_id': childId,
-        },
-        fileField: 'audio',
-        filePath: filePath,
-      );
+      late final response;
+
+      if (transcript != null) {
+        // Streaming mode: send transcript as form data
+        response = await apiClient.postMultipart(
+          ApiConstants.voiceTurn,
+          fields: {
+            'session_id': sessionId,
+            'child_id': childId,
+            'transcript': transcript,
+          },
+        );
+      } else if (filePath != null) {
+        // Batch mode: send audio file as multipart
+        response = await apiClient.postMultipart(
+          ApiConstants.voiceTurn,
+          fields: {
+            'session_id': sessionId,
+            'child_id': childId,
+          },
+          fileField: 'audio',
+          filePath: filePath,
+        );
+      } else {
+        throw ServerException(
+            'Either filePath or transcript must be provided');
+      }
 
       if (response.statusCode == 200) {
         return VoiceTurnResponseModel.fromJson(
