@@ -17,51 +17,110 @@ logger = get_logger(__name__)
 
 router = APIRouter(prefix="/api/v1/voice", tags=["voice"])
 
+
+@router.get("/config")
+async def get_voice_config(
+    parent: dict = Depends(get_current_parent),
+) -> dict:
+    """Get voice configuration for the client.
+
+    Returns audio provider settings so the client knows whether to use
+    streaming STT or batch mode.
+    """
+    settings = get_settings()
+
+    return {
+        "stt_provider": settings.stt_provider,
+        "tts_provider": settings.tts_provider,
+        "streaming_stt_enabled": (
+            settings.elevenlabs_enable_streaming_stt
+            and settings.stt_provider == "elevenlabs"
+        ),
+        "stt_model": (
+            "scribe_v2_realtime"
+            if settings.stt_provider == "elevenlabs" and settings.elevenlabs_enable_streaming_stt
+            else settings.elevenlabs_stt_model if settings.stt_provider == "elevenlabs"
+            else None
+        ),
+    }
+
 @router.post("/turn")
 async def voice_turn(
     child_id: str = Form(...),
     session_id: str = Form(...),
-    audio: UploadFile = File(...),
+    audio: UploadFile | None = File(None),
+    transcript: str | None = Form(None),
     parent: dict = Depends(get_current_parent),
     persistence: PersistenceService = Depends(get_persistence_service),
     orchestration_service: OrchestrationService = Depends(get_orchestration_service),
 ) -> dict:
+    """Voice turn endpoint - accepts either audio file OR transcript.
+
+    Supports two modes:
+    1. Batch mode: Upload audio file, backend transcribes
+    2. Streaming mode: Client streams to ElevenLabs, sends final transcript
+
+    Args:
+        audio: Audio file (batch mode)
+        transcript: Pre-transcribed text (streaming mode)
+    """
     # Child-scoped: verify session belongs to child AND parent owns that child
     session_doc = await verify_session_child(session_id, parent, expected_child_id=child_id)
 
     settings = get_settings()
 
-    audio_bytes = await audio.read()
-    if not audio_bytes:
-        raise HTTPException(status_code=400, detail="Empty audio file")
+    # Validate: must provide either audio OR transcript, not both
+    if audio and transcript:
+        raise HTTPException(
+            status_code=400,
+            detail="Provide either 'audio' or 'transcript', not both",
+        )
+    if not audio and not transcript:
+        raise HTTPException(
+            status_code=400,
+            detail="Must provide either 'audio' file or 'transcript' text",
+        )
 
-    mime_type = audio.content_type or "audio/wav"
     message_id = str(uuid.uuid4())
-
     character_id = session_doc.get("character_id") if session_doc else None
     await persistence.ensure_child(child_id)
     await persistence.ensure_session(session_id, child_id, None)
 
-    # Transcribe
-    try:
-        stt = get_stt_service()
-        transcript = stt.transcribe(
-            audio_bytes,
-            mime_type=mime_type,
-            filename=audio.filename or "audio",
-        )
-    except Exception as e:
-        logger.exception("STT Transcription failed")
-        raise HTTPException(status_code=500, detail="Failed to process audio")
+    # Get transcript (either from audio or directly provided)
+    final_transcript: str = ""
 
-    if not transcript:
+    if transcript:
+        # Streaming mode: transcript already provided by client
+        final_transcript = transcript.strip()
+        logger.info(f"Voice turn (streaming mode): transcript length={len(final_transcript)}")
+    else:
+        # Batch mode: transcribe audio file
+        audio_bytes = await audio.read()
+        if not audio_bytes:
+            raise HTTPException(status_code=400, detail="Empty audio file")
+
+        mime_type = audio.content_type or "audio/wav"
+
+        try:
+            stt = get_stt_service()
+            final_transcript = stt.transcribe(
+                audio_bytes,
+                mime_type=mime_type,
+                filename=audio.filename or "audio",
+            )
+            logger.info(f"Voice turn (batch mode): transcription successful")
+        except Exception as e:
+            logger.exception("STT Transcription failed")
+            raise HTTPException(status_code=500, detail="Failed to process audio")
+
+    if not final_transcript:
         raise HTTPException(status_code=422, detail="No speech detected in audio")
 
     await persistence.create_turn(
         session_id=session_id,
         child_id=child_id,
         message_id=message_id,
-        user_text=transcript,
+        user_text=final_transcript,
     )
 
     # Claude response
@@ -69,7 +128,7 @@ async def voice_turn(
     response = await orchestration_service.get_conversation_response(
         session_id=session_id,
         child_id=child_id,
-        user_message=transcript,
+        user_message=final_transcript,
         conversation_history=history,
         child_profile=None,
         character_id=character_id,
@@ -124,7 +183,7 @@ async def voice_turn(
 
     return {
         "message_id": message_id,
-        "transcript": transcript,
+        "transcript": final_transcript,
         "response_text": response_text,
         "audio_base64": audio_b64,
         "audio_format": audio_format,  # Always "wav" (enforced server-side)
