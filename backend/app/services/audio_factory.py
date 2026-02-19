@@ -10,7 +10,10 @@ from app.services.openai_audio_service import (
     OpenAISpeechToTextService,
     OpenAITextToSpeechService,
 )
-from app.services.elevenlabs_audio_service import ElevenLabsSpeechToTextService
+from app.services.elevenlabs_audio_service import (
+    ElevenLabsSpeechToTextService,
+    ElevenLabsTextToSpeechService,
+)
 from app.services.tts_service import KokoroTTSService
 
 
@@ -64,6 +67,14 @@ class ElevenLabsSpeechToTextAdapter:
         )
 
 
+class ElevenLabsTextToSpeechAdapter:
+    def __init__(self, service: ElevenLabsTextToSpeechService):
+        self.service = service
+
+    def synthesize(self, text: str, voice: str | None = None) -> tuple[bytes, int]:
+        return self.service.synthesize(text, voice=voice)
+
+
 @lru_cache(maxsize=3)
 def _build_stt_service(provider: str) -> SpeechToTextService:
     settings = get_settings()
@@ -76,7 +87,7 @@ def _build_stt_service(provider: str) -> SpeechToTextService:
     raise RuntimeError(f"Unsupported STT provider: {provider}")
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=4)
 def _build_tts_service(provider: str) -> TextToSpeechService:
     settings = get_settings()
     if provider == "gemini":
@@ -85,6 +96,8 @@ def _build_tts_service(provider: str) -> TextToSpeechService:
         return KokoroTTSService(settings)
     if provider == "openai":
         return OpenAITextToSpeechService(settings)
+    if provider == "elevenlabs":
+        return ElevenLabsTextToSpeechAdapter(ElevenLabsTextToSpeechService(settings))
     raise RuntimeError(f"Unsupported TTS provider: {provider}")
 
 

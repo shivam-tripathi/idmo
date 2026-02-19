@@ -37,12 +37,23 @@ class Settings(BaseSettings):
     openai_tts_format: str = "wav"
     openai_tts_sample_rate: int = 24000
 
-    # ElevenLabs API Configuration (for speech-to-text)
+    # ElevenLabs API Configuration
     elevenlabs_api_key: Optional[str] = None
+
+    # Speech-to-Text settings
     elevenlabs_stt_model: str = "scribe_v2"  # ElevenLabs Scribe model
     elevenlabs_language_code: str = "eng"  # Language code (eng, spa, fra, etc.)
     elevenlabs_tag_audio_events: bool = False  # Tag laughter, applause, etc.
     elevenlabs_diarize: bool = False  # Annotate who is speaking
+
+    # Text-to-Speech settings
+    elevenlabs_tts_model: str = "eleven_turbo_v2_5"  # Low latency model
+    elevenlabs_tts_voice_id: str = "pNInz6obpgDQGcFmaJgB"  # Adam voice
+    elevenlabs_tts_output_format: str = "mp3_22050_32"  # Output format
+    elevenlabs_tts_stability: float = 0.5  # Voice consistency (0.0-1.0)
+    elevenlabs_tts_similarity_boost: float = 0.75  # Voice distinctiveness (0.0-1.0)
+    elevenlabs_tts_style: float = 0.0  # Speaking style intensity (0.0-1.0)
+    elevenlabs_tts_use_speaker_boost: bool = True  # Enhanced voice clarity
 
     # API Configuration
     api_host: str = "0.0.0.0"
