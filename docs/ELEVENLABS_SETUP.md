@@ -57,7 +57,17 @@ python -m app.main
 You should see:
 ```
 ElevenLabs STT initialized: model=scribe_v2, language=eng, diarize=False, tag_events=False
+ElevenLabs TTS initialized: model=eleven_turbo_v2_5, voice=pNInz6obpgDQGcFmaJgB, format=pcm_24000
 ```
+
+**Important:** The server validates audio provider configuration at startup. If you see an error like:
+```
+ValueError: ELEVENLABS_API_KEY must be set when STT_PROVIDER=elevenlabs
+```
+
+This means you need to either:
+- Add `ELEVENLABS_API_KEY` to your `.env` file, or
+- Change the provider: `STT_PROVIDER=gemini` or `TTS_PROVIDER=gemini`
 
 ## Features
 
@@ -286,9 +296,34 @@ ElevenLabs charges per character transcribed. Check their [pricing page](https:/
 
 ## Troubleshooting
 
-### "ElevenLabs API key not configured"
+### Server won't start: "ELEVENLABS_API_KEY must be set"
 
-Make sure `ELEVENLABS_API_KEY` is set in your `.env` file.
+The server validates audio provider configuration at startup to prevent runtime crashes.
+
+**Error message:**
+```
+ValueError: ELEVENLABS_API_KEY must be set when STT_PROVIDER=elevenlabs.
+Either provide the API key or change STT_PROVIDER to 'gemini' or 'openai'.
+```
+
+**Solution:**
+1. Add your API key to `.env`:
+   ```bash
+   ELEVENLABS_API_KEY=your-api-key-here
+   ```
+
+2. Or switch to a different provider:
+   ```bash
+   STT_PROVIDER=gemini
+   TTS_PROVIDER=gemini
+   # Don't forget to set GEMINI_API_KEY if using Gemini
+   ```
+
+### "ElevenLabs API key not configured" (runtime error)
+
+This shouldn't happen anymore due to startup validation, but if you see it:
+
+Make sure `ELEVENLABS_API_KEY` is set in your `.env` file and restart the server.
 
 ### "Unsupported STT provider: elevenlabs"
 

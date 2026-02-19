@@ -117,6 +117,39 @@ class Settings(BaseSettings):
             raise ValueError("MONGO must be enabled (mongo_enabled=true)")
         if not self.mongo_uri or not self.mongo_db:
             raise ValueError("MONGO_URI and MONGO_DB must be set")
+
+        # Validate audio provider API keys
+        if self.stt_provider == "elevenlabs" and not self.elevenlabs_api_key:
+            raise ValueError(
+                "ELEVENLABS_API_KEY must be set when STT_PROVIDER=elevenlabs. "
+                "Either provide the API key or change STT_PROVIDER to 'gemini' or 'openai'."
+            )
+        if self.tts_provider == "elevenlabs" and not self.elevenlabs_api_key:
+            raise ValueError(
+                "ELEVENLABS_API_KEY must be set when TTS_PROVIDER=elevenlabs. "
+                "Either provide the API key or change TTS_PROVIDER to 'gemini', 'kokoro', or 'openai'."
+            )
+        if self.stt_provider == "gemini" and not self.gemini_api_key:
+            raise ValueError(
+                "GEMINI_API_KEY must be set when STT_PROVIDER=gemini. "
+                "Either provide the API key or change STT_PROVIDER to 'elevenlabs' or 'openai'."
+            )
+        if self.tts_provider == "gemini" and not self.gemini_api_key:
+            raise ValueError(
+                "GEMINI_API_KEY must be set when TTS_PROVIDER=gemini. "
+                "Either provide the API key or change TTS_PROVIDER to 'elevenlabs', 'kokoro', or 'openai'."
+            )
+        if self.stt_provider == "openai" and not self.openai_api_key:
+            raise ValueError(
+                "OPENAI_API_KEY must be set when STT_PROVIDER=openai. "
+                "Either provide the API key or change STT_PROVIDER to 'elevenlabs' or 'gemini'."
+            )
+        if self.tts_provider == "openai" and not self.openai_api_key:
+            raise ValueError(
+                "OPENAI_API_KEY must be set when TTS_PROVIDER=openai. "
+                "Either provide the API key or change TTS_PROVIDER to 'elevenlabs', 'gemini', or 'kokoro'."
+            )
+
         return self
 
 
