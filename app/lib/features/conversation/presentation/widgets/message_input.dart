@@ -42,7 +42,9 @@ class _MessageInputState extends State<MessageInput> {
   // Streaming STT support
   VoiceConfig? _voiceConfig;
   StreamingSTTService? _streamingSTT;
+  Timer? _fileStreamingTimer;
   String _liveTranscript = '';
+  String _connectionStatus = '';
   bool _isLoadingConfig = false;
 
   bool _isRecording = false;
@@ -62,6 +64,7 @@ class _MessageInputState extends State<MessageInput> {
   void dispose() {
     _amplitudeSubscription?.cancel();
     _transcriptSubscription?.cancel();
+    _fileStreamingTimer?.cancel();
     _streamingSTT?.dispose();
     _controller.dispose();
     _focusNode.dispose();
@@ -236,9 +239,52 @@ class _MessageInputState extends State<MessageInput> {
       final repo = sl<VoiceConfigRepository>();
       final tokenResponse = await repo.getStreamingToken();
 
-      // Initialize streaming service
+      // Initialize streaming service with enhanced features
       _streamingSTT = StreamingSTTService();
-      await _streamingSTT!.connect(tokenResponse.token);
+
+      // Listen for connection state changes
+      _streamingSTT!.connectionStateStream.listen((connectionState) {
+        if (!mounted) return;
+
+        setState(() {
+          switch (connectionState) {
+            case ConnectionState.connecting:
+              _connectionStatus = 'Connecting...';
+              break;
+            case ConnectionState.connected:
+              _connectionStatus = 'Connected';
+              break;
+            case ConnectionState.reconnecting:
+              _connectionStatus = 'Reconnecting...';
+              break;
+            case ConnectionState.disconnected:
+              _connectionStatus = 'Disconnected';
+              break;
+            case ConnectionState.failed:
+              _connectionStatus = 'Connection failed';
+              break;
+          }
+        });
+      });
+
+      // Connect with token refresh support
+      await _streamingSTT!.connect(
+        tokenResponse.token,
+        expiresIn: tokenResponse.expiresIn,
+        onTokenRefreshNeeded: () async {
+          AppLogger.i('MessageInput: Token refresh needed');
+          try {
+            final newToken = await repo.getStreamingToken();
+            await _streamingSTT?.refreshToken(
+              newToken.token,
+              expiresIn: newToken.expiresIn,
+            );
+            AppLogger.i('MessageInput: Token refreshed successfully');
+          } catch (e) {
+            AppLogger.e('MessageInput: Token refresh failed', e);
+          }
+        },
+      );
 
       // Listen for transcript events
       _transcriptSubscription?.cancel();
@@ -266,8 +312,7 @@ class _MessageInputState extends State<MessageInput> {
             );
           }
           // Fallback to batch mode
-          _streamingSTT?.dispose();
-          _streamingSTT = null;
+          _cleanupStreaming();
           _startBatchRecording(context, state);
         },
       );
@@ -289,16 +334,31 @@ class _MessageInputState extends State<MessageInput> {
       setState(() => _isRecording = true);
       _startRecordingTimer();
 
-      // Note: Audio chunking and streaming to ElevenLabs would go here
-      // For now, we'll send the complete audio on stop
-      // TODO: Implement real-time audio chunking
+      // Start real-time audio streaming
+      // Wait a bit for file to be created
+      await Future.delayed(const Duration(milliseconds: 500));
 
-      AppLogger.i('MessageInput: Started streaming recording');
+      _fileStreamingTimer = _streamingSTT!.startFileStreaming(
+        filePath: _currentRecordingPath,
+        chunkInterval: const Duration(milliseconds: 500),
+        chunkSize: 8192, // 8KB chunks
+      );
+
+      AppLogger.i('MessageInput: Started streaming recording with real-time chunking');
     } catch (e) {
       AppLogger.e('MessageInput: Error starting streaming recording', e);
       // Fallback to batch mode
+      _cleanupStreaming();
       await _startBatchRecording(context, state);
     }
+  }
+
+  /// Cleanup streaming resources
+  void _cleanupStreaming() {
+    _fileStreamingTimer?.cancel();
+    _fileStreamingTimer = null;
+    _streamingSTT?.dispose();
+    _streamingSTT = null;
   }
 
   /// Send transcript to backend (streaming mode)
@@ -376,9 +436,11 @@ class _MessageInputState extends State<MessageInput> {
       );
 
       // Cleanup streaming service
-      _streamingSTT?.dispose();
-      _streamingSTT = null;
-      setState(() => _liveTranscript = '');
+      _cleanupStreaming();
+      setState(() {
+        _liveTranscript = '';
+        _connectionStatus = '';
+      });
     } catch (e) {
       AppLogger.e('MessageInput: Error sending transcript', e);
       if (mounted) {
@@ -412,12 +474,12 @@ class _MessageInputState extends State<MessageInput> {
         _stopRecordingTimer();
         await _recorder.stop();
         _deleteRecordingFile();
-        _streamingSTT?.dispose();
-        _streamingSTT = null;
+        _cleanupStreaming();
         if (mounted) {
           setState(() {
             _isRecording = false;
             _liveTranscript = '';
+            _connectionStatus = '';
           });
         }
         return;
@@ -602,15 +664,30 @@ class _MessageInputState extends State<MessageInput> {
                             const SizedBox(width: 12),
                             Icon(Icons.mic, color: Colors.red.shade600, size: 20),
                             const SizedBox(width: 12),
-                            Text(
-                              _streamingSTT != null ? 'Recording (live)...' : 'Recording...',
-                              style: const TextStyle(
-                                color: Colors.red,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _streamingSTT != null ? 'Recording (live)...' : 'Recording...',
+                                    style: const TextStyle(
+                                      color: Colors.red,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  if (_connectionStatus.isNotEmpty)
+                                    Text(
+                                      _connectionStatus,
+                                      style: TextStyle(
+                                        color: Colors.red.shade700,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
-                            const Spacer(),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,

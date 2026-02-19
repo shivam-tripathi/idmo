@@ -1,28 +1,67 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../utils/logger.dart';
 
-/// ElevenLabs streaming STT service
+/// Connection state for streaming STT
+enum ConnectionState {
+  disconnected,
+  connecting,
+  connected,
+  reconnecting,
+  failed,
+}
+
+/// ElevenLabs streaming STT service with auto-reconnection
 ///
 /// Connects to ElevenLabs WebSocket API for real-time speech-to-text.
-/// Requires a single-use token from backend.
+/// Supports token refresh and automatic reconnection with exponential backoff.
 class StreamingSTTService {
   WebSocketChannel? _channel;
   final _transcriptController = StreamController<TranscriptEvent>.broadcast();
-  bool _isConnected = false;
+  final _connectionStateController =
+      StreamController<ConnectionState>.broadcast();
+
+  ConnectionState _connectionState = ConnectionState.disconnected;
+  DateTime? _tokenExpiry;
+  String? _currentToken;
+  int _reconnectAttempts = 0;
+  Timer? _reconnectTimer;
+  Timer? _tokenRefreshTimer;
+
+  static const int _maxReconnectAttempts = 3;
+  static const int _baseReconnectDelayMs = 1000; // 1 second
+  static const int _maxReconnectDelayMs = 30000; // 30 seconds
+  static const int _tokenRefreshBufferSeconds = 60; // Refresh 1 min before expiry
 
   /// Stream of transcript events (partial and committed)
   Stream<TranscriptEvent> get transcriptStream => _transcriptController.stream;
 
+  /// Stream of connection state changes
+  Stream<ConnectionState> get connectionStateStream =>
+      _connectionStateController.stream;
+
   /// Check if currently connected
-  bool get isConnected => _isConnected;
+  bool get isConnected => _connectionState == ConnectionState.connected;
+
+  /// Get current connection state
+  ConnectionState get connectionState => _connectionState;
 
   /// Initialize WebSocket connection with token from backend
-  Future<void> connect(String token, {String modelId = 'scribe_v2_realtime'}) async {
+  Future<void> connect(
+    String token, {
+    String modelId = 'scribe_v2_realtime',
+    int expiresIn = 900, // 15 minutes default
+    Function? onTokenRefreshNeeded,
+  }) async {
     try {
+      _setConnectionState(ConnectionState.connecting);
       AppLogger.i('StreamingSTT: Connecting to ElevenLabs WebSocket...');
+
+      _currentToken = token;
+      _tokenExpiry = DateTime.now().add(Duration(seconds: expiresIn));
 
       // Connect to ElevenLabs WebSocket
       _channel = WebSocketChannel.connect(
@@ -36,27 +75,130 @@ class StreamingSTTService {
         'include_timestamps': false,
       }));
 
-      _isConnected = true;
+      _setConnectionState(ConnectionState.connected);
+      _reconnectAttempts = 0; // Reset on successful connection
       AppLogger.i('StreamingSTT: Connected successfully');
+
+      // Schedule token refresh
+      _scheduleTokenRefresh(onTokenRefreshNeeded);
 
       // Listen for messages from ElevenLabs
       _channel!.stream.listen(
         (message) => _handleMessage(message),
         onError: (error) {
           AppLogger.e('StreamingSTT: WebSocket error', error);
-          _isConnected = false;
+          _setConnectionState(ConnectionState.disconnected);
           _transcriptController.addError(error);
+
+          // Attempt reconnection
+          if (_reconnectAttempts < _maxReconnectAttempts) {
+            _attemptReconnect(token, modelId, expiresIn, onTokenRefreshNeeded);
+          } else {
+            _setConnectionState(ConnectionState.failed);
+          }
         },
         onDone: () {
           AppLogger.i('StreamingSTT: WebSocket connection closed');
-          _isConnected = false;
+          _setConnectionState(ConnectionState.disconnected);
+
+          // Attempt reconnection if not intentional disconnect
+          if (_connectionState != ConnectionState.failed &&
+              _reconnectAttempts < _maxReconnectAttempts) {
+            _attemptReconnect(token, modelId, expiresIn, onTokenRefreshNeeded);
+          }
         },
       );
     } catch (e) {
-      _isConnected = false;
+      _setConnectionState(ConnectionState.failed);
       AppLogger.e('StreamingSTT: Failed to connect', e);
       throw Exception('Failed to connect to streaming STT: $e');
     }
+  }
+
+  /// Set connection state and notify listeners
+  void _setConnectionState(ConnectionState state) {
+    _connectionState = state;
+    _connectionStateController.add(state);
+  }
+
+  /// Schedule token refresh before expiry
+  void _scheduleTokenRefresh(Function? onTokenRefreshNeeded) {
+    _tokenRefreshTimer?.cancel();
+
+    if (_tokenExpiry == null || onTokenRefreshNeeded == null) return;
+
+    final refreshTime = _tokenExpiry!.subtract(
+      const Duration(seconds: _tokenRefreshBufferSeconds),
+    );
+    final delay = refreshTime.difference(DateTime.now());
+
+    if (delay.isNegative) {
+      AppLogger.w('StreamingSTT: Token already near expiry');
+      return;
+    }
+
+    AppLogger.i(
+      'StreamingSTT: Scheduling token refresh in ${delay.inSeconds} seconds',
+    );
+
+    _tokenRefreshTimer = Timer(delay, () async {
+      AppLogger.i('StreamingSTT: Token refresh needed');
+      try {
+        await onTokenRefreshNeeded();
+      } catch (e) {
+        AppLogger.e('StreamingSTT: Token refresh failed', e);
+      }
+    });
+  }
+
+  /// Attempt to reconnect with exponential backoff
+  void _attemptReconnect(
+    String token,
+    String modelId,
+    int expiresIn,
+    Function? onTokenRefreshNeeded,
+  ) {
+    _reconnectAttempts++;
+    _setConnectionState(ConnectionState.reconnecting);
+
+    // Calculate backoff delay with exponential increase
+    final delayMs = (_baseReconnectDelayMs * (1 << (_reconnectAttempts - 1)))
+        .clamp(0, _maxReconnectDelayMs);
+
+    AppLogger.i(
+      'StreamingSTT: Reconnection attempt $_reconnectAttempts/$_maxReconnectAttempts '
+      'in ${delayMs}ms',
+    );
+
+    _reconnectTimer?.cancel();
+    _reconnectTimer = Timer(Duration(milliseconds: delayMs), () async {
+      try {
+        await connect(
+          token,
+          modelId: modelId,
+          expiresIn: expiresIn,
+          onTokenRefreshNeeded: onTokenRefreshNeeded,
+        );
+      } catch (e) {
+        AppLogger.e('StreamingSTT: Reconnection attempt failed', e);
+        if (_reconnectAttempts >= _maxReconnectAttempts) {
+          _setConnectionState(ConnectionState.failed);
+        }
+      }
+    });
+  }
+
+  /// Refresh token and reconnect
+  Future<void> refreshToken(String newToken, {int expiresIn = 900}) async {
+    AppLogger.i('StreamingSTT: Refreshing token');
+    _currentToken = newToken;
+    _tokenExpiry = DateTime.now().add(Duration(seconds: expiresIn));
+
+    // Close existing connection
+    _channel?.sink.close();
+
+    // Reconnect with new token
+    await connect(newToken, expiresIn: expiresIn);
   }
 
   /// Stream audio chunk to ElevenLabs
@@ -64,7 +206,7 @@ class StreamingSTTService {
   /// Audio should be PCM_16000 format (16-bit, 16kHz, mono)
   /// Chunks should be ~4-8KB for optimal latency
   void sendAudioChunk(Uint8List audioData) {
-    if (!_isConnected || _channel == null) {
+    if (_connectionState != ConnectionState.connected || _channel == null) {
       AppLogger.w('StreamingSTT: Cannot send audio - not connected');
       return;
     }
@@ -77,6 +219,60 @@ class StreamingSTTService {
     } catch (e) {
       AppLogger.e('StreamingSTT: Error sending audio chunk', e);
     }
+  }
+
+  /// Start streaming audio from a file source
+  ///
+  /// Reads file periodically and sends new chunks to ElevenLabs
+  /// Returns a Timer that can be cancelled
+  Timer? startFileStreaming({
+    required String filePath,
+    Duration chunkInterval = const Duration(milliseconds: 500),
+    int chunkSize = 8192, // 8KB chunks
+  }) {
+    AppLogger.i('StreamingSTT: Starting file streaming from $filePath');
+
+    int lastReadPosition = 0;
+
+    final streamTimer = Timer.periodic(chunkInterval, (timer) async {
+      try {
+        final file = File(filePath);
+        if (!await file.exists()) {
+          AppLogger.w('StreamingSTT: File not found, stopping stream');
+          timer.cancel();
+          return;
+        }
+
+        final fileLength = await file.length();
+        if (lastReadPosition >= fileLength) {
+          // No new data yet
+          return;
+        }
+
+        // Read new data since last position
+        final randomAccessFile = await file.open(mode: FileMode.read);
+        await randomAccessFile.setPosition(lastReadPosition);
+
+        final remainingBytes = fileLength - lastReadPosition;
+        final bytesToRead = remainingBytes > chunkSize ? chunkSize : remainingBytes;
+
+        final chunk = await randomAccessFile.read(bytesToRead);
+        await randomAccessFile.close();
+
+        if (chunk.isNotEmpty) {
+          sendAudioChunk(Uint8List.fromList(chunk));
+          lastReadPosition += chunk.length;
+          AppLogger.d(
+            'StreamingSTT: Sent chunk of ${chunk.length} bytes, '
+            'position: $lastReadPosition/$fileLength',
+          );
+        }
+      } catch (e) {
+        AppLogger.e('StreamingSTT: Error streaming file chunk', e);
+      }
+    });
+
+    return streamTimer;
   }
 
   /// Signal end of audio stream
@@ -101,9 +297,12 @@ class StreamingSTTService {
   /// Close connection and cleanup
   void dispose() {
     AppLogger.i('StreamingSTT: Disposing service');
-    _isConnected = false;
+    _setConnectionState(ConnectionState.disconnected);
+    _reconnectTimer?.cancel();
+    _tokenRefreshTimer?.cancel();
     _channel?.sink.close();
     _transcriptController.close();
+    _connectionStateController.close();
   }
 
   /// Handle incoming WebSocket messages
