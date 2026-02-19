@@ -71,8 +71,8 @@ class Settings(BaseSettings):
     tts_enabled: bool = True
     kokoro_voice: str = "af_heart"
     kokoro_sample_rate: int = 24000
-    stt_provider: str = "gemini"
-    tts_provider: str = "gemini"
+    stt_provider: str = "elevenlabs"
+    tts_provider: str = "elevenlabs"
 
     # JWT / Auth
     jwt_secret: str

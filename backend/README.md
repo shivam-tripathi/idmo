@@ -10,7 +10,9 @@ pip install -r requirements.txt
 
 # Set up environment
 cp .env.example .env
-# Add your ANTHROPIC_API_KEY to .env
+# Add required API keys to .env:
+# - ANTHROPIC_API_KEY (required for Claude)
+# - ELEVENLABS_API_KEY (required for audio - default STT/TTS provider)
 
 # Run server
 uvicorn app.main:app --reload

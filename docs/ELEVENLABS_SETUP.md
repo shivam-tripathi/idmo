@@ -24,8 +24,10 @@ Add to your `.env` file:
 ```bash
 # ElevenLabs Configuration
 ELEVENLABS_API_KEY=your_api_key_here
-STT_PROVIDER=elevenlabs
-TTS_PROVIDER=elevenlabs
+
+# Provider selection (elevenlabs is the default)
+STT_PROVIDER=elevenlabs  # Default: high-quality speech recognition
+TTS_PROVIDER=elevenlabs  # Default: high-quality voice synthesis
 
 # Speech-to-Text Configuration
 ELEVENLABS_STT_MODEL=scribe_v2              # Model to use
