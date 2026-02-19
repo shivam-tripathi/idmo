@@ -84,7 +84,7 @@ async def voice_turn(
     message_id = str(uuid.uuid4())
     character_id = session_doc.get("character_id") if session_doc else None
     await persistence.ensure_child(child_id)
-    await persistence.ensure_session(session_id, child_id, None)
+    await persistence.ensure_session(session_id, child_id, character_id)
 
     # Get transcript (either from audio or directly provided)
     final_transcript: str = ""
@@ -114,7 +114,13 @@ async def voice_turn(
             raise HTTPException(status_code=500, detail="Failed to process audio")
 
     if not final_transcript:
-        raise HTTPException(status_code=422, detail="No speech detected in audio")
+        # Tailor error message based on mode
+        if transcript is not None:
+            # Streaming mode: transcript was provided but empty
+            raise HTTPException(status_code=422, detail="Empty transcript provided")
+        else:
+            # Batch mode: audio was provided but no speech detected
+            raise HTTPException(status_code=422, detail="No speech detected in audio")
 
     await persistence.create_turn(
         session_id=session_id,
