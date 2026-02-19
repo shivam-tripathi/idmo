@@ -10,6 +10,7 @@ from app.services.openai_audio_service import (
     OpenAISpeechToTextService,
     OpenAITextToSpeechService,
 )
+from app.services.elevenlabs_audio_service import ElevenLabsSpeechToTextService
 from app.services.tts_service import KokoroTTSService
 
 
@@ -51,13 +52,27 @@ class OpenAISpeechToTextAdapter:
         )
 
 
-@lru_cache(maxsize=2)
+class ElevenLabsSpeechToTextAdapter:
+    def __init__(self, service: ElevenLabsSpeechToTextService):
+        self.service = service
+
+    def transcribe(self, audio_bytes: bytes, mime_type: str, filename: str | None = None) -> str:
+        return self.service.transcribe(
+            audio_bytes,
+            mime_type=mime_type,
+            filename=filename,
+        )
+
+
+@lru_cache(maxsize=3)
 def _build_stt_service(provider: str) -> SpeechToTextService:
     settings = get_settings()
     if provider == "gemini":
         return GeminiSpeechToTextAdapter(GeminiAudioService(settings))
     if provider == "openai":
         return OpenAISpeechToTextAdapter(OpenAISpeechToTextService(settings))
+    if provider == "elevenlabs":
+        return ElevenLabsSpeechToTextAdapter(ElevenLabsSpeechToTextService(settings))
     raise RuntimeError(f"Unsupported STT provider: {provider}")
 
 

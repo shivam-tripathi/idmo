@@ -37,6 +37,13 @@ class Settings(BaseSettings):
     openai_tts_format: str = "wav"
     openai_tts_sample_rate: int = 24000
 
+    # ElevenLabs API Configuration (for speech-to-text)
+    elevenlabs_api_key: Optional[str] = None
+    elevenlabs_stt_model: str = "scribe_v2"  # ElevenLabs Scribe model
+    elevenlabs_language_code: str = "eng"  # Language code (eng, spa, fra, etc.)
+    elevenlabs_tag_audio_events: bool = False  # Tag laughter, applause, etc.
+    elevenlabs_diarize: bool = False  # Annotate who is speaking
+
     # API Configuration
     api_host: str = "0.0.0.0"
     api_port: int = 8000
