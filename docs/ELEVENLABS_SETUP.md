@@ -36,11 +36,14 @@ ELEVENLABS_DIARIZE=false                     # Annotate who is speaking
 # Text-to-Speech Configuration
 ELEVENLABS_TTS_MODEL=eleven_turbo_v2_5      # Low latency model
 ELEVENLABS_TTS_VOICE_ID=pNInz6obpgDQGcFmaJgB  # Adam voice (default)
-ELEVENLABS_TTS_OUTPUT_FORMAT=mp3_22050_32   # Output format: mp3_22050_32, mp3_44100_128, etc.
+ELEVENLABS_TTS_OUTPUT_FORMAT=pcm_24000      # Output format: pcm_24000 (recommended), pcm_16000, etc.
 ELEVENLABS_TTS_STABILITY=0.5                 # Voice consistency (0.0-1.0)
 ELEVENLABS_TTS_SIMILARITY_BOOST=0.75         # Voice distinctiveness (0.0-1.0)
 ELEVENLABS_TTS_STYLE=0.0                     # Speaking style intensity (0.0-1.0)
 ELEVENLABS_TTS_USE_SPEAKER_BOOST=true       # Enhanced voice clarity
+
+# Streaming STT (optional, for real-time transcription)
+ELEVENLABS_ENABLE_STREAMING_STT=false       # Enable client-side streaming STT
 ```
 
 ### 4. Start Server
@@ -148,15 +151,76 @@ Browse all voices at [ElevenLabs Voice Library](https://elevenlabs.io/voice-libr
 Choose quality vs file size:
 
 ```bash
-# High quality (recommended for production)
-ELEVENLABS_TTS_OUTPUT_FORMAT=mp3_44100_128
+# PCM formats (recommended - wrapped in WAV for consistent playback)
+ELEVENLABS_TTS_OUTPUT_FORMAT=pcm_24000      # Default: high quality
+ELEVENLABS_TTS_OUTPUT_FORMAT=pcm_16000      # Lower quality, smaller size
 
-# Medium quality (default, good balance)
-ELEVENLABS_TTS_OUTPUT_FORMAT=mp3_22050_32
-
-# Lower bitrate (smaller files)
-ELEVENLABS_TTS_OUTPUT_FORMAT=mp3_22050_24
+# MP3 formats (if you prefer compressed audio)
+ELEVENLABS_TTS_OUTPUT_FORMAT=mp3_44100_128  # High quality
+ELEVENLABS_TTS_OUTPUT_FORMAT=mp3_22050_32   # Medium quality
 ```
+
+**Note:** PCM formats are automatically wrapped in WAV containers for client playback compatibility.
+
+## Real-Time Streaming STT (Optional)
+
+For ultra-low latency transcription with live feedback as users speak.
+
+### When to Use Streaming
+
+Use streaming STT if:
+- ✅ Voice is a primary interaction mode
+- ✅ Users send long messages (>5-10 seconds)
+- ✅ You want progressive transcription (text appears as user speaks)
+- ✅ Sub-second latency is critical
+
+Stick with batch mode if:
+- Most messages are short (<5 seconds)
+- Current latency is acceptable
+- Simpler implementation is preferred
+
+### Enable Streaming
+
+```bash
+# 1. Enable streaming in backend
+ELEVENLABS_ENABLE_STREAMING_STT=true
+STT_PROVIDER=elevenlabs
+
+# 2. Ensure API key is set
+ELEVENLABS_API_KEY=your_api_key_here
+```
+
+### Usage Flow
+
+**Backend generates secure token:**
+
+```bash
+GET /api/v1/voice/streaming-stt-token
+Authorization: Bearer <your_jwt>
+
+Response:
+{
+  "token": "single-use-token-here",
+  "expires_in": 900,
+  "model": "scribe_v2_realtime"
+}
+```
+
+**Flutter client:**
+1. Request token from backend
+2. Connect WebSocket directly to ElevenLabs using token
+3. Stream audio chunks (PCM_16000, 16kHz, base64-encoded)
+4. Receive partial transcripts in real-time
+5. Display progressive text as user speaks
+
+**Security:** API keys never exposed to client. Tokens expire after 15 minutes.
+
+### Latency Comparison
+
+| Mode | First Word | Total Time | UX |
+|------|-----------|------------|-----|
+| **Batch** (current) | 3-7 seconds | 3-7 seconds | Wait for full result |
+| **Streaming** | ~300-500ms | Progressive | Text appears live |
 
 ## Switching Providers
 
@@ -240,9 +304,11 @@ Check:
 
 Check:
 1. Voice ID is valid (test at [ElevenLabs Voice Library](https://elevenlabs.io/voice-library))
-2. Output format is supported (mp3_22050_32, mp3_44100_128, etc.)
+2. Output format is valid (pcm_24000, pcm_16000, mp3_22050_32, etc.)
 3. Text is not empty or too short
 4. Voice settings are within valid ranges (0.0-1.0)
+
+**Common issue:** If you changed `ELEVENLABS_TTS_OUTPUT_FORMAT` to MP3, the client expects WAV by default. Use PCM formats (recommended) or update client to handle MP3.
 
 ### Poor TTS quality
 
@@ -259,13 +325,16 @@ Try adjusting voice settings:
 | Feature | Gemini | OpenAI Whisper | ElevenLabs |
 |---------|--------|----------------|------------|
 | Quality | Good | Excellent | Excellent |
-| Speed | Fast | Fast | Fast |
+| Speed (Batch) | Fast | Fast | Fast |
+| Speed (Streaming) | ❌ | ❌ | ✅ Ultra-low latency |
 | Diarization | ❌ | ❌ | ✅ |
 | Event Tagging | ❌ | ❌ | ✅ |
 | Multi-language | ✅ | ✅ | ✅ |
+| Progressive Results | ❌ | ❌ | ✅ (streaming mode) |
 | Cost | Free tier | Paid | Paid |
 
 Choose ElevenLabs STT if you need:
+- Real-time streaming with progressive transcription
 - Speaker identification (multiple people talking)
 - Audio event detection (laughter, applause, etc.)
 - Very high accuracy for production use

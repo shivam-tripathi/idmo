@@ -49,11 +49,14 @@ class Settings(BaseSettings):
     # Text-to-Speech settings
     elevenlabs_tts_model: str = "eleven_turbo_v2_5"  # Low latency model
     elevenlabs_tts_voice_id: str = "pNInz6obpgDQGcFmaJgB"  # Adam voice
-    elevenlabs_tts_output_format: str = "mp3_22050_32"  # Output format
+    elevenlabs_tts_output_format: str = "pcm_24000"  # Output format (PCM for WAV wrapping)
     elevenlabs_tts_stability: float = 0.5  # Voice consistency (0.0-1.0)
     elevenlabs_tts_similarity_boost: float = 0.75  # Voice distinctiveness (0.0-1.0)
     elevenlabs_tts_style: float = 0.0  # Speaking style intensity (0.0-1.0)
     elevenlabs_tts_use_speaker_boost: bool = True  # Enhanced voice clarity
+
+    # Streaming STT settings (client-side streaming)
+    elevenlabs_enable_streaming_stt: bool = False  # Enable client-side streaming STT
 
     # API Configuration
     api_host: str = "0.0.0.0"

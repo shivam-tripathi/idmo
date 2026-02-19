@@ -1,4 +1,6 @@
 """ElevenLabs Speech-to-Text and Text-to-Speech service implementation."""
+import io
+import wave
 from io import BytesIO
 from typing import Optional, Tuple
 from elevenlabs.client import ElevenLabs
@@ -187,14 +189,21 @@ class ElevenLabsTextToSpeechService:
                 logger.warning("ElevenLabs returned empty audio")
                 raise RuntimeError("ElevenLabs TTS returned empty audio")
 
-            # Extract sample rate from output format (e.g., "mp3_22050_32")
-            # Format: {codec}_{sample_rate}_{bitrate}
-            parts = self.output_format.split("_")
-            sample_rate = int(parts[1]) if len(parts) >= 2 else 22050
+            # Extract sample rate from output format
+            # Formats: "pcm_24000", "mp3_22050_32", etc.
+            sample_rate = self._parse_sample_rate(self.output_format)
+
+            # Wrap PCM in WAV format (like Gemini does) for consistent client playback
+            is_pcm = self.output_format.startswith("pcm_")
+            if is_pcm:
+                logger.info(
+                    f"Wrapping PCM audio in WAV format: {len(audio_bytes)} bytes at {sample_rate}Hz"
+                )
+                audio_bytes = self._wrap_pcm_as_wav(audio_bytes, sample_rate)
 
             logger.info(
                 f"ElevenLabs TTS successful: {len(audio_bytes)} bytes, "
-                f"sample_rate={sample_rate}Hz"
+                f"sample_rate={sample_rate}Hz, format={self.output_format}"
             )
 
             return audio_bytes, sample_rate
@@ -202,3 +211,72 @@ class ElevenLabsTextToSpeechService:
         except Exception as e:
             logger.error(f"ElevenLabs TTS error: {str(e)}")
             raise RuntimeError(f"ElevenLabs TTS failed: {str(e)}") from e
+
+    def _parse_sample_rate(self, output_format: str) -> int:
+        """Parse sample rate from output format string.
+
+        Handles formats like: pcm_24000, mp3_22050_32, pcm_16000, etc.
+
+        Args:
+            output_format: Format string from config
+
+        Returns:
+            Sample rate in Hz
+
+        Raises:
+            ValueError: If format is invalid
+        """
+        # Common format mapping as fallback
+        format_to_rate = {
+            "pcm_16000": 16000,
+            "pcm_22050": 22050,
+            "pcm_24000": 24000,
+            "pcm_44100": 44100,
+            "mp3_22050_32": 22050,
+            "mp3_44100_128": 44100,
+        }
+
+        # Try direct mapping first
+        if output_format in format_to_rate:
+            return format_to_rate[output_format]
+
+        # Try parsing from format string: {codec}_{sample_rate}[_{bitrate}]
+        parts = output_format.split("_")
+        if len(parts) >= 2:
+            try:
+                return int(parts[1])
+            except (ValueError, IndexError):
+                pass
+
+        # Fallback to common default
+        logger.warning(
+            f"Could not parse sample rate from format '{output_format}', "
+            f"defaulting to 24000Hz"
+        )
+        return 24000
+
+    def _wrap_pcm_as_wav(self, pcm_data: bytes, sample_rate: int) -> bytes:
+        """Wrap raw PCM audio in WAV format.
+
+        Similar to Gemini's wrapping logic. ElevenLabs PCM is 16-bit mono.
+
+        Args:
+            pcm_data: Raw PCM audio bytes
+            sample_rate: Sample rate in Hz
+
+        Returns:
+            WAV-formatted audio bytes
+        """
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as wav_file:
+            wav_file.setnchannels(1)  # Mono
+            wav_file.setsampwidth(2)  # 16-bit
+            wav_file.setframerate(sample_rate)
+            wav_file.writeframes(pcm_data)
+
+        wav_bytes = buffer.getvalue()
+        logger.debug(
+            f"Wrapped PCM as WAV: {len(pcm_data)} bytes PCM → "
+            f"{len(wav_bytes)} bytes WAV"
+        )
+        return wav_bytes

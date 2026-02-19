@@ -129,3 +129,62 @@ async def voice_turn(
         "sample_rate": sample_rate,
         "tts_error": tts_error,
     }
+
+
+@router.get("/streaming-stt-token")
+async def get_streaming_stt_token(
+    parent: dict = Depends(get_current_parent),
+) -> dict:
+    """Generate single-use token for client-side streaming STT.
+
+    Returns a temporary token that expires in 15 minutes for secure
+    client-side streaming to ElevenLabs WebSocket API.
+
+    Only available when:
+    - STT_PROVIDER=elevenlabs
+    - ELEVENLABS_ENABLE_STREAMING_STT=true
+    """
+    settings = get_settings()
+
+    # Check if streaming is enabled and ElevenLabs is configured
+    if not settings.elevenlabs_enable_streaming_stt:
+        raise HTTPException(
+            status_code=400,
+            detail="Streaming STT is not enabled. Set ELEVENLABS_ENABLE_STREAMING_STT=true",
+        )
+
+    if settings.stt_provider != "elevenlabs":
+        raise HTTPException(
+            status_code=400,
+            detail=f"Streaming STT requires STT_PROVIDER=elevenlabs, got {settings.stt_provider}",
+        )
+
+    if not settings.elevenlabs_api_key:
+        raise HTTPException(
+            status_code=500,
+            detail="ElevenLabs API key not configured",
+        )
+
+    try:
+        from elevenlabs.client import ElevenLabs
+
+        client = ElevenLabs(api_key=settings.elevenlabs_api_key)
+
+        # Generate single-use token for realtime transcription
+        # Token automatically expires after 15 minutes
+        token_response = client.tokens.singleUse.create("realtime_scribe")
+
+        logger.info(f"Generated streaming STT token for parent {parent.get('id')}")
+
+        return {
+            "token": token_response,
+            "expires_in": 900,  # 15 minutes in seconds
+            "model": "scribe_v2_realtime",
+        }
+
+    except Exception as e:
+        logger.exception("Failed to generate streaming STT token")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to generate token: {str(e)}",
+        )
