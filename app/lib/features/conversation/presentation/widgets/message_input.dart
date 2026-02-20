@@ -43,6 +43,7 @@ class _MessageInputState extends State<MessageInput> {
   VoiceConfig? _voiceConfig;
   StreamingSTTService? _streamingSTT;
   Timer? _fileStreamingTimer;
+  StreamSubscription? _connectionStateSubscription; // Fix #4: Track subscription
   String _liveTranscript = '';
   String _connectionStatus = '';
   bool _isLoadingConfig = false;
@@ -64,6 +65,7 @@ class _MessageInputState extends State<MessageInput> {
   void dispose() {
     _amplitudeSubscription?.cancel();
     _transcriptSubscription?.cancel();
+    _connectionStateSubscription?.cancel(); // Fix #4: Cancel connection state subscription
     _fileStreamingTimer?.cancel();
     _streamingSTT?.dispose();
     _controller.dispose();
@@ -208,7 +210,7 @@ class _MessageInputState extends State<MessageInput> {
       setState(() => _isRecording = true);
       _startRecordingTimer();
 
-      // Voice activity detection via amplitude stream
+      // Voice activity detection via amplitude stream (batch mode)
       _silenceDetector.reset();
       _amplitudeSubscription?.cancel();
       _amplitudeSubscription = _recorder
@@ -242,8 +244,9 @@ class _MessageInputState extends State<MessageInput> {
       // Initialize streaming service with enhanced features
       _streamingSTT = StreamingSTTService();
 
-      // Listen for connection state changes
-      _streamingSTT!.connectionStateStream.listen((connectionState) {
+      // Listen for connection state changes (Fix #4: Store subscription)
+      _connectionStateSubscription?.cancel();
+      _connectionStateSubscription = _streamingSTT!.connectionStateStream.listen((connectionState) {
         if (!mounted) return;
 
         setState(() {
@@ -334,6 +337,19 @@ class _MessageInputState extends State<MessageInput> {
       setState(() => _isRecording = true);
       _startRecordingTimer();
 
+      // Fix #3: Enable voice activity detection in streaming mode too
+      _silenceDetector.reset();
+      _amplitudeSubscription?.cancel();
+      _amplitudeSubscription = _recorder
+          .onAmplitudeChanged(
+              const Duration(milliseconds: _amplitudeIntervalMs))
+          .listen((amp) {
+        if (!mounted) return;
+        _silenceDetector.update(amp.current,
+            sampleIntervalMs: _amplitudeIntervalMs);
+        // Don't auto-stop in streaming mode, just detect speech
+      });
+
       // Start real-time audio streaming
       // Wait a bit for file to be created
       await Future.delayed(const Duration(milliseconds: 500));
@@ -357,6 +373,8 @@ class _MessageInputState extends State<MessageInput> {
   void _cleanupStreaming() {
     _fileStreamingTimer?.cancel();
     _fileStreamingTimer = null;
+    _connectionStateSubscription?.cancel(); // Fix #4: Cancel subscription
+    _connectionStateSubscription = null;
     _streamingSTT?.dispose();
     _streamingSTT = null;
   }
@@ -498,7 +516,14 @@ class _MessageInputState extends State<MessageInput> {
       setState(() => _isRecording = false);
 
       if (path != null && _currentRecordingPath.isNotEmpty) {
-        // Discard recording if no meaningful speech was detected
+        // Fix #1: Only send batch voice message if NOT using streaming
+        if (_streamingSTT != null) {
+          AppLogger.i('MessageInput: Streaming mode, waiting for final transcript');
+          // Transcript will be handled by _sendTranscriptToBackend when it arrives
+          return;
+        }
+
+        // Discard recording if no meaningful speech was detected (batch mode only)
         if (!_silenceDetector.speechDetected) {
           AppLogger.i(
               'MessageInput: No speech detected, discarding recording');
@@ -514,7 +539,7 @@ class _MessageInputState extends State<MessageInput> {
           return;
         }
 
-        AppLogger.i('MessageInput: Stopped recording, sending voice message');
+        AppLogger.i('MessageInput: Stopped recording, sending voice message (batch mode)');
         await _sendVoiceMessage(context, sessionId, _currentRecordingPath);
       } else {
         AppLogger.w('MessageInput: Recording stopped but no file path');

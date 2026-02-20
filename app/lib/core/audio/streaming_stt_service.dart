@@ -27,6 +27,8 @@ class StreamingSTTService {
   ConnectionState _connectionState = ConnectionState.disconnected;
   DateTime? _tokenExpiry;
   String? _currentToken;
+  String _modelId = 'scribe_v2_realtime'; // Fix #5: Store model ID for reconnection
+  Function? _onTokenRefreshNeeded; // Fix #5: Store callback for token refresh chain
   int _reconnectAttempts = 0;
   Timer? _reconnectTimer;
   Timer? _tokenRefreshTimer;
@@ -62,6 +64,8 @@ class StreamingSTTService {
 
       _currentToken = token;
       _tokenExpiry = DateTime.now().add(Duration(seconds: expiresIn));
+      _modelId = modelId; // Fix #5: Store for reconnection
+      _onTokenRefreshNeeded = onTokenRefreshNeeded; // Fix #5: Store callback
 
       // Connect to ElevenLabs WebSocket
       _channel = WebSocketChannel.connect(
@@ -197,8 +201,13 @@ class StreamingSTTService {
     // Close existing connection
     _channel?.sink.close();
 
-    // Reconnect with new token
-    await connect(newToken, expiresIn: expiresIn);
+    // Fix #5: Reconnect with new token and preserved callback
+    await connect(
+      newToken,
+      modelId: _modelId,
+      expiresIn: expiresIn,
+      onTokenRefreshNeeded: _onTokenRefreshNeeded,
+    );
   }
 
   /// Stream audio chunk to ElevenLabs
@@ -232,7 +241,8 @@ class StreamingSTTService {
   }) {
     AppLogger.i('StreamingSTT: Starting file streaming from $filePath');
 
-    int lastReadPosition = 0;
+    // Fix #2: Skip WAV header (44 bytes) since ElevenLabs expects raw PCM
+    int lastReadPosition = 44;
 
     final streamTimer = Timer.periodic(chunkInterval, (timer) async {
       try {
@@ -279,7 +289,7 @@ class StreamingSTTService {
   ///
   /// Call this when recording is complete to get final transcript
   void commit() {
-    if (!_isConnected || _channel == null) {
+    if (!isConnected || _channel == null) {
       AppLogger.w('StreamingSTT: Cannot commit - not connected');
       return;
     }
