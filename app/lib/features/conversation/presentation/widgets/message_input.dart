@@ -466,7 +466,8 @@ class _MessageInputState extends State<MessageInput> {
         },
       );
 
-      // Cleanup streaming service
+      // Cleanup streaming service and temp file (Bug #1 fix)
+      _deleteRecordingFile();
       _cleanupStreaming();
       setState(() {
         _liveTranscript = '';
@@ -474,6 +475,8 @@ class _MessageInputState extends State<MessageInput> {
       });
     } catch (e) {
       AppLogger.e('MessageInput: Error sending transcript', e);
+      // Cleanup temp file even on error (Bug #1 fix)
+      _deleteRecordingFile();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error sending message: $e')),
@@ -526,19 +529,30 @@ class _MessageInputState extends State<MessageInput> {
 
         // Start fallback timer in case final transcript never arrives
         _streamingFallbackTimer?.cancel();
-        _streamingFallbackTimer = Timer(const Duration(seconds: 10), () {
+        _streamingFallbackTimer = Timer(const Duration(seconds: 10), () async {
           if (!mounted) return;
 
-          AppLogger.w('MessageInput: Streaming timeout - no final transcript received');
+          AppLogger.w('MessageInput: Streaming timeout - falling back to batch mode');
           _cleanupStreaming();
 
-          // Show error to user
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Streaming transcription timed out. Please try again.'),
-              duration: Duration(seconds: 3),
-            ),
-          );
+          // Bug #2 fix: Graceful fallback to batch mode instead of just showing error
+          if (_currentRecordingPath.isNotEmpty) {
+            AppLogger.i('MessageInput: Retrying with batch transcription');
+
+            // Show fallback message to user
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Streaming failed, retrying with batch mode...'),
+                duration: Duration(seconds: 2),
+              ),
+            );
+
+            // Send via batch mode as fallback
+            final state = context.read<ConversationBloc>().state;
+            if (state.sessionId != null) {
+              await _sendVoiceMessage(context, state.sessionId!, _currentRecordingPath);
+            }
+          }
 
           // Clean up state
           setState(() {
