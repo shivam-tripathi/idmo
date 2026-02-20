@@ -28,8 +28,12 @@ mixin _$ConversationState {
     required TResult Function(String sessionId, String childId,
             List<Message> messages, String streamingText, double? energyLevel)
         streaming,
-    required TResult Function(String sessionId, String childId,
-            List<Message> messages, AgentResponse? lastResponse)
+    required TResult Function(
+            String sessionId,
+            String childId,
+            List<Message> messages,
+            AgentResponse? lastResponse,
+            String? sourceMessageId)
         messageSuccess,
     required TResult Function(
             String sessionId, String childId, List<Message> messages)
@@ -52,7 +56,7 @@ mixin _$ConversationState {
             String streamingText, double? energyLevel)?
         streaming,
     TResult? Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult? Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -74,7 +78,7 @@ mixin _$ConversationState {
             String streamingText, double? energyLevel)?
         streaming,
     TResult Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -192,8 +196,12 @@ class _$InitialImpl implements _Initial {
     required TResult Function(String sessionId, String childId,
             List<Message> messages, String streamingText, double? energyLevel)
         streaming,
-    required TResult Function(String sessionId, String childId,
-            List<Message> messages, AgentResponse? lastResponse)
+    required TResult Function(
+            String sessionId,
+            String childId,
+            List<Message> messages,
+            AgentResponse? lastResponse,
+            String? sourceMessageId)
         messageSuccess,
     required TResult Function(
             String sessionId, String childId, List<Message> messages)
@@ -219,7 +227,7 @@ class _$InitialImpl implements _Initial {
             String streamingText, double? energyLevel)?
         streaming,
     TResult? Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult? Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -244,7 +252,7 @@ class _$InitialImpl implements _Initial {
             String streamingText, double? energyLevel)?
         streaming,
     TResult Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -364,8 +372,12 @@ class _$CreatingSessionImpl implements _CreatingSession {
     required TResult Function(String sessionId, String childId,
             List<Message> messages, String streamingText, double? energyLevel)
         streaming,
-    required TResult Function(String sessionId, String childId,
-            List<Message> messages, AgentResponse? lastResponse)
+    required TResult Function(
+            String sessionId,
+            String childId,
+            List<Message> messages,
+            AgentResponse? lastResponse,
+            String? sourceMessageId)
         messageSuccess,
     required TResult Function(
             String sessionId, String childId, List<Message> messages)
@@ -391,7 +403,7 @@ class _$CreatingSessionImpl implements _CreatingSession {
             String streamingText, double? energyLevel)?
         streaming,
     TResult? Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult? Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -416,7 +428,7 @@ class _$CreatingSessionImpl implements _CreatingSession {
             String streamingText, double? energyLevel)?
         streaming,
     TResult Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -571,8 +583,12 @@ class _$SessionReadyImpl implements _SessionReady {
     required TResult Function(String sessionId, String childId,
             List<Message> messages, String streamingText, double? energyLevel)
         streaming,
-    required TResult Function(String sessionId, String childId,
-            List<Message> messages, AgentResponse? lastResponse)
+    required TResult Function(
+            String sessionId,
+            String childId,
+            List<Message> messages,
+            AgentResponse? lastResponse,
+            String? sourceMessageId)
         messageSuccess,
     required TResult Function(
             String sessionId, String childId, List<Message> messages)
@@ -598,7 +614,7 @@ class _$SessionReadyImpl implements _SessionReady {
             String streamingText, double? energyLevel)?
         streaming,
     TResult? Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult? Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -623,7 +639,7 @@ class _$SessionReadyImpl implements _SessionReady {
             String streamingText, double? energyLevel)?
         streaming,
     TResult Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -787,8 +803,12 @@ class _$LoadingHistoryImpl implements _LoadingHistory {
     required TResult Function(String sessionId, String childId,
             List<Message> messages, String streamingText, double? energyLevel)
         streaming,
-    required TResult Function(String sessionId, String childId,
-            List<Message> messages, AgentResponse? lastResponse)
+    required TResult Function(
+            String sessionId,
+            String childId,
+            List<Message> messages,
+            AgentResponse? lastResponse,
+            String? sourceMessageId)
         messageSuccess,
     required TResult Function(
             String sessionId, String childId, List<Message> messages)
@@ -814,7 +834,7 @@ class _$LoadingHistoryImpl implements _LoadingHistory {
             String streamingText, double? energyLevel)?
         streaming,
     TResult? Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult? Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -839,7 +859,7 @@ class _$LoadingHistoryImpl implements _LoadingHistory {
             String streamingText, double? energyLevel)?
         streaming,
     TResult Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -1036,8 +1056,12 @@ class _$SendingMessageImpl implements _SendingMessage {
     required TResult Function(String sessionId, String childId,
             List<Message> messages, String streamingText, double? energyLevel)
         streaming,
-    required TResult Function(String sessionId, String childId,
-            List<Message> messages, AgentResponse? lastResponse)
+    required TResult Function(
+            String sessionId,
+            String childId,
+            List<Message> messages,
+            AgentResponse? lastResponse,
+            String? sourceMessageId)
         messageSuccess,
     required TResult Function(
             String sessionId, String childId, List<Message> messages)
@@ -1063,7 +1087,7 @@ class _$SendingMessageImpl implements _SendingMessage {
             String streamingText, double? energyLevel)?
         streaming,
     TResult? Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult? Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -1088,7 +1112,7 @@ class _$SendingMessageImpl implements _SendingMessage {
             String streamingText, double? energyLevel)?
         streaming,
     TResult Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -1304,8 +1328,12 @@ class _$StreamingImpl implements _Streaming {
     required TResult Function(String sessionId, String childId,
             List<Message> messages, String streamingText, double? energyLevel)
         streaming,
-    required TResult Function(String sessionId, String childId,
-            List<Message> messages, AgentResponse? lastResponse)
+    required TResult Function(
+            String sessionId,
+            String childId,
+            List<Message> messages,
+            AgentResponse? lastResponse,
+            String? sourceMessageId)
         messageSuccess,
     required TResult Function(
             String sessionId, String childId, List<Message> messages)
@@ -1331,7 +1359,7 @@ class _$StreamingImpl implements _Streaming {
             String streamingText, double? energyLevel)?
         streaming,
     TResult? Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult? Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -1357,7 +1385,7 @@ class _$StreamingImpl implements _Streaming {
             String streamingText, double? energyLevel)?
         streaming,
     TResult Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -1454,7 +1482,8 @@ abstract class _$$MessageSuccessImplCopyWith<$Res> {
       {String sessionId,
       String childId,
       List<Message> messages,
-      AgentResponse? lastResponse});
+      AgentResponse? lastResponse,
+      String? sourceMessageId});
 }
 
 /// @nodoc
@@ -1472,6 +1501,7 @@ class __$$MessageSuccessImplCopyWithImpl<$Res>
     Object? childId = null,
     Object? messages = null,
     Object? lastResponse = freezed,
+    Object? sourceMessageId = freezed,
   }) {
     return _then(_$MessageSuccessImpl(
       sessionId: null == sessionId
@@ -1490,6 +1520,10 @@ class __$$MessageSuccessImplCopyWithImpl<$Res>
           ? _value.lastResponse
           : lastResponse // ignore: cast_nullable_to_non_nullable
               as AgentResponse?,
+      sourceMessageId: freezed == sourceMessageId
+          ? _value.sourceMessageId
+          : sourceMessageId // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -1501,7 +1535,8 @@ class _$MessageSuccessImpl implements _MessageSuccess {
       {required this.sessionId,
       required this.childId,
       required final List<Message> messages,
-      required this.lastResponse})
+      required this.lastResponse,
+      this.sourceMessageId})
       : _messages = messages;
 
   @override
@@ -1518,10 +1553,12 @@ class _$MessageSuccessImpl implements _MessageSuccess {
 
   @override
   final AgentResponse? lastResponse;
+  @override
+  final String? sourceMessageId;
 
   @override
   String toString() {
-    return 'ConversationState.messageSuccess(sessionId: $sessionId, childId: $childId, messages: $messages, lastResponse: $lastResponse)';
+    return 'ConversationState.messageSuccess(sessionId: $sessionId, childId: $childId, messages: $messages, lastResponse: $lastResponse, sourceMessageId: $sourceMessageId)';
   }
 
   @override
@@ -1534,12 +1571,19 @@ class _$MessageSuccessImpl implements _MessageSuccess {
             (identical(other.childId, childId) || other.childId == childId) &&
             const DeepCollectionEquality().equals(other._messages, _messages) &&
             (identical(other.lastResponse, lastResponse) ||
-                other.lastResponse == lastResponse));
+                other.lastResponse == lastResponse) &&
+            (identical(other.sourceMessageId, sourceMessageId) ||
+                other.sourceMessageId == sourceMessageId));
   }
 
   @override
-  int get hashCode => Object.hash(runtimeType, sessionId, childId,
-      const DeepCollectionEquality().hash(_messages), lastResponse);
+  int get hashCode => Object.hash(
+      runtimeType,
+      sessionId,
+      childId,
+      const DeepCollectionEquality().hash(_messages),
+      lastResponse,
+      sourceMessageId);
 
   @JsonKey(ignore: true)
   @override
@@ -1561,8 +1605,12 @@ class _$MessageSuccessImpl implements _MessageSuccess {
     required TResult Function(String sessionId, String childId,
             List<Message> messages, String streamingText, double? energyLevel)
         streaming,
-    required TResult Function(String sessionId, String childId,
-            List<Message> messages, AgentResponse? lastResponse)
+    required TResult Function(
+            String sessionId,
+            String childId,
+            List<Message> messages,
+            AgentResponse? lastResponse,
+            String? sourceMessageId)
         messageSuccess,
     required TResult Function(
             String sessionId, String childId, List<Message> messages)
@@ -1571,7 +1619,8 @@ class _$MessageSuccessImpl implements _MessageSuccess {
             String? childId, List<Message>? messages)
         error,
   }) {
-    return messageSuccess(sessionId, childId, messages, lastResponse);
+    return messageSuccess(
+        sessionId, childId, messages, lastResponse, sourceMessageId);
   }
 
   @override
@@ -1588,7 +1637,7 @@ class _$MessageSuccessImpl implements _MessageSuccess {
             String streamingText, double? energyLevel)?
         streaming,
     TResult? Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult? Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -1596,7 +1645,8 @@ class _$MessageSuccessImpl implements _MessageSuccess {
             List<Message>? messages)?
         error,
   }) {
-    return messageSuccess?.call(sessionId, childId, messages, lastResponse);
+    return messageSuccess?.call(
+        sessionId, childId, messages, lastResponse, sourceMessageId);
   }
 
   @override
@@ -1613,7 +1663,7 @@ class _$MessageSuccessImpl implements _MessageSuccess {
             String streamingText, double? energyLevel)?
         streaming,
     TResult Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -1623,7 +1673,8 @@ class _$MessageSuccessImpl implements _MessageSuccess {
     required TResult orElse(),
   }) {
     if (messageSuccess != null) {
-      return messageSuccess(sessionId, childId, messages, lastResponse);
+      return messageSuccess(
+          sessionId, childId, messages, lastResponse, sourceMessageId);
     }
     return orElse();
   }
@@ -1686,12 +1737,14 @@ abstract class _MessageSuccess implements ConversationState {
       {required final String sessionId,
       required final String childId,
       required final List<Message> messages,
-      required final AgentResponse? lastResponse}) = _$MessageSuccessImpl;
+      required final AgentResponse? lastResponse,
+      final String? sourceMessageId}) = _$MessageSuccessImpl;
 
   String get sessionId;
   String get childId;
   List<Message> get messages;
   AgentResponse? get lastResponse;
+  String? get sourceMessageId;
   @JsonKey(ignore: true)
   _$$MessageSuccessImplCopyWith<_$MessageSuccessImpl> get copyWith =>
       throw _privateConstructorUsedError;
@@ -1798,8 +1851,12 @@ class _$HistoryLoadedImpl implements _HistoryLoaded {
     required TResult Function(String sessionId, String childId,
             List<Message> messages, String streamingText, double? energyLevel)
         streaming,
-    required TResult Function(String sessionId, String childId,
-            List<Message> messages, AgentResponse? lastResponse)
+    required TResult Function(
+            String sessionId,
+            String childId,
+            List<Message> messages,
+            AgentResponse? lastResponse,
+            String? sourceMessageId)
         messageSuccess,
     required TResult Function(
             String sessionId, String childId, List<Message> messages)
@@ -1825,7 +1882,7 @@ class _$HistoryLoadedImpl implements _HistoryLoaded {
             String streamingText, double? energyLevel)?
         streaming,
     TResult? Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult? Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -1850,7 +1907,7 @@ class _$HistoryLoadedImpl implements _HistoryLoaded {
             String streamingText, double? energyLevel)?
         streaming,
     TResult Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -2048,8 +2105,12 @@ class _$ErrorImpl implements _Error {
     required TResult Function(String sessionId, String childId,
             List<Message> messages, String streamingText, double? energyLevel)
         streaming,
-    required TResult Function(String sessionId, String childId,
-            List<Message> messages, AgentResponse? lastResponse)
+    required TResult Function(
+            String sessionId,
+            String childId,
+            List<Message> messages,
+            AgentResponse? lastResponse,
+            String? sourceMessageId)
         messageSuccess,
     required TResult Function(
             String sessionId, String childId, List<Message> messages)
@@ -2075,7 +2136,7 @@ class _$ErrorImpl implements _Error {
             String streamingText, double? energyLevel)?
         streaming,
     TResult? Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult? Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
@@ -2100,7 +2161,7 @@ class _$ErrorImpl implements _Error {
             String streamingText, double? energyLevel)?
         streaming,
     TResult Function(String sessionId, String childId, List<Message> messages,
-            AgentResponse? lastResponse)?
+            AgentResponse? lastResponse, String? sourceMessageId)?
         messageSuccess,
     TResult Function(String sessionId, String childId, List<Message> messages)?
         historyLoaded,
