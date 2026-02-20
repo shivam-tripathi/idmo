@@ -16,6 +16,7 @@ class ConversationEvent with _$ConversationEvent {
   const factory ConversationEvent.sendMessage({
     required String message,
     String? characterId,
+    String? messageId,  // Optional correlation ID for voice messages
   }) = SendMessageEvent;
 
   /// Load conversation history

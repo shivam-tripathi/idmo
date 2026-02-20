@@ -97,6 +97,9 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     // Cancel any existing stream subscription
     await _streamSubscription?.cancel();
 
+    // Track the source messageId for correlation (e.g., voice messages)
+    final sourceMessageId = event.messageId;
+
     // Start streaming response
     final messageStream = sendMessage(SendMessageParams(
       sessionId: _currentSessionId!,
@@ -175,6 +178,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
                 childId: _currentChildId!,
                 messages: _currentMessages,
                 lastResponse: agentResponse,
+                sourceMessageId: sourceMessageId,
               ));
             }
           },
@@ -211,6 +215,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
             childId: _currentChildId!,
             messages: _currentMessages,
             lastResponse: lastResponse,
+            sourceMessageId: sourceMessageId,
           ));
         } else {
           AppLogger.w(
@@ -221,6 +226,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
               childId: _currentChildId!,
               messages: _currentMessages,
               lastResponse: lastResponse,
+              sourceMessageId: sourceMessageId,
             ));
           }
         }
@@ -268,6 +274,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         childId: _currentChildId!,
         messages: _currentMessages,
         lastResponse: lastResponse,
+        sourceMessageId: sourceMessageId,
       ));
     }
   }

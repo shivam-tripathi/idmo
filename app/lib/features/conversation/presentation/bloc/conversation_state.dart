@@ -48,6 +48,7 @@ class ConversationState with _$ConversationState {
     required String childId,
     required List<Message> messages,
     required AgentResponse? lastResponse,
+    String? sourceMessageId,  // Correlation ID from original send event
   }) = _MessageSuccess;
 
   /// History loaded successfully
