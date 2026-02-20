@@ -43,6 +43,7 @@ class _MessageInputState extends State<MessageInput> {
   VoiceConfig? _voiceConfig;
   StreamingSTTService? _streamingSTT;
   Timer? _fileStreamingTimer;
+  Timer? _streamingFallbackTimer; // Timeout fallback if final transcript never arrives
   StreamSubscription? _connectionStateSubscription; // Fix #4: Track subscription
   String _liveTranscript = '';
   String _connectionStatus = '';
@@ -67,6 +68,7 @@ class _MessageInputState extends State<MessageInput> {
     _transcriptSubscription?.cancel();
     _connectionStateSubscription?.cancel(); // Fix #4: Cancel connection state subscription
     _fileStreamingTimer?.cancel();
+    _streamingFallbackTimer?.cancel();
     _streamingSTT?.dispose();
     _controller.dispose();
     _focusNode.dispose();
@@ -373,6 +375,8 @@ class _MessageInputState extends State<MessageInput> {
   void _cleanupStreaming() {
     _fileStreamingTimer?.cancel();
     _fileStreamingTimer = null;
+    _streamingFallbackTimer?.cancel();
+    _streamingFallbackTimer = null;
     _connectionStateSubscription?.cancel(); // Fix #4: Cancel subscription
     _connectionStateSubscription = null;
     _streamingSTT?.dispose();
@@ -383,6 +387,10 @@ class _MessageInputState extends State<MessageInput> {
   Future<void> _sendTranscriptToBackend(
       BuildContext context, String transcript) async {
     try {
+      // Cancel fallback timer - we got the final transcript
+      _streamingFallbackTimer?.cancel();
+      _streamingFallbackTimer = null;
+
       final state = context.read<ConversationBloc>().state;
       final sessionId = state.sessionId;
       final childId = state.childId;
@@ -515,6 +523,30 @@ class _MessageInputState extends State<MessageInput> {
       if (_streamingSTT != null && _streamingSTT!.isConnected) {
         AppLogger.i('MessageInput: Committing streaming STT');
         _streamingSTT!.commit();
+
+        // Start fallback timer in case final transcript never arrives
+        _streamingFallbackTimer?.cancel();
+        _streamingFallbackTimer = Timer(const Duration(seconds: 10), () {
+          if (!mounted) return;
+
+          AppLogger.w('MessageInput: Streaming timeout - no final transcript received');
+          _cleanupStreaming();
+
+          // Show error to user
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Streaming transcription timed out. Please try again.'),
+              duration: Duration(seconds: 3),
+            ),
+          );
+
+          // Clean up state
+          setState(() {
+            _liveTranscript = '';
+            _connectionStatus = '';
+          });
+        });
+
         // Don't dispose yet - wait for final transcript
       }
 
