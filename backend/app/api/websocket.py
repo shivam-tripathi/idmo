@@ -265,6 +265,7 @@ class ConversationWebSocketHandler:
                         "safety_flags": response.get("safety_flags"),
                         "module_id": response.get("module_id"),
                         "skill_attempted": response.get("skill_attempted"),
+                        "active_skills": response.get("active_skills", []),
                     }
                     await self.persistence_service.complete_turn(
                         message_id=message_id,
