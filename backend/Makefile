@@ -1,13 +1,14 @@
 # IDMO Backend Makefile
 PARENT_EMAIL ?= demo@idmo.dev
+PYTHON := .venv/bin/python
 
 .PHONY: setup install clean start dev help test test-coverage seed seed-characters seed-conversation seed-parent seed-tracks seed-assignments seed-analytics seed-notifications
 
 # Default target
 help:
 	@echo "IDMO Backend Commands:"
-	@echo "  make setup    - Create virtual environment and install dependencies"
-	@echo "  make install  - Install dependencies only"
+	@echo "  make setup    - Create virtual environment and install dependencies (uv)"
+	@echo "  make install  - Install dependencies only (uv)"
 	@echo "  make clean    - Clear Python cache files"
 	@echo "  make start    - Start the server (production mode)"
 	@echo "  make dev      - Start the server with auto-reload (development mode)"
@@ -26,19 +27,17 @@ help:
 	@echo "Quick start:"
 	@echo "  make setup && make dev"
 
-# Setup virtual environment and install dependencies
+# Setup virtual environment and install dependencies using uv
 setup:
-	@echo "Creating virtual environment..."
-	python3 -m venv venv
-	@echo "Installing dependencies..."
-	./venv/bin/pip install --upgrade pip
-	./venv/bin/pip install -r requirements.txt
+	@echo "Creating uv virtual environment and installing dependencies..."
+	uv venv
+	uv pip install -r requirements.txt
 	@echo "✅ Setup complete! Run 'make dev' to start the server."
 
-# Install dependencies only (assumes venv exists)
+# Install dependencies only (assumes .venv exists)
 install:
-	@echo "Installing dependencies..."
-	pip install -r requirements.txt
+	@echo "Installing dependencies with uv..."
+	uv pip install -r requirements.txt
 
 # Clear Python cache files
 clean:
@@ -51,22 +50,22 @@ clean:
 # Start server in production mode (no auto-reload)
 start: clean
 	@echo "Starting IDMO Backend (production mode)..."
-	python3 -c "import uvicorn; uvicorn.run('app.main:app', host='0.0.0.0', port=8000, reload=False)"
+	$(PYTHON) -c "import uvicorn; uvicorn.run('app.main:app', host='0.0.0.0', port=8000, reload=False)"
 
 # Start server in development mode (with auto-reload)
 dev: clean
 	@echo "Starting IDMO Backend (development mode)..."
-	python3 -m app.main
+	$(PYTHON) -m app.main
 
 # Run all tests
 test:
 	@echo "Running tests..."
-	python3 -m pytest tests/ -v
+	$(PYTHON) -m pytest tests/ -v
 
 # Run tests with coverage report
 test-coverage:
 	@echo "Running tests with coverage..."
-	python3 -m pytest tests/ --cov=app --cov-report=html --cov-report=term --cov-fail-under=80 -v
+	$(PYTHON) -m pytest tests/ --cov=app --cov-report=html --cov-report=term --cov-fail-under=80 -v
 	@echo "Coverage report generated in htmlcov/index.html"
 
 # Kill any process on port 8000
@@ -80,39 +79,39 @@ restart: kill dev
 # Seed all demo data collections
 seed:
 	@echo "Seeding all demo data..."
-	python3 scripts/seed_demo_data.py --only all --parent-email $(PARENT_EMAIL)
+	$(PYTHON) scripts/seed_demo_data.py --only all --parent-email $(PARENT_EMAIL)
 
 # Seed only characters collection
 seed-characters:
 	@echo "Seeding demo characters..."
-	python3 scripts/seed_demo_data.py --only characters --parent-email $(PARENT_EMAIL)
+	$(PYTHON) scripts/seed_demo_data.py --only characters --parent-email $(PARENT_EMAIL)
 
 # Seed child/session/turn/assessment demo collections
 seed-conversation:
 	@echo "Seeding demo conversation data..."
-	python3 scripts/seed_demo_data.py --only conversation --parent-email $(PARENT_EMAIL)
+	$(PYTHON) scripts/seed_demo_data.py --only conversation --parent-email $(PARENT_EMAIL)
 
 # Seed only learning tracks
 seed-tracks:
 	@echo "Seeding demo learning tracks..."
-	python3 scripts/seed_demo_data.py --only tracks --parent-email $(PARENT_EMAIL)
+	$(PYTHON) scripts/seed_demo_data.py --only tracks --parent-email $(PARENT_EMAIL)
 
 # Seed only track assignments
 seed-assignments:
 	@echo "Seeding demo track assignments..."
-	python3 scripts/seed_demo_data.py --only assignments --parent-email $(PARENT_EMAIL)
+	$(PYTHON) scripts/seed_demo_data.py --only assignments --parent-email $(PARENT_EMAIL)
 
 # Seed only analytics docs
 seed-analytics:
 	@echo "Seeding demo analytics data..."
-	python3 scripts/seed_demo_data.py --only analytics --parent-email $(PARENT_EMAIL)
+	$(PYTHON) scripts/seed_demo_data.py --only analytics --parent-email $(PARENT_EMAIL)
 
 # Seed only notifications and preferences
 seed-notifications:
 	@echo "Seeding demo notifications..."
-	python3 scripts/seed_demo_data.py --only notifications --parent-email $(PARENT_EMAIL)
+	$(PYTHON) scripts/seed_demo_data.py --only notifications --parent-email $(PARENT_EMAIL)
 
 # Seed demo parent account
 seed-parent:
 	@echo "Seeding demo parent account..."
-	python3 scripts/seed_demo_data.py --only parent --parent-email $(PARENT_EMAIL)
+	$(PYTHON) scripts/seed_demo_data.py --only parent --parent-email $(PARENT_EMAIL)
