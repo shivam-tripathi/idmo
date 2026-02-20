@@ -6,13 +6,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'package:uuid/uuid.dart';
 import '../../../../core/audio/silence_detector.dart';
 import '../../../../core/audio/streaming_stt_service.dart' as stt;
+import '../../../../core/services/tts_service.dart';
 import '../../../../core/storage/audio_storage_service.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../injection_container.dart';
 import '../../data/repositories/voice_config_repository.dart';
-import '../../domain/usecases/send_voice_turn.dart';
+import '../../domain/repositories/conversation_repository.dart';
 import '../bloc/conversation_bloc.dart';
 import '../bloc/conversation_event.dart';
 import '../bloc/conversation_state.dart';
@@ -54,6 +56,9 @@ class _MessageInputState extends State<MessageInput> {
   int _recordingElapsedMs = 0;
   Timer? _recordingTimer;
   String _currentRecordingPath = '';
+  bool _waitingForVoiceResponse = false;
+  String? _pendingVoiceMessageId;
+  Timer? _voiceResponseTimeout;
 
   @override
   void initState() {
@@ -69,6 +74,7 @@ class _MessageInputState extends State<MessageInput> {
     _connectionStateSubscription?.cancel(); // Fix #4: Cancel connection state subscription
     _fileStreamingTimer?.cancel();
     _streamingFallbackTimer?.cancel();
+    _voiceResponseTimeout?.cancel();
     _streamingSTT?.dispose();
     _controller.dispose();
     _focusNode.dispose();
@@ -383,7 +389,7 @@ class _MessageInputState extends State<MessageInput> {
     _streamingSTT = null;
   }
 
-  /// Send transcript to backend (streaming mode)
+  /// Send transcript to backend via WebSocket (streaming mode)
   Future<void> _sendTranscriptToBackend(
       BuildContext context, String transcript) async {
     try {
@@ -400,74 +406,38 @@ class _MessageInputState extends State<MessageInput> {
         return;
       }
 
-      AppLogger.i('MessageInput: Sending transcript to backend: $transcript');
+      AppLogger.i('MessageInput: Sending transcript via WebSocket: $transcript');
 
-      // Send voice turn with transcript instead of audio
-      final useCase = sl<SendVoiceTurnUseCase>();
-      final result = await useCase(SendVoiceTurnParams(
-        sessionId: sessionId,
-        childId: childId,
-        filePath: null, // No audio file in streaming mode
-        transcript: transcript, // Send transcript instead
-      ));
+      // Generate unique message ID for correlation
+      final messageId = const Uuid().v4();
+      _pendingVoiceMessageId = messageId;
+      _waitingForVoiceResponse = true;
 
-      result.fold(
-        (failure) {
+      // Start timeout to clear state if response never arrives (30 seconds)
+      _voiceResponseTimeout?.cancel();
+      _voiceResponseTimeout = Timer(const Duration(seconds: 30), () {
+        if (_waitingForVoiceResponse && _pendingVoiceMessageId == messageId) {
+          AppLogger.w('MessageInput: Voice response timeout after 30s, clearing state');
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Error: ${failure.message}')),
+            setState(() {
+              _waitingForVoiceResponse = false;
+              _pendingVoiceMessageId = null;
+            });
+          }
+        }
+      });
+
+      // Send transcript via WebSocket with message ID (will stream response back)
+      if (mounted) {
+        context.read<ConversationBloc>().add(
+              ConversationEvent.sendMessage(
+                message: transcript,
+                messageId: messageId,
+              ),
             );
-          }
-        },
-        (response) async {
-          // Update UI with response (Bug #3 fix: include agent state)
-          if (mounted) {
-            context.read<ConversationBloc>().add(
-                  ConversationEvent.voiceResponseReceived(
-                    transcript: transcript,
-                    responseText: response.responseText,
-                    mode: response.mode,
-                    energyLevel: response.energyLevel,
-                    shouldAssess: response.shouldAssess,
-                    activeSkills: response.activeSkills,
-                    skillAttempted: response.skillAttempted,
-                    safetyFlags: response.safetyFlags,
-                  ),
-                );
-          }
+      }
 
-          // Save and play TTS audio
-          if (response.audioBase64 != null &&
-              response.audioBase64!.isNotEmpty) {
-            try {
-              final bytes = base64Decode(response.audioBase64!);
-              final tempDir = await getTemporaryDirectory();
-              final messageId =
-                  DateTime.now().millisecondsSinceEpoch.toString();
-              final ttsPath = '${tempDir.path}/tts_$messageId.wav';
-              final ttsFile = File(ttsPath);
-              await ttsFile.writeAsBytes(bytes, flush: true);
-
-              // Save to storage
-              await _audioStorage.saveAudio(
-                ttsFile,
-                sessionId,
-                'tts_$messageId',
-              );
-
-              // Play audio
-              if (mounted) {
-                await _audioPlayer.setFilePath(ttsPath);
-                await _audioPlayer.play();
-              }
-            } catch (e) {
-              AppLogger.e('MessageInput: Error handling TTS audio', e);
-            }
-          }
-        },
-      );
-
-      // Cleanup streaming service and temp file (Bug #1 fix)
+      // Cleanup streaming service and temp file
       _deleteRecordingFile();
       _cleanupStreaming();
       setState(() {
@@ -476,7 +446,10 @@ class _MessageInputState extends State<MessageInput> {
       });
     } catch (e) {
       AppLogger.e('MessageInput: Error sending transcript', e);
-      // Cleanup temp file even on error (Bug #1 fix)
+      _voiceResponseTimeout?.cancel();
+      _waitingForVoiceResponse = false;
+      _pendingVoiceMessageId = null;
+      // Cleanup temp file even on error
       _deleteRecordingFile();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -492,6 +465,47 @@ class _MessageInputState extends State<MessageInput> {
       try {
         File(_currentRecordingPath).delete();
       } catch (_) {}
+    }
+  }
+
+  /// Synthesize text to speech and play audio
+  Future<void> _synthesizeAndPlayTTS(String text, String sessionId) async {
+    try {
+      AppLogger.i('MessageInput: Synthesizing TTS for ${text.length} chars');
+
+      // Get TTS service
+      final ttsService = sl<TTSService>();
+
+      // Synthesize audio
+      final audioBytes = await ttsService.synthesize(text);
+
+      // Save to temp file
+      final tempDir = await getTemporaryDirectory();
+      final messageId = DateTime.now().millisecondsSinceEpoch.toString();
+      final ttsPath = '${tempDir.path}/tts_$messageId.wav';
+      final ttsFile = File(ttsPath);
+      await ttsFile.writeAsBytes(audioBytes, flush: true);
+
+      // Save to persistent storage
+      await _audioStorage.saveAudio(
+        ttsFile,
+        sessionId,
+        'tts_$messageId',
+      );
+
+      // Play audio
+      if (mounted) {
+        await _audioPlayer.setFilePath(ttsPath);
+        await _audioPlayer.play();
+        AppLogger.i('MessageInput: TTS playback started');
+      }
+    } catch (e) {
+      AppLogger.e('MessageInput: TTS synthesis failed', e);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('TTS synthesis failed: $e')),
+        );
+      }
     }
   }
 
@@ -638,7 +652,7 @@ class _MessageInputState extends State<MessageInput> {
     }
   }
 
-  /// Send voice message
+  /// Send voice message (batch mode with STT + WebSocket streaming)
   Future<void> _sendVoiceMessage(
     BuildContext context,
     String sessionId,
@@ -666,71 +680,59 @@ class _MessageInputState extends State<MessageInput> {
 
       AppLogger.i('MessageInput: Saved audio to storage: $storagePath');
 
-      // Send voice message
-      final useCase = sl<SendVoiceTurnUseCase>();
-      final result = await useCase(SendVoiceTurnParams(
-        sessionId: sessionId,
+      // Step 1: Transcribe audio to text using STT endpoint
+      AppLogger.i('MessageInput: Transcribing audio via batch STT');
+      final repository = sl<ConversationRepository>();
+      final transcriptResult = await repository.transcribeAudio(
         childId: childId,
         filePath: recordingPath,
-      ));
-
-      result.fold(
-        (failure) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: ${failure.message}')),
-          );
-        },
-        (response) async {
-          // Update UI with transcript + response text (Bug #3 fix: include agent state)
-          if (mounted) {
-            context.read<ConversationBloc>().add(
-                  ConversationEvent.voiceResponseReceived(
-                    transcript: response.transcript,
-                    responseText: response.responseText,
-                    mode: response.mode,
-                    energyLevel: response.energyLevel,
-                    shouldAssess: response.shouldAssess,
-                    activeSkills: response.activeSkills,
-                    skillAttempted: response.skillAttempted,
-                    safetyFlags: response.safetyFlags,
-                  ),
-                );
-          }
-
-          // Save TTS response audio
-          if (response.audioBase64 != null &&
-              response.audioBase64!.isNotEmpty) {
-            try {
-              final bytes = base64Decode(response.audioBase64!);
-              final tempDir = await getTemporaryDirectory();
-              final ttsPath = '${tempDir.path}/tts_$messageId.wav';
-              final ttsFile = File(ttsPath);
-              await ttsFile.writeAsBytes(bytes, flush: true);
-
-              // Save to storage for persistence
-              await _audioStorage.saveAudio(
-                ttsFile,
-                sessionId,
-                'tts_$messageId',
-              );
-
-              // Play audio if mounted
-              if (mounted) {
-                await _audioPlayer.setFilePath(ttsPath);
-                await _audioPlayer.play();
-              }
-            } catch (e) {
-              AppLogger.e('MessageInput: Error handling TTS audio', e);
-            }
-          }
-
-          // Bug #3 fix: Delete temp recording file after successful send
-          _deleteRecordingFile();
-        },
       );
+
+      final transcript = transcriptResult.fold(
+        (failure) {
+          throw Exception(failure.message);
+        },
+        (text) => text,
+      );
+
+      AppLogger.i('MessageInput: Transcription successful: $transcript');
+
+      // Step 2: Send transcript via WebSocket with message ID for correlation
+      final messageId = const Uuid().v4();
+      _pendingVoiceMessageId = messageId;
+      _waitingForVoiceResponse = true;
+
+      // Start timeout to clear state if response never arrives (30 seconds)
+      _voiceResponseTimeout?.cancel();
+      _voiceResponseTimeout = Timer(const Duration(seconds: 30), () {
+        if (_waitingForVoiceResponse && _pendingVoiceMessageId == messageId) {
+          AppLogger.w('MessageInput: Voice response timeout after 30s, clearing state');
+          if (mounted) {
+            setState(() {
+              _waitingForVoiceResponse = false;
+              _pendingVoiceMessageId = null;
+            });
+          }
+        }
+      });
+
+      if (mounted) {
+        context.read<ConversationBloc>().add(
+              ConversationEvent.sendMessage(
+                message: transcript,
+                messageId: messageId,
+              ),
+            );
+      }
+
+      // Delete temp recording file after successful transcription
+      _deleteRecordingFile();
     } catch (e) {
       AppLogger.e('MessageInput: Error sending voice message', e);
-      // Bug #3 fix: Delete temp file even on error
+      _voiceResponseTimeout?.cancel();
+      _waitingForVoiceResponse = false;
+      _pendingVoiceMessageId = null;
+      // Delete temp file even on error
       _deleteRecordingFile();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -742,11 +744,64 @@ class _MessageInputState extends State<MessageInput> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<ConversationBloc, ConversationState>(
-      builder: (context, state) {
-        final isLoading = state.isLoading || state.isStreaming;
-        final canInteract =
-            !isLoading && state.sessionId != null && !_isRecording;
+    return BlocListener<ConversationBloc, ConversationState>(
+      listener: (context, state) {
+        state.maybeWhen(
+          messageSuccess: (sessionId, childId, messages, lastResponse, sourceMessageId) {
+            // Check if we're waiting for a voice response
+            if (_waitingForVoiceResponse && _pendingVoiceMessageId != null) {
+              // Match by message ID for reliable correlation
+              if (sourceMessageId != null && sourceMessageId == _pendingVoiceMessageId) {
+                // ID MATCHED - This is our voice response
+                AppLogger.i('MessageInput: Voice message ID matched ($sourceMessageId), triggering TTS');
+
+                // Cancel timeout - we got the response
+                _voiceResponseTimeout?.cancel();
+
+                // Clear state now that we've handled this voice message
+                _waitingForVoiceResponse = false;
+                _pendingVoiceMessageId = null;
+
+                // Play TTS
+                if (lastResponse != null) {
+                  final responseText = lastResponse.responseText;
+                  if (responseText.isNotEmpty) {
+                    _synthesizeAndPlayTTS(responseText, sessionId);
+                  } else {
+                    AppLogger.w('MessageInput: Response text empty, skipping TTS');
+                  }
+                }
+              } else {
+                // No match - this is a different message (e.g., text message while waiting for voice)
+                // Keep waiting for the voice response, don't clear state
+                AppLogger.d(
+                  'MessageInput: Message ID mismatch - waiting for "$_pendingVoiceMessageId", '
+                  'got "$sourceMessageId" - keeping voice response pending'
+                );
+              }
+            }
+          },
+          error: (message, sessionId, childId, messages) {
+            // Reset voice response tracking on error
+            if (_waitingForVoiceResponse) {
+              AppLogger.w('MessageInput: Error state, clearing voice response flag');
+
+              // Cancel timeout
+              _voiceResponseTimeout?.cancel();
+
+              // Clear state
+              _waitingForVoiceResponse = false;
+              _pendingVoiceMessageId = null;
+            }
+          },
+          orElse: () {},
+        );
+      },
+      child: BlocBuilder<ConversationBloc, ConversationState>(
+        builder: (context, state) {
+          final isLoading = state.isLoading || state.isStreaming;
+          final canInteract =
+              !isLoading && state.sessionId != null && !_isRecording;
 
         return Container(
           padding: const EdgeInsets.all(12),
@@ -906,6 +961,7 @@ class _MessageInputState extends State<MessageInput> {
           ),
         );
       },
+    ),
     );
   }
 }
