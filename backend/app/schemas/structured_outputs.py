@@ -184,3 +184,9 @@ class SkillLedgerEntry(BaseModel):
         if self.attempts == 0:
             return 0.0
         return self.successes / self.attempts
+
+
+class TTSSynthesizeRequest(BaseModel):
+    """Request schema for TTS synthesis endpoint."""
+    text: str = Field(..., max_length=5000, description="Text to synthesize (max 5000 characters)")
+    voice: Optional[str] = Field(None, description="Optional voice ID/name for synthesis")

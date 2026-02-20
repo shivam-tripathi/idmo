@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import uuid
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, Request
 from starlette.concurrency import run_in_threadpool
 
 from app.config import get_settings
@@ -13,7 +13,9 @@ from app.services.audio_factory import get_stt_service, get_tts_service
 from app.services.persistence_service import PersistenceService
 from app.services.orchestration import OrchestrationService
 from app.services.dependencies import get_orchestration_service, get_persistence_service
-from app.api.deps import get_current_parent, verify_session_child
+from app.api.deps import get_current_parent, verify_session_child, verify_child_ownership
+from app.limiter import limiter
+from app.schemas.structured_outputs import TTSSynthesizeRequest
 
 logger = get_logger(__name__)
 
@@ -46,7 +48,7 @@ async def get_voice_config(
         ),
     }
 
-@router.post("/turn")
+@router.post("/turn", deprecated=True)
 async def voice_turn(
     child_id: str = Form(...),
     session_id: str = Form(...),
@@ -57,6 +59,9 @@ async def voice_turn(
     orchestration_service: OrchestrationService = Depends(get_orchestration_service),
 ) -> dict:
     """Voice turn endpoint - accepts either audio file OR transcript.
+
+    DEPRECATED: Use WebSocket streaming + /tts/synthesize endpoint instead.
+    This endpoint will be removed in v3.0.
 
     Supports two modes:
     1. Batch mode: Upload audio file, backend transcribes
@@ -278,4 +283,152 @@ async def get_streaming_stt_token(
         raise HTTPException(
             status_code=500,
             detail=f"Failed to generate token: {str(e)}",
+        )
+
+
+@router.post("/tts/synthesize")
+@limiter.limit("20/minute")
+async def synthesize_tts(
+    request: Request,
+    data: TTSSynthesizeRequest,
+    parent: dict = Depends(get_current_parent),
+) -> dict:
+    """Synthesize text to speech (TTS-only endpoint).
+
+    Auth: Requires valid parent JWT token
+    Rate Limit: 20 requests/minute per parent
+
+    Args:
+        data: TTS synthesis request with text and optional voice
+
+    Returns:
+        dict: Audio data as base64-encoded string with format and sample rate
+
+    Raises:
+        HTTPException: 400 if text is too long, 500 if synthesis fails
+    """
+    settings = get_settings()
+
+    # Validate text length (already enforced by Pydantic, but double-check)
+    if len(data.text) > 5000:
+        raise HTTPException(
+            status_code=400,
+            detail="Text too long (max 5000 characters)"
+        )
+
+    if not settings.tts_enabled:
+        raise HTTPException(
+            status_code=503,
+            detail="TTS is not enabled on this server"
+        )
+
+    try:
+        tts = get_tts_service()
+        # Run blocking TTS in threadpool to avoid blocking event loop
+        wav_bytes, sample_rate = await run_in_threadpool(
+            tts.synthesize,
+            data.text,
+            voice=data.voice,
+        )
+        audio_b64 = base64.b64encode(wav_bytes).decode("ascii")
+
+        logger.info(
+            f"TTS synthesis successful for parent {parent.get('parent_id')}: "
+            f"{len(data.text)} chars -> {len(wav_bytes)} bytes"
+        )
+
+        return {
+            "audio_base64": audio_b64,
+            "audio_format": "wav",
+            "sample_rate": sample_rate,
+        }
+    except Exception as e:
+        logger.exception("TTS synthesis error")
+        # Detect 429 Resource Exhausted / Quota Exceeded
+        if "429" in str(e) or "quota" in str(e).lower():
+            raise HTTPException(
+                status_code=429,
+                detail="TTS quota exceeded, please try again later"
+            )
+        raise HTTPException(
+            status_code=500,
+            detail=f"TTS synthesis failed: {str(e)}"
+        )
+
+
+@router.post("/stt/transcribe")
+@limiter.limit("30/minute")
+async def transcribe_audio(
+    request: Request,
+    child_id: str = Form(...),
+    audio: UploadFile = File(...),
+    parent: dict = Depends(get_current_parent),
+) -> dict:
+    """Transcribe audio to text (STT-only endpoint).
+
+    Auth: Requires valid parent JWT token
+    Ownership: Validates parent owns child_id
+    Rate Limit: 30 requests/minute per parent
+
+    Args:
+        child_id: Child ID (parent must own this child)
+        audio: Audio file to transcribe
+
+    Returns:
+        dict: Transcript as plain text
+
+    Raises:
+        HTTPException: 403 if parent doesn't own child, 400 if file too large,
+                      422 if no speech detected, 500 if transcription fails
+    """
+    # Verify parent owns this child
+    verify_child_ownership(parent, child_id)
+
+    # Validate file size (max 10MB)
+    audio_bytes = await audio.read()
+    if len(audio_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(
+            status_code=400,
+            detail="Audio file too large (max 10MB)"
+        )
+
+    if not audio_bytes:
+        raise HTTPException(
+            status_code=400,
+            detail="Empty audio file"
+        )
+
+    mime_type = audio.content_type or "audio/wav"
+
+    try:
+        stt = get_stt_service()
+        # Run blocking STT in threadpool to avoid blocking event loop
+        transcript = await run_in_threadpool(
+            stt.transcribe,
+            audio_bytes,
+            mime_type=mime_type,
+            filename=audio.filename or "audio",
+        )
+
+        if not transcript or not transcript.strip():
+            raise HTTPException(
+                status_code=422,
+                detail="No speech detected in audio"
+            )
+
+        logger.info(
+            f"STT transcription successful for parent {parent.get('parent_id')}, "
+            f"child {child_id}: {len(audio_bytes)} bytes -> {len(transcript)} chars"
+        )
+
+        return {"transcript": transcript.strip()}
+
+    except HTTPException:
+        # Re-raise HTTP exceptions (like 422 no speech detected)
+        raise
+    except Exception as e:
+        logger.exception("STT transcription error")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Transcription failed: {str(e)}"
         )
