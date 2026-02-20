@@ -183,4 +183,24 @@ class ConversationRepositoryImpl implements ConversationRepository {
     }
   }
 
+  @override
+  Future<Either<Failure, String>> transcribeAudio({
+    required String childId,
+    required String filePath,
+  }) async {
+    if (await networkInfo.isConnected) {
+      try {
+        final transcript = await remoteDataSource.transcribeAudio(
+          childId: childId,
+          filePath: filePath,
+        );
+        return Right(transcript);
+      } on ServerException catch (e) {
+        return Left(ConversationFailure(e.message));
+      }
+    } else {
+      return const Left(ConversationFailure('No internet connection'));
+    }
+  }
+
 }

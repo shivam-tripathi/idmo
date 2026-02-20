@@ -43,4 +43,11 @@ abstract class ConversationRepository {
     required String sessionId,
     required String childId,
   });
+
+  /// Transcribe audio file to text (STT-only, no conversation response)
+  /// Used as fallback when streaming STT fails or times out
+  Future<Either<Failure, String>> transcribeAudio({
+    required String childId,
+    required String filePath,
+  });
 }

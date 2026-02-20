@@ -47,6 +47,12 @@ abstract class ConversationRemoteDataSource {
 
   /// Delete session
   Future<void> deleteSession(String sessionId, String childId);
+
+  /// Transcribe audio to text (STT-only, no conversation response)
+  Future<String> transcribeAudio({
+    required String childId,
+    required String filePath,
+  });
 }
 
 class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
@@ -366,6 +372,37 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
       }
     } catch (e) {
       throw ServerException('Failed to delete session: $e');
+    }
+  }
+
+  @override
+  Future<String> transcribeAudio({
+    required String childId,
+    required String filePath,
+  }) async {
+    try {
+      final response = await apiClient.postMultipart(
+        '/api/v1/voice/stt/transcribe',
+        fields: {
+          'child_id': childId,
+        },
+        fileField: 'audio',
+        filePath: filePath,
+      );
+
+      if (response.statusCode == 200) {
+        final data = response.data as Map<String, dynamic>;
+        final transcript = data['transcript'] as String?;
+        if (transcript == null || transcript.isEmpty) {
+          throw ServerException('No transcript received from server');
+        }
+        return transcript;
+      } else {
+        throw ServerException(
+            'Failed to transcribe audio: ${response.statusCode}');
+      }
+    } catch (e) {
+      throw ServerException('Failed to transcribe audio: $e');
     }
   }
 }
