@@ -49,6 +49,9 @@ import 'features/characters/presentation/bloc/character_bloc.dart';
 import 'core/storage/audio_storage_service.dart';
 import 'core/storage/local_audio_storage_service.dart';
 
+// Services
+import 'core/services/tts_service.dart';
+
 // Auth
 import 'package:app/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:app/features/auth/data/datasources/auth_remote_data_source.dart';
@@ -109,6 +112,12 @@ Future<void> initDependencies() async {
   // Core - Storage
   sl.registerLazySingleton<AudioStorageService>(
     () => LocalAudioStorageService(),
+  );
+
+  AppLogger.d('Registering core services...');
+  // Core - Services
+  sl.registerLazySingleton<TTSService>(
+    () => TTSServiceImpl(apiClient: sl()),
   );
 
   AppLogger.d('Registering Conversation feature...');
