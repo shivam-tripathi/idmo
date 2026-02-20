@@ -1,77 +1,80 @@
 """Unit tests for GeminiAudioService."""
+from types import SimpleNamespace
+
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
+
 from app.services.gemini_audio_service import GeminiAudioService
 
 
 @pytest.fixture
 def gemini_audio_service():
     """Create a GeminiAudioService with mocked client."""
-    with patch('app.services.gemini_audio_service.genai') as mock_genai:
-        service = GeminiAudioService()
-        service.model = MagicMock()
+    with patch("app.services.gemini_audio_service.genai") as mock_genai:
+        mock_client = MagicMock()
+        mock_model = mock_client.models
+        mock_genai.Client.return_value = mock_client
+        settings = SimpleNamespace(
+            gemini_api_key="test-key",
+            gemini_audio_model="test-audio-model",
+            gemini_tts_model="test-tts-model",
+            gemini_tts_voice="test-voice",
+            gemini_tts_sample_rate=24000,
+        )
+        service = GeminiAudioService(settings=settings)
         return service
 
 
 class TestGeminiAudioService:
     """Test GeminiAudioService methods."""
 
-    @pytest.mark.asyncio
-    async def test_transcribe_success(self, gemini_audio_service):
+    def test_transcribe_success(self, gemini_audio_service):
         """transcribe() should return transcription on success."""
-        gemini_audio_service.model.generate_content = AsyncMock(
-            return_value=MagicMock(text="Hello world")
-        )
+        response = MagicMock(text="Hello world")
+        gemini_audio_service.client.models.generate_content.return_value = response
 
-        result = await gemini_audio_service.transcribe(b"audio_data", mime_type="audio/wav")
+        result = gemini_audio_service.transcribe(b"audio_data", mime_type="audio/wav")
 
         assert result == "Hello world"
-        gemini_audio_service.model.generate_content.assert_called_once()
+        gemini_audio_service.client.models.generate_content.assert_called_once()
 
-    @pytest.mark.asyncio
-    async def test_transcribe_empty_audio(self, gemini_audio_service):
+    def test_transcribe_empty_audio(self, gemini_audio_service):
         """transcribe() should handle empty audio."""
-        gemini_audio_service.model.generate_content = AsyncMock(
-            return_value=MagicMock(text="")
-        )
+        response = MagicMock(text="")
+        gemini_audio_service.client.models.generate_content.return_value = response
 
-        result = await gemini_audio_service.transcribe(b"", mime_type="audio/wav")
+        result = gemini_audio_service.transcribe(b"", mime_type="audio/wav")
 
         assert result == ""
-        gemini_audio_service.model.generate_content.assert_called_once()
+        gemini_audio_service.client.models.generate_content.assert_called_once()
 
-    @pytest.mark.asyncio
-    async def test_transcribe_error_handling(self, gemini_audio_service):
-        """transcribe() should handle errors."""
-        gemini_audio_service.model.generate_content = AsyncMock(
-            side_effect=Exception("API Error")
-        )
+    def test_transcribe_propagates_errors(self, gemini_audio_service):
+        """transcribe() should propagate client failures."""
+        gemini_audio_service.client.models.generate_content.side_effect = Exception("API Error")
 
-        result = await gemini_audio_service.transcribe(b"audio_data", mime_type="audio/wav")
+        with pytest.raises(Exception, match="API Error"):
+            gemini_audio_service.transcribe(b"audio_data", mime_type="audio/wav")
 
-        assert result is None
-        gemini_audio_service.model.generate_content.assert_called_once()
+    def test_synthesize_success(self, gemini_audio_service):
+        """synthesize() should return audio bytes and sample rate on success."""
+        inline_data = MagicMock()
+        inline_data.data = b"audio_bytes"
+        inline_data.mime_type = "audio/wav"
+        part = MagicMock(inline_data=inline_data)
+        content = MagicMock(parts=[part])
+        candidate = MagicMock(content=content)
+        mock_response = MagicMock(candidates=[candidate])
+        gemini_audio_service.client.models.generate_content.return_value = mock_response
 
-    @pytest.mark.asyncio
-    async def test_synthesize_success(self, gemini_audio_service):
-        """synthesize() should return audio on success."""
-        mock_response = MagicMock()
-        mock_response.candidates[0].content.parts[0].inline_data.data = b"audio_bytes"
-        gemini_audio_service.model.generate_content = AsyncMock(return_value=mock_response)
+        audio_data, sample_rate = gemini_audio_service.synthesize("Hello world")
 
-        result = await gemini_audio_service.synthesize("Hello world")
+        assert audio_data == b"audio_bytes"
+        assert sample_rate == 24000
+        gemini_audio_service.client.models.generate_content.assert_called_once()
 
-        assert result == b"audio_bytes"
-        gemini_audio_service.model.generate_content.assert_called_once()
+    def test_synthesize_propagates_errors(self, gemini_audio_service):
+        """synthesize() should propagate failures."""
+        gemini_audio_service.client.models.generate_content.side_effect = Exception("API Error")
 
-    @pytest.mark.asyncio
-    async def test_synthesize_error_handling(self, gemini_audio_service):
-        """synthesize() should handle errors."""
-        gemini_audio_service.model.generate_content = AsyncMock(
-            side_effect=Exception("API Error")
-        )
-
-        result = await gemini_audio_service.synthesize("Hello world")
-
-        assert result is None
-        gemini_audio_service.model.generate_content.assert_called_once()
+        with pytest.raises(Exception, match="API Error"):
+            gemini_audio_service.synthesize("Hello world")

@@ -25,7 +25,7 @@ void main() {
   group('CreateSessionUseCase', () {
     test('should return session ID when repository succeeds', () async {
       // Arrange
-      when(mockRepository.createSession(tChildId, tCharacterId))
+      when(mockRepository.createSession(tChildId, tCharacterId, null))
           .thenAnswer((_) async => const Right(tSessionId));
 
       // Act
@@ -36,14 +36,14 @@ void main() {
 
       // Assert
       expect(result, const Right(tSessionId));
-      verify(mockRepository.createSession(tChildId, tCharacterId));
+      verify(mockRepository.createSession(tChildId, tCharacterId, null));
       verifyNoMoreInteractions(mockRepository);
     });
 
     test('should return failure when repository fails', () async {
       // Arrange
       const failure = ServerFailure('Server error');
-      when(mockRepository.createSession(tChildId, tCharacterId))
+      when(mockRepository.createSession(tChildId, tCharacterId, null))
           .thenAnswer((_) async => const Left(failure));
 
       // Act
@@ -54,13 +54,13 @@ void main() {
 
       // Assert
       expect(result, const Left(failure));
-      verify(mockRepository.createSession(tChildId, tCharacterId));
+      verify(mockRepository.createSession(tChildId, tCharacterId, null));
       verifyNoMoreInteractions(mockRepository);
     });
 
     test('should handle null characterId', () async {
       // Arrange
-      when(mockRepository.createSession(tChildId, null))
+      when(mockRepository.createSession(tChildId, null, null))
           .thenAnswer((_) async => const Right(tSessionId));
 
       // Act
@@ -71,13 +71,13 @@ void main() {
 
       // Assert
       expect(result, const Right(tSessionId));
-      verify(mockRepository.createSession(tChildId, null));
+      verify(mockRepository.createSession(tChildId, null, null));
       verifyNoMoreInteractions(mockRepository);
     });
 
     test('should call repository with correct parameters', () async {
       // Arrange
-      when(mockRepository.createSession(any, any))
+      when(mockRepository.createSession(any, any, any))
           .thenAnswer((_) async => const Right(tSessionId));
 
       // Act
@@ -87,7 +87,7 @@ void main() {
       ));
 
       // Assert
-      verify(mockRepository.createSession(tChildId, tCharacterId));
+      verify(mockRepository.createSession(tChildId, tCharacterId, null));
     });
   });
 }
