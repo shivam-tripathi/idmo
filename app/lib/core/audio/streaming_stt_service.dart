@@ -230,6 +230,64 @@ class StreamingSTTService {
     }
   }
 
+  /// Parse WAV header to find the data chunk offset
+  ///
+  /// Returns the byte offset where PCM data starts, or 44 as fallback
+  Future<int> _findWavDataOffset(String filePath) async {
+    try {
+      final file = File(filePath);
+      if (!await file.exists()) {
+        AppLogger.w('StreamingSTT: File not found for header parsing');
+        return 44; // Fallback
+      }
+
+      final bytes = await file.readAsBytes();
+      if (bytes.length < 44) {
+        AppLogger.w('StreamingSTT: File too small to be valid WAV');
+        return 44;
+      }
+
+      // Check RIFF header
+      final riff = String.fromCharCodes(bytes.sublist(0, 4));
+      final wave = String.fromCharCodes(bytes.sublist(8, 12));
+      if (riff != 'RIFF' || wave != 'WAVE') {
+        AppLogger.w('StreamingSTT: Not a valid WAV file, using default offset');
+        return 44;
+      }
+
+      // Search for "data" chunk by reading chunk headers
+      int offset = 12; // After RIFF header
+      while (offset + 8 <= bytes.length) {
+        final chunkId = String.fromCharCodes(bytes.sublist(offset, offset + 4));
+        final chunkSize = _readInt32LE(bytes, offset + 4);
+
+        if (chunkId == 'data') {
+          // Found data chunk, return offset after chunk header
+          final dataOffset = offset + 8;
+          AppLogger.i('StreamingSTT: Found data chunk at offset $dataOffset');
+          return dataOffset;
+        }
+
+        // Skip to next chunk
+        offset += 8 + chunkSize;
+      }
+
+      AppLogger.w('StreamingSTT: Data chunk not found, using default offset');
+      return 44;
+    } catch (e) {
+      AppLogger.e('StreamingSTT: Error parsing WAV header', e);
+      return 44; // Safe fallback
+    }
+  }
+
+  /// Read 32-bit little-endian integer from byte array
+  int _readInt32LE(List<int> bytes, int offset) {
+    return bytes[offset] |
+        (bytes[offset + 1] << 8) |
+        (bytes[offset + 2] << 16) |
+        (bytes[offset + 3] << 24);
+  }
+
   /// Start streaming audio from a file source
   ///
   /// Reads file periodically and sends new chunks to ElevenLabs
@@ -241,8 +299,8 @@ class StreamingSTTService {
   }) {
     AppLogger.i('StreamingSTT: Starting file streaming from $filePath');
 
-    // Fix #2: Skip WAV header (44 bytes) since ElevenLabs expects raw PCM
-    int lastReadPosition = 44;
+    int? lastReadPosition; // Will be set after parsing header
+    bool headerParsed = false;
 
     final streamTimer = Timer.periodic(chunkInterval, (timer) async {
       try {
@@ -253,17 +311,29 @@ class StreamingSTTService {
           return;
         }
 
+        // Parse WAV header on first run to find data offset
+        if (!headerParsed) {
+          final fileLength = await file.length();
+          if (fileLength < 44) {
+            // File still being written, wait for next interval
+            return;
+          }
+          lastReadPosition = await _findWavDataOffset(filePath);
+          headerParsed = true;
+          AppLogger.i('StreamingSTT: Starting from offset $lastReadPosition');
+        }
+
         final fileLength = await file.length();
-        if (lastReadPosition >= fileLength) {
+        if (lastReadPosition! >= fileLength) {
           // No new data yet
           return;
         }
 
         // Read new data since last position
         final randomAccessFile = await file.open(mode: FileMode.read);
-        await randomAccessFile.setPosition(lastReadPosition);
+        await randomAccessFile.setPosition(lastReadPosition!);
 
-        final remainingBytes = fileLength - lastReadPosition;
+        final remainingBytes = fileLength - lastReadPosition!;
         final bytesToRead = remainingBytes > chunkSize ? chunkSize : remainingBytes;
 
         final chunk = await randomAccessFile.read(bytesToRead);
@@ -271,7 +341,7 @@ class StreamingSTTService {
 
         if (chunk.isNotEmpty) {
           sendAudioChunk(Uint8List.fromList(chunk));
-          lastReadPosition += chunk.length;
+          lastReadPosition = lastReadPosition! + chunk.length;
           AppLogger.d(
             'StreamingSTT: Sent chunk of ${chunk.length} bytes, '
             'position: $lastReadPosition/$fileLength',
