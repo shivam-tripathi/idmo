@@ -279,8 +279,8 @@ class StreamingSTTService {
           return dataOffset;
         }
 
-        // Skip to next chunk
-        offset += 8 + chunkSize;
+        // Skip to next chunk (RIFF chunks are padded to even byte boundaries)
+        offset += 8 + chunkSize + (chunkSize.isOdd ? 1 : 0);
       }
 
       AppLogger.w('StreamingSTT: Data chunk not found, using default offset');
