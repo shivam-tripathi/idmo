@@ -406,6 +406,7 @@ class _ChatPageState extends State<ChatPage>
                 shouldAssess: response.shouldAssess,
                 activeSkills: response.activeSkills,
                 skillAttempted: response.skillAttempted,
+                safetyFlags: response.safetyFlags, // Fix: Include safety flags
               ),
             );
           }
