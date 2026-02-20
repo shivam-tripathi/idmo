@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'notification_preferences_screen.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 
@@ -28,14 +27,7 @@ class SettingsScreen extends StatelessWidget {
             title: 'Notification Preferences',
             subtitle: 'Manage your notification settings',
             onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => NotificationPreferencesScreen(
-                    parentId: parentId,
-                  ),
-                ),
-              );
+              context.push(AppRouter.notificationSettings);
             },
           ),
           const Divider(),
@@ -47,10 +39,7 @@ class SettingsScreen extends StatelessWidget {
             title: 'Profile',
             subtitle: 'Manage your account information',
             onTap: () {
-              // Navigate to profile screen
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Profile settings coming soon')),
-              );
+              context.push(AppRouter.profile);
             },
           ),
           _SettingsTile(

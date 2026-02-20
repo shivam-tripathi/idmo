@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import '../bloc/auth_bloc.dart';
+import '../widgets/password_requirements_widget.dart';
+import '../../../../core/navigation/app_router.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -14,6 +17,29 @@ class _RegisterPageState extends State<RegisterPage> {
   final _passwordController = TextEditingController();
   final _nameController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+
+  bool _hasMinLength = false;
+  bool _hasUppercase = false;
+  bool _hasLowercase = false;
+  bool _hasDigit = false;
+  bool _hasSpecialChar = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _passwordController.addListener(_validatePassword);
+  }
+
+  void _validatePassword() {
+    final password = _passwordController.text;
+    setState(() {
+      _hasMinLength = password.length >= 8;
+      _hasUppercase = password.contains(RegExp(r'[A-Z]'));
+      _hasLowercase = password.contains(RegExp(r'[a-z]'));
+      _hasDigit = password.contains(RegExp(r'[0-9]'));
+      _hasSpecialChar = password.contains(RegExp(r'[!@#$%^&*(),.?":{}|<>]'));
+    });
+  }
 
   @override
   void dispose() {
@@ -40,7 +66,7 @@ class _RegisterPageState extends State<RegisterPage> {
               error: (message) => ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(content: Text(message), backgroundColor: Colors.red),
               ),
-              onboardingRequired: (_) => Navigator.pop(context), // Go back to wrapper
+              onboardingRequired: (_) => context.go(AppRouter.home), 
             );
           },
           child: SafeArea(
@@ -78,20 +104,25 @@ class _RegisterPageState extends State<RegisterPage> {
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _passwordController,
-                        decoration: _inputDecoration('Password', Icons.lock).copyWith(
-                          helperText: '8+ chars, with A-Z, 0-9 & special char',
-                          helperStyle: const TextStyle(color: Colors.white70, fontSize: 10),
-                        ),
+                        decoration: _inputDecoration('Password', Icons.lock),
                         style: const TextStyle(color: Colors.white),
                         obscureText: true,
                         validator: (v) {
-                          if (v == null || v.length < 8) return 'Min 8 characters';
-                          if (!v.contains(RegExp(r'[A-Z]'))) return 'Add uppercase letter';
-                          if (!v.contains(RegExp(r'[a-z]'))) return 'Add lowercase letter';
-                          if (!v.contains(RegExp(r'[0-9]'))) return 'Add digit';
-                          if (!v.contains(RegExp(r'[!@#$%^&*(),.?":{}|<>]'))) return 'Add special character';
+                          if (!_hasMinLength || !_hasUppercase || !_hasLowercase || !_hasDigit || !_hasSpecialChar) {
+                            return 'Password does not meet all requirements';
+                          }
                           return null;
                         },
+                      ),
+                      const SizedBox(height: 12),
+                      PasswordRequirementsWidget(
+                        requirements: [
+                          PasswordRequirement(label: 'At least 8 characters', isMet: _hasMinLength),
+                          PasswordRequirement(label: 'Uppercase letter', isMet: _hasUppercase),
+                          PasswordRequirement(label: 'Lowercase letter', isMet: _hasLowercase),
+                          PasswordRequirement(label: 'Number', isMet: _hasDigit),
+                          PasswordRequirement(label: 'Special character', isMet: _hasSpecialChar),
+                        ],
                       ),
                       const SizedBox(height: 32),
                       ElevatedButton(
@@ -112,7 +143,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       ),
                       const SizedBox(height: 16),
                       TextButton(
-                        onPressed: () => Navigator.pop(context),
+                        onPressed: () => context.pop(),
                         child: const Text(
                           'Already have an account? Login',
                           style: TextStyle(color: Colors.white70),

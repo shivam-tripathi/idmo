@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../providers/dashboard_provider.dart';
 import '../widgets/session_card.dart';
 import '../widgets/stats_card.dart';
 import '../widgets/highlight_card.dart';
-import 'session_detail_screen.dart';
-import 'highlights_screen.dart';
+import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/brand_theme.dart';
 import '../../../../core/widgets/bouncy_tap.dart';
 
@@ -45,14 +45,7 @@ class _DailyFeedScreenState extends ConsumerState<DailyFeedScreen> {
         actions: [
           BouncyTap(
             onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => HighlightsScreen(
-                    childId: widget.childId,
-                  ),
-                ),
-              );
+              context.push(AppRouter.highlights);
             },
             child: Container(
               margin: const EdgeInsets.only(right: 16),
@@ -125,14 +118,7 @@ class _DailyFeedScreenState extends ConsumerState<DailyFeedScreen> {
                         const Spacer(),
                         TextButton(
                           onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => HighlightsScreen(
-                                  childId: widget.childId,
-                                ),
-                              ),
-                            );
+                            context.push(AppRouter.highlights);
                           },
                           child: const Text('View All'),
                         ),
@@ -148,15 +134,7 @@ class _DailyFeedScreenState extends ConsumerState<DailyFeedScreen> {
                         highlight: highlight,
                         onTap: highlight.relatedId != null
                             ? () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => SessionDetailScreen(
-                                      childId: widget.childId,
-                                      sessionId: highlight.relatedId!,
-                                    ),
-                                  ),
-                                );
+                                context.push('/home/session/${highlight.relatedId}');
                               }
                             : null,
                       );
@@ -230,15 +208,7 @@ class _DailyFeedScreenState extends ConsumerState<DailyFeedScreen> {
                       return SessionCard(
                         session: session,
                         onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => SessionDetailScreen(
-                                childId: widget.childId,
-                                sessionId: session.sessionId,
-                              ),
-                            ),
-                          );
+                          context.push('/home/session/${session.sessionId}');
                         },
                       );
                     },

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/navigation/app_router.dart';
 import '../../domain/entities/weekly_report.dart';
 import '../providers/reports_provider.dart';
 import '../widgets/wins_section.dart';
@@ -33,6 +36,15 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
   void initState() {
     super.initState();
     _selectedWeek = widget.initialWeek ?? _getCurrentWeek();
+  }
+
+  @override
+  void didUpdateWidget(WeeklyReportScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialWeek != oldWidget.initialWeek &&
+        widget.initialWeek != null) {
+      _selectedWeek = widget.initialWeek!;
+    }
   }
 
   String _getCurrentWeek() {
@@ -69,7 +81,7 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
 
   Future<void> _exportReport() async {
     try {
-      await ref.read(
+      final downloadUrl = await ref.read(
         exportReportProvider(
           ExportReportParams(
             childId: widget.childId,
@@ -79,11 +91,17 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Report exported successfully!'),
-          ),
-        );
+        final uri = Uri.parse(downloadUrl);
+        if (await canLaunchUrl(uri)) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Report exported! Opening in browser...'),
+            ),
+          );
+        } else {
+          throw 'Could not launch $downloadUrl';
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -112,6 +130,11 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
       appBar: AppBar(
         title: const Text('Weekly Report'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.history_rounded),
+            onPressed: () => context.push(AppRouter.reportsHistory),
+            tooltip: 'Report History',
+          ),
           IconButton(
             icon: const Icon(Icons.download),
             onPressed: _exportReport,

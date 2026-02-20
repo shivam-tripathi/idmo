@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../domain/entities/cognitive_skills_overview.dart';
 import '../providers/analytics_provider.dart';
 import '../widgets/radar_chart_widget.dart';
 import '../widgets/skill_card.dart';
-import 'skill_detail_screen.dart';
 
 class SkillsOverviewScreen extends ConsumerStatefulWidget {
   final String childId;
@@ -239,13 +239,6 @@ class _SkillsOverviewScreenState extends ConsumerState<SkillsOverviewScreen> {
   }
 
   void _navigateToSkillDetail(String skillId) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => SkillDetailScreen(
-          childId: widget.childId,
-          skillId: skillId,
-        ),
-      ),
-    );
+    context.push('/progress/skills/$skillId');
   }
 }

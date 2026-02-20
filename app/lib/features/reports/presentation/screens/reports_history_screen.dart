@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../providers/reports_provider.dart';
-import 'weekly_report_screen.dart';
 import '../../../../core/widgets/loading_widget.dart';
 import '../../../../core/widgets/error_display_widget.dart';
 import '../../../../core/error/failures.dart';
@@ -85,15 +85,8 @@ class ReportsHistoryScreen extends ConsumerWidget {
           return _ReportHistoryCard(
             report: report,
             onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => WeeklyReportScreen(
-                    childId: childId,
-                    initialWeek: report['week'] as String,
-                  ),
-                ),
-              );
+              final week = Uri.encodeQueryComponent(report['week'] as String);
+              context.push('/reports?week=$week');
             },
           );
         },

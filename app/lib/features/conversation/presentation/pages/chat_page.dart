@@ -677,9 +677,113 @@ class _ChatPageState extends State<ChatPage>
           ),
           IconButton(
             icon: const Icon(Icons.settings_outlined, color: Colors.white),
-            onPressed: () {},
+            onPressed: () => _showSessionSettings(context),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showSessionSettings(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.2),
+              blurRadius: 20,
+              offset: const Offset(0, -5),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 5,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'Adventure Settings',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: _primaryColor(widget.character),
+              ),
+            ),
+            const SizedBox(height: 32),
+            _buildSettingsAction(
+              icon: Icons.refresh_rounded,
+              label: 'Restart Adventure',
+              color: BrandTheme.primaryPurple,
+              onTap: () {
+                Navigator.pop(context);
+                _conversationBloc.add(ConversationEvent.createSession(
+                  childId: widget.childId,
+                  characterId: widget.character.id,
+                  trackId: widget.trackId,
+                ));
+              },
+            ),
+            const SizedBox(height: 16),
+            _buildSettingsAction(
+              icon: Icons.exit_to_app_rounded,
+              label: 'Exit to Map',
+              color: Colors.redAccent,
+              onTap: () {
+                Navigator.pop(context);
+                _exitImmersive(context);
+              },
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSettingsAction({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return BouncyTap(
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color.withOpacity(0.2)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 28),
+            const SizedBox(width: 16),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+            const Spacer(),
+            Icon(Icons.chevron_right_rounded, color: color.withOpacity(0.5)),
+          ],
+        ),
       ),
     );
   }

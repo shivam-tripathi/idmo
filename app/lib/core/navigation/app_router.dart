@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../injection_container.dart';
 import '../../features/characters/presentation/bloc/character_bloc.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/auth/presentation/pages/register_page.dart';
 import '../../features/auth/presentation/pages/onboarding_page.dart';
 import '../widgets/parent_shell.dart';
 import '../../features/auth/domain/entities/app_user.dart';
@@ -30,6 +31,7 @@ import '../../features/reports/presentation/screens/reports_history_screen.dart'
 import '../../features/notifications/presentation/screens/notifications_screen.dart';
 import '../../features/notifications/presentation/screens/notification_preferences_screen.dart';
 import '../../features/notifications/presentation/screens/settings_screen.dart';
+import '../../features/profile/presentation/screens/profile_screen.dart';
 
 // Characters / Adventure
 import '../../features/tracks/presentation/pages/track_selection_page.dart';
@@ -44,6 +46,7 @@ class AppRouter {
 
   /// Route paths
   static const String login = '/login';
+  static const String register = '/register';
   static const String onboarding = '/onboarding';
   static const String home = '/home';
   static const String sessionDetail = '/home/session/:id';
@@ -58,6 +61,7 @@ class AppRouter {
   static const String notifications = '/notifications';
   static const String settings = '/settings';
   static const String notificationSettings = '/settings/notifications';
+  static const String profile = '/settings/profile';
   static const String trackSelection = '/adventure/tracks';
   static const String characterSelection = '/adventure/characters';
   static const String chat = '/adventure/chat';
@@ -104,6 +108,10 @@ class AppRouter {
         GoRoute(
           path: login,
           builder: (context, state) => const LoginPage(),
+        ),
+        GoRoute(
+          path: register,
+          builder: (context, state) => const RegisterPage(),
         ),
         GoRoute(
           path: onboarding,
@@ -274,6 +282,18 @@ class AppRouter {
                     );
                   },
                 ),
+                GoRoute(
+                  path: 'profile',
+                  builder: (context, state) {
+                    return Consumer(
+                      builder: (context, ref, child) {
+                        final childId = ref.watch(currentChildProvider);
+                        if (childId == null) return const SizedBox.shrink();
+                        return ProfileScreen(childId: childId);
+                      },
+                    );
+                  },
+                ),
               ],
             ),
 
@@ -281,11 +301,15 @@ class AppRouter {
             GoRoute(
               path: reports,
               builder: (context, state) {
+                final week = state.uri.queryParameters['week'];
                 return Consumer(
                   builder: (context, ref, child) {
                     final childId = ref.watch(currentChildProvider);
                     if (childId == null) return const SizedBox.shrink();
-                    return WeeklyReportScreen(childId: childId);
+                    return WeeklyReportScreen(
+                      childId: childId,
+                      initialWeek: week,
+                    );
                   },
                 );
               },

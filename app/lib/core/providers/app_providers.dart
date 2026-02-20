@@ -65,6 +65,14 @@ final reportsRepositoryProvider = Provider<ReportsRepository>((ref) {
 
 /// State provider for the currently selected child ID
 final currentChildProvider = StateProvider<String?>((ref) {
+  // Listen to children list to set default child if none selected
+  ref.listen(childrenListProvider, (previous, next) {
+    next.whenData((children) {
+      if (children.isNotEmpty && ref.read(currentChildProvider) == null) {
+        ref.read(currentChildProvider.notifier).state = children.first.id;
+      }
+    });
+  });
   return null;
 });
 

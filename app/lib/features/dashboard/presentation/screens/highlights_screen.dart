@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/navigation/app_router.dart';
 import '../../domain/entities/highlight.dart';
 import '../providers/dashboard_provider.dart';
 import '../widgets/highlight_card.dart';
-import 'session_detail_screen.dart';
 
 /// Screen displaying recent highlights with filtering options
 class HighlightsScreen extends ConsumerStatefulWidget {
@@ -109,16 +110,8 @@ class _HighlightsScreenState extends ConsumerState<HighlightsScreen> {
                                 highlight: highlight,
                                 onTap: highlight.relatedId != null
                                     ? () {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (context) =>
-                                                SessionDetailScreen(
-                                              childId: widget.childId,
-                                              sessionId: highlight.relatedId!,
-                                            ),
-                                          ),
-                                        );
+                                        context.push(
+                                            '/home/session/${highlight.relatedId}');
                                       }
                                     : null,
                               )),

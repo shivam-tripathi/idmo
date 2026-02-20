@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import '../bloc/auth_bloc.dart';
-import '../bloc/auth_bloc.dart';
-import 'register_page.dart';
+import '../../../../core/navigation/app_router.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -107,10 +107,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       const SizedBox(height: 16),
                       TextButton(
-                        onPressed: () => Navigator.push(
-                          context, 
-                          MaterialPageRoute(builder: (_) => const RegisterPage())
-                        ),
+                        onPressed: () => context.push(AppRouter.register),
                         child: const Text(
                           "Don't have an account? Register",
                           style: TextStyle(color: Colors.white70),
