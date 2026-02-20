@@ -242,9 +242,10 @@ class StreamingSTTService {
         return 44; // Fallback
       }
 
-      // Only read first 64KB - WAV headers are typically < 1KB
-      // This avoids loading multi-MB audio files into memory
-      const maxHeaderSize = 64 * 1024; // 64KB
+      // Only read first 128KB - WAV headers are typically < 1KB
+      // Even with extensive metadata, rarely exceeds 20KB
+      // 128KB provides extra safety margin while avoiding multi-MB loads
+      const maxHeaderSize = 128 * 1024; // 128KB
       final fileLength = await file.length();
       final bytesToRead = fileLength < maxHeaderSize ? fileLength : maxHeaderSize;
 

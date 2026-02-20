@@ -14,6 +14,7 @@ class VoiceTurnResponse extends Equatable {
   final bool? shouldAssess;
   final List<String>? activeSkills;
   final Map<String, dynamic>? skillAttempted;
+  final Map<String, dynamic>? safetyFlags; // Safety flags from backend
 
   const VoiceTurnResponse({
     required this.transcript,
@@ -28,6 +29,7 @@ class VoiceTurnResponse extends Equatable {
     this.shouldAssess,
     this.activeSkills,
     this.skillAttempted,
+    this.safetyFlags,
   });
 
   @override
@@ -44,5 +46,6 @@ class VoiceTurnResponse extends Equatable {
         shouldAssess,
         activeSkills,
         skillAttempted,
+        safetyFlags,
       ];
 }

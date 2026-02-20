@@ -409,6 +409,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     final mode = _parseConversationMode(event.mode);
     final skillAttempted = event.skillAttempted;
     final skillAttempt = _buildSkillAttempt(skillAttempted);
+    final safetyFlags = _parseSafetyFlags(event.safetyFlags);
 
     final metadata = MessageMetadata(
       mode: mode,
@@ -416,6 +417,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       shouldAssess: event.shouldAssess,
       activeSkills: event.activeSkills,
       skillAttemptId: skillAttempted?['skill_id'] as String?,
+      safetyFlags: safetyFlags,
     );
 
     final assistantMessage = Message(
@@ -438,7 +440,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         skillAttempted: skillAttempt,
         energyLevel: event.energyLevel ?? 5,
         shouldAssess: event.shouldAssess ?? false,
-        safetyFlags: const SafetyFlags.safe(),
+        safetyFlags: safetyFlags ?? const SafetyFlags.safe(),
         mode: event.mode ?? 'free_conversation',
         confidence: 1.0,
         activeSkills: event.activeSkills ?? const [],
@@ -478,6 +480,17 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       skillName: skillName,
       context: (raw['context'] as String?) ?? '',
       confidence: (raw['confidence'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+
+  SafetyFlags? _parseSafetyFlags(Map<String, dynamic>? raw) {
+    if (raw == null) return null;
+    return SafetyFlags(
+      containsPii: (raw['contains_pii'] as bool?) ?? false,
+      requiresParentNotification: (raw['requires_parent_notification'] as bool?) ?? false,
+      inappropriateContent: (raw['inappropriate_content'] as bool?) ?? false,
+      redirectNeeded: (raw['redirect_needed'] as bool?) ?? false,
+      severity: (raw['severity'] as String?) ?? 'none',
     );
   }
 

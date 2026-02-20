@@ -36,7 +36,8 @@ mixin _$ConversationEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)
         voiceResponseReceived,
   }) =>
       throw _privateConstructorUsedError;
@@ -58,7 +59,8 @@ mixin _$ConversationEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
   }) =>
       throw _privateConstructorUsedError;
@@ -80,7 +82,8 @@ mixin _$ConversationEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
     required TResult orElse(),
   }) =>
@@ -244,7 +247,8 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)
         voiceResponseReceived,
   }) {
     return createSession(childId, characterId, trackId);
@@ -269,7 +273,8 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
   }) {
     return createSession?.call(childId, characterId, trackId);
@@ -294,7 +299,8 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
     required TResult orElse(),
   }) {
@@ -461,7 +467,8 @@ class _$SendMessageEventImpl implements SendMessageEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)
         voiceResponseReceived,
   }) {
     return sendMessage(message, characterId);
@@ -486,7 +493,8 @@ class _$SendMessageEventImpl implements SendMessageEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
   }) {
     return sendMessage?.call(message, characterId);
@@ -511,7 +519,8 @@ class _$SendMessageEventImpl implements SendMessageEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
     required TResult orElse(),
   }) {
@@ -667,7 +676,8 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)
         voiceResponseReceived,
   }) {
     return loadHistory(limit);
@@ -692,7 +702,8 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
   }) {
     return loadHistory?.call(limit);
@@ -717,7 +728,8 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
     required TResult orElse(),
   }) {
@@ -889,7 +901,8 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)
         voiceResponseReceived,
   }) {
     return resumeSession(sessionId, childId, characterId);
@@ -914,7 +927,8 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
   }) {
     return resumeSession?.call(sessionId, childId, characterId);
@@ -939,7 +953,8 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
     required TResult orElse(),
   }) {
@@ -1070,7 +1085,8 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)
         voiceResponseReceived,
   }) {
     return deleteSession();
@@ -1095,7 +1111,8 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
   }) {
     return deleteSession?.call();
@@ -1120,7 +1137,8 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
     required TResult orElse(),
   }) {
@@ -1241,7 +1259,8 @@ class _$RetryEventImpl implements RetryEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)
         voiceResponseReceived,
   }) {
     return retry();
@@ -1266,7 +1285,8 @@ class _$RetryEventImpl implements RetryEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
   }) {
     return retry?.call();
@@ -1291,7 +1311,8 @@ class _$RetryEventImpl implements RetryEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
     required TResult orElse(),
   }) {
@@ -1412,7 +1433,8 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)
         voiceResponseReceived,
   }) {
     return clearError();
@@ -1437,7 +1459,8 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
   }) {
     return clearError?.call();
@@ -1462,7 +1485,8 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
     required TResult orElse(),
   }) {
@@ -1541,7 +1565,8 @@ abstract class _$$VoiceResponseReceivedEventImplCopyWith<$Res> {
       int? energyLevel,
       bool? shouldAssess,
       List<String>? activeSkills,
-      Map<String, dynamic>? skillAttempted});
+      Map<String, dynamic>? skillAttempted,
+      Map<String, dynamic>? safetyFlags});
 }
 
 /// @nodoc
@@ -1564,6 +1589,7 @@ class __$$VoiceResponseReceivedEventImplCopyWithImpl<$Res>
     Object? shouldAssess = freezed,
     Object? activeSkills = freezed,
     Object? skillAttempted = freezed,
+    Object? safetyFlags = freezed,
   }) {
     return _then(_$VoiceResponseReceivedEventImpl(
       transcript: null == transcript
@@ -1594,6 +1620,10 @@ class __$$VoiceResponseReceivedEventImplCopyWithImpl<$Res>
           ? _value._skillAttempted
           : skillAttempted // ignore: cast_nullable_to_non_nullable
               as Map<String, dynamic>?,
+      safetyFlags: freezed == safetyFlags
+          ? _value._safetyFlags
+          : safetyFlags // ignore: cast_nullable_to_non_nullable
+              as Map<String, dynamic>?,
     ));
   }
 }
@@ -1608,9 +1638,11 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
       this.energyLevel,
       this.shouldAssess,
       final List<String>? activeSkills,
-      final Map<String, dynamic>? skillAttempted})
+      final Map<String, dynamic>? skillAttempted,
+      final Map<String, dynamic>? safetyFlags})
       : _activeSkills = activeSkills,
-        _skillAttempted = skillAttempted;
+        _skillAttempted = skillAttempted,
+        _safetyFlags = safetyFlags;
 
   @override
   final String transcript;
@@ -1643,9 +1675,19 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
     return EqualUnmodifiableMapView(value);
   }
 
+  final Map<String, dynamic>? _safetyFlags;
+  @override
+  Map<String, dynamic>? get safetyFlags {
+    final value = _safetyFlags;
+    if (value == null) return null;
+    if (_safetyFlags is EqualUnmodifiableMapView) return _safetyFlags;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableMapView(value);
+  }
+
   @override
   String toString() {
-    return 'ConversationEvent.voiceResponseReceived(transcript: $transcript, responseText: $responseText, mode: $mode, energyLevel: $energyLevel, shouldAssess: $shouldAssess, activeSkills: $activeSkills, skillAttempted: $skillAttempted)';
+    return 'ConversationEvent.voiceResponseReceived(transcript: $transcript, responseText: $responseText, mode: $mode, energyLevel: $energyLevel, shouldAssess: $shouldAssess, activeSkills: $activeSkills, skillAttempted: $skillAttempted, safetyFlags: $safetyFlags)';
   }
 
   @override
@@ -1665,7 +1707,9 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
             const DeepCollectionEquality()
                 .equals(other._activeSkills, _activeSkills) &&
             const DeepCollectionEquality()
-                .equals(other._skillAttempted, _skillAttempted));
+                .equals(other._skillAttempted, _skillAttempted) &&
+            const DeepCollectionEquality()
+                .equals(other._safetyFlags, _safetyFlags));
   }
 
   @override
@@ -1677,7 +1721,8 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
       energyLevel,
       shouldAssess,
       const DeepCollectionEquality().hash(_activeSkills),
-      const DeepCollectionEquality().hash(_skillAttempted));
+      const DeepCollectionEquality().hash(_skillAttempted),
+      const DeepCollectionEquality().hash(_safetyFlags));
 
   @JsonKey(ignore: true)
   @override
@@ -1707,11 +1752,12 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)
         voiceResponseReceived,
   }) {
     return voiceResponseReceived(transcript, responseText, mode, energyLevel,
-        shouldAssess, activeSkills, skillAttempted);
+        shouldAssess, activeSkills, skillAttempted, safetyFlags);
   }
 
   @override
@@ -1733,11 +1779,12 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
   }) {
     return voiceResponseReceived?.call(transcript, responseText, mode,
-        energyLevel, shouldAssess, activeSkills, skillAttempted);
+        energyLevel, shouldAssess, activeSkills, skillAttempted, safetyFlags);
   }
 
   @override
@@ -1759,13 +1806,14 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
             int? energyLevel,
             bool? shouldAssess,
             List<String>? activeSkills,
-            Map<String, dynamic>? skillAttempted)?
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags)?
         voiceResponseReceived,
     required TResult orElse(),
   }) {
     if (voiceResponseReceived != null) {
       return voiceResponseReceived(transcript, responseText, mode, energyLevel,
-          shouldAssess, activeSkills, skillAttempted);
+          shouldAssess, activeSkills, skillAttempted, safetyFlags);
     }
     return orElse();
   }
@@ -1829,7 +1877,8 @@ abstract class VoiceResponseReceivedEvent implements ConversationEvent {
           final int? energyLevel,
           final bool? shouldAssess,
           final List<String>? activeSkills,
-          final Map<String, dynamic>? skillAttempted}) =
+          final Map<String, dynamic>? skillAttempted,
+          final Map<String, dynamic>? safetyFlags}) =
       _$VoiceResponseReceivedEventImpl;
 
   String get transcript;
@@ -1839,6 +1888,7 @@ abstract class VoiceResponseReceivedEvent implements ConversationEvent {
   bool? get shouldAssess;
   List<String>? get activeSkills;
   Map<String, dynamic>? get skillAttempted;
+  Map<String, dynamic>? get safetyFlags;
   @JsonKey(ignore: true)
   _$$VoiceResponseReceivedEventImplCopyWith<_$VoiceResponseReceivedEventImpl>
       get copyWith => throw _privateConstructorUsedError;

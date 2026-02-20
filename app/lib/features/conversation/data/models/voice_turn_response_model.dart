@@ -30,6 +30,8 @@ class VoiceTurnResponseModel {
   final List<String>? activeSkills;
   @JsonKey(name: 'skill_attempted')
   final Map<String, dynamic>? skillAttempted;
+  @JsonKey(name: 'safety_flags')
+  final Map<String, dynamic>? safetyFlags;
 
   const VoiceTurnResponseModel({
     required this.transcript,
@@ -44,6 +46,7 @@ class VoiceTurnResponseModel {
     this.shouldAssess,
     this.activeSkills,
     this.skillAttempted,
+    this.safetyFlags,
   });
 
   factory VoiceTurnResponseModel.fromJson(Map<String, dynamic> json) =>
@@ -64,5 +67,6 @@ class VoiceTurnResponseModel {
         shouldAssess: shouldAssess,
         activeSkills: activeSkills,
         skillAttempted: skillAttempted,
+        safetyFlags: safetyFlags,
       );
 }

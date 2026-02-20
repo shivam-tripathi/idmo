@@ -23,6 +23,7 @@ VoiceTurnResponseModel _$VoiceTurnResponseModelFromJson(
           ?.map((e) => e as String)
           .toList(),
       skillAttempted: json['skill_attempted'] as Map<String, dynamic>?,
+      safetyFlags: json['safety_flags'] as Map<String, dynamic>?,
     );
 
 Map<String, dynamic> _$VoiceTurnResponseModelToJson(
@@ -40,4 +41,5 @@ Map<String, dynamic> _$VoiceTurnResponseModelToJson(
       'should_assess': instance.shouldAssess,
       'active_skills': instance.activeSkills,
       'skill_attempted': instance.skillAttempted,
+      'safety_flags': instance.safetyFlags,
     };

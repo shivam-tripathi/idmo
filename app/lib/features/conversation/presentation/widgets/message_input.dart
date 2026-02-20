@@ -431,6 +431,7 @@ class _MessageInputState extends State<MessageInput> {
                     shouldAssess: response.shouldAssess,
                     activeSkills: response.activeSkills,
                     skillAttempted: response.skillAttempted,
+                    safetyFlags: response.safetyFlags,
                   ),
                 );
           }
@@ -691,6 +692,7 @@ class _MessageInputState extends State<MessageInput> {
                     shouldAssess: response.shouldAssess,
                     activeSkills: response.activeSkills,
                     skillAttempted: response.skillAttempted,
+                    safetyFlags: response.safetyFlags,
                   ),
                 );
           }

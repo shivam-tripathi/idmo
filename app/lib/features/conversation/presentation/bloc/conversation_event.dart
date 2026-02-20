@@ -49,5 +49,6 @@ class ConversationEvent with _$ConversationEvent {
     bool? shouldAssess,
     List<String>? activeSkills,
     Map<String, dynamic>? skillAttempted,
+    Map<String, dynamic>? safetyFlags,
   }) = VoiceResponseReceivedEvent;
 }
