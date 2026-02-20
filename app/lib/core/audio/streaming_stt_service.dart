@@ -233,6 +233,7 @@ class StreamingSTTService {
   /// Parse WAV header to find the data chunk offset
   ///
   /// Returns the byte offset where PCM data starts, or 44 as fallback
+  /// Bug #2 fix: Only read header region (64KB max) instead of entire file
   Future<int> _findWavDataOffset(String filePath) async {
     try {
       final file = File(filePath);
@@ -241,7 +242,16 @@ class StreamingSTTService {
         return 44; // Fallback
       }
 
-      final bytes = await file.readAsBytes();
+      // Only read first 64KB - WAV headers are typically < 1KB
+      // This avoids loading multi-MB audio files into memory
+      const maxHeaderSize = 64 * 1024; // 64KB
+      final fileLength = await file.length();
+      final bytesToRead = fileLength < maxHeaderSize ? fileLength : maxHeaderSize;
+
+      final randomAccessFile = await file.open(mode: FileMode.read);
+      final bytes = await randomAccessFile.read(bytesToRead);
+      await randomAccessFile.close();
+
       if (bytes.length < 44) {
         AppLogger.w('StreamingSTT: File too small to be valid WAV');
         return 44;

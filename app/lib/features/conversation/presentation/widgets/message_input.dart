@@ -7,7 +7,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import '../../../../core/audio/silence_detector.dart';
-import '../../../../core/audio/streaming_stt_service.dart';
+import '../../../../core/audio/streaming_stt_service.dart' as stt;
 import '../../../../core/storage/audio_storage_service.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../injection_container.dart';
@@ -41,7 +41,7 @@ class _MessageInputState extends State<MessageInput> {
 
   // Streaming STT support
   VoiceConfig? _voiceConfig;
-  StreamingSTTService? _streamingSTT;
+  stt.StreamingSTTService? _streamingSTT;
   Timer? _fileStreamingTimer;
   Timer? _streamingFallbackTimer; // Timeout fallback if final transcript never arrives
   StreamSubscription? _connectionStateSubscription; // Fix #4: Track subscription
@@ -244,7 +244,7 @@ class _MessageInputState extends State<MessageInput> {
       final tokenResponse = await repo.getStreamingToken();
 
       // Initialize streaming service with enhanced features
-      _streamingSTT = StreamingSTTService();
+      _streamingSTT = stt.StreamingSTTService();
 
       // Listen for connection state changes (Fix #4: Store subscription)
       _connectionStateSubscription?.cancel();
@@ -253,19 +253,19 @@ class _MessageInputState extends State<MessageInput> {
 
         setState(() {
           switch (connectionState) {
-            case ConnectionState.connecting:
+            case stt.ConnectionState.connecting:
               _connectionStatus = 'Connecting...';
               break;
-            case ConnectionState.connected:
+            case stt.ConnectionState.connected:
               _connectionStatus = 'Connected';
               break;
-            case ConnectionState.reconnecting:
+            case stt.ConnectionState.reconnecting:
               _connectionStatus = 'Reconnecting...';
               break;
-            case ConnectionState.disconnected:
+            case stt.ConnectionState.disconnected:
               _connectionStatus = 'Disconnected';
               break;
-            case ConnectionState.failed:
+            case stt.ConnectionState.failed:
               _connectionStatus = 'Connection failed';
               break;
           }
@@ -537,6 +537,35 @@ class _MessageInputState extends State<MessageInput> {
 
           // Bug #2 fix: Graceful fallback to batch mode instead of just showing error
           if (_currentRecordingPath.isNotEmpty) {
+            final recordingFile = File(_currentRecordingPath);
+            if (!await recordingFile.exists()) {
+              AppLogger.e('MessageInput: Fallback recording file missing');
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Recording missing, please try again'),
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+              }
+              return;
+            }
+
+            // Bug #1 fix: Check for speech before fallback (avoid sending silent audio)
+            if (!_silenceDetector.speechDetected) {
+              AppLogger.i('MessageInput: Timeout fallback skipped - no speech detected');
+              _deleteRecordingFile();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('No voice detected in recording'),
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+              }
+              return;
+            }
+
             AppLogger.i('MessageInput: Retrying with batch transcription');
 
             // Show fallback message to user
@@ -692,10 +721,15 @@ class _MessageInputState extends State<MessageInput> {
               AppLogger.e('MessageInput: Error handling TTS audio', e);
             }
           }
+
+          // Bug #3 fix: Delete temp recording file after successful send
+          _deleteRecordingFile();
         },
       );
     } catch (e) {
       AppLogger.e('MessageInput: Error sending voice message', e);
+      // Bug #3 fix: Delete temp file even on error
+      _deleteRecordingFile();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error sending voice message: $e')),

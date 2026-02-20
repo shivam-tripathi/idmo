@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/entities/safety_flags.dart';
 import '../../../../core/utils/logger.dart';
 import '../../domain/entities/message.dart';
 import '../../domain/entities/agent_response.dart';
@@ -405,16 +406,16 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       timestamp: DateTime.now(),
     );
 
-    // Bug #3 fix: Populate metadata from voice response
+    final mode = _parseConversationMode(event.mode);
+    final skillAttempted = event.skillAttempted;
+    final skillAttempt = _buildSkillAttempt(skillAttempted);
+
     final metadata = MessageMetadata(
-      mode: event.mode != null ? ConversationMode.values.firstWhere(
-        (m) => m.name == event.mode,
-        orElse: () => ConversationMode.freeConversation,
-      ) : null,
+      mode: mode,
       energyLevel: event.energyLevel,
       shouldAssess: event.shouldAssess,
       activeSkills: event.activeSkills,
-      skillAttemptId: event.skillAttempted?['skill_id'] as String?,
+      skillAttemptId: skillAttempted?['skill_id'] as String?,
     );
 
     final assistantMessage = Message(
@@ -432,8 +433,52 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       sessionId: _currentSessionId!,
       childId: _currentChildId!,
       messages: _currentMessages,
-      lastResponse: null,
+      lastResponse: AgentResponse(
+        responseText: event.responseText,
+        skillAttempted: skillAttempt,
+        energyLevel: event.energyLevel ?? 5,
+        shouldAssess: event.shouldAssess ?? false,
+        safetyFlags: const SafetyFlags.safe(),
+        mode: event.mode ?? 'free_conversation',
+        confidence: 1.0,
+        activeSkills: event.activeSkills ?? const [],
+      ),
     ));
+  }
+
+  ConversationMode? _parseConversationMode(String? mode) {
+    if (mode == null || mode.isEmpty) return null;
+    switch (mode) {
+      case 'free_conversation':
+      case 'freeConversation':
+        return ConversationMode.freeConversation;
+      case 'prepared_module':
+      case 'preparedModule':
+        return ConversationMode.preparedModule;
+      case 'assessment':
+        return ConversationMode.assessment;
+      case 'safety_redirect':
+      case 'safetyRedirect':
+        return ConversationMode.safetyRedirect;
+      case 'academic_focused':
+      case 'academicFocused':
+        return ConversationMode.academicFocused;
+      default:
+        return ConversationMode.freeConversation;
+    }
+  }
+
+  SkillAttempt? _buildSkillAttempt(Map<String, dynamic>? raw) {
+    if (raw == null) return null;
+    final skillId = raw['skill_id'] as String?;
+    final skillName = raw['skill_name'] as String?;
+    if (skillId == null || skillName == null) return null;
+    return SkillAttempt(
+      skillId: skillId,
+      skillName: skillName,
+      context: (raw['context'] as String?) ?? '',
+      confidence: (raw['confidence'] as num?)?.toDouble() ?? 0.0,
+    );
   }
 
   @override

@@ -401,6 +401,11 @@ class _ChatPageState extends State<ChatPage>
               ConversationEvent.voiceResponseReceived(
                 transcript: response.transcript,
                 responseText: response.responseText,
+                mode: response.mode,
+                energyLevel: response.energyLevel,
+                shouldAssess: response.shouldAssess,
+                activeSkills: response.activeSkills,
+                skillAttempted: response.skillAttempted,
               ),
             );
           }

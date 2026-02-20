@@ -144,6 +144,9 @@ class MessageMetadataModel {
       case 'safety_redirect':
       case 'safetyRedirect':
         return ConversationMode.safetyRedirect;
+      case 'academic_focused':
+      case 'academicFocused':
+        return ConversationMode.academicFocused;
       default:
         return ConversationMode.freeConversation;
     }

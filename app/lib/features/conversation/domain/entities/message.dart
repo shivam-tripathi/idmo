@@ -83,6 +83,7 @@ enum ConversationMode {
   preparedModule,
   assessment,
   safetyRedirect,
+  academicFocused,
 }
 
 /// Safety flags from safety monitor
