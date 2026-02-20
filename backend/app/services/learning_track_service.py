@@ -339,8 +339,8 @@ class LearningTrackService:
         if not obj_progress:
             return None
 
-        # Calculate how many correct attempts needed for mastery (3 in a row or 5 total)
-        needed_correct = 3  # Conservative: 3 consecutive correct
+        # Current mastery policy is aligned with prompt guidance.
+        needed_correct = 3
 
         return {
             "track_id": track.track_id,
@@ -393,11 +393,10 @@ class LearningTrackService:
         if obj_progress.status == "not_started":
             obj_progress.status = "in_progress"
 
-        # Check mastery threshold: 3 correct in a row OR 5 total correct
+        # Check mastery threshold: 3 correct attempts.
         mastered = False
-        if obj_progress.correct_attempts >= 5:
+        if obj_progress.correct_attempts >= 3:
             mastered = True
-        # TODO: Add logic for "3 consecutive correct" (requires tracking recent attempts)
 
         if mastered and obj_progress.status != "mastered":
             obj_progress.status = "mastered"

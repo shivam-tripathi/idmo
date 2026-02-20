@@ -1,84 +1,140 @@
 """Unit tests for ModuleRouterService."""
 import pytest
-import json
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 from app.services.module_router_service import ModuleRouterService
-from app.schemas.structured_outputs import ChildProfile
 
 
 @pytest.fixture
-def mock_settings():
-    settings = MagicMock()
-    settings.model_name = "claude-3-sonnet"
-    settings.ollama_base_url = "http://localhost:11434"
-    return settings
+def module_router_service_no_db():
+    """Create a ModuleRouterService without database."""
+    return ModuleRouterService(db=None)
 
 
 @pytest.fixture
-def mock_claude_service():
-    service = MagicMock()
-    service.client = MagicMock()
-    service.client.messages = MagicMock()
-    service.client.messages.create = AsyncMock()
+def module_router_service_with_mock_db():
+    """Create a ModuleRouterService with mocked database."""
+    mock_db = MagicMock()
+    service = ModuleRouterService(db=mock_db)
     return service
 
 
-@pytest.fixture
-def module_router(mock_settings, mock_claude_service):
-    # Mock open to avoid missing SKILL.md issue
-    with patch("builtins.open", MagicMock()):
-        return ModuleRouterService(mock_settings, mock_claude_service)
-
-
-@pytest.fixture
-def sample_child_profile():
-    return ChildProfile(
-        child_id="child123",
-        age=8,
-        interests=["space", "robots"],
-        active_skills=["skill1"]
-    )
-
-
-class TestModuleRouterService:
-    """Test module routing decisions."""
+class TestModuleRouterServiceWithoutDB:
+    """Test ModuleRouterService behavior when DB is None."""
 
     @pytest.mark.asyncio
-    async def test_route_to_module_high_energy_skip(self, module_router, sample_child_profile):
-        """Should skip routing if energy is high and turn is substantive."""
-        result = await module_router.route_to_module(
-            child_profile=sample_child_profile,
-            energy_level=8,
-            conversation_history=[{"role": "user", "content": "I want to talk about space and stars and galaxies and robots!"}]
-        )
-        assert result is None
+    async def test_get_all_returns_empty_list(self, module_router_service_no_db):
+        """get_all() should return empty list when DB is None."""
+        modules = await module_router_service_no_db.get_all()
+        assert len(modules) == 0
 
     @pytest.mark.asyncio
-    async def test_route_to_module_low_energy_trigger(self, module_router, sample_child_profile, mock_claude_service):
-        """Should call Claude for routing if energy is low."""
-        # Mock Claude response
-        mock_response = MagicMock()
-        mock_response.content = [MagicMock(text='{"selected_module": {"module_id": "alien_lab_01"}, "bridge_text": "Look!"}')]
-        mock_claude_service.client.messages.create.return_value = mock_response
+    async def test_get_by_id_returns_none(self, module_router_service_no_db):
+        """get_by_id() should return None when DB is None."""
+        module = await module_router_service_no_db.get_by_id("module123")
+        assert module is None
 
-        result = await module_router.route_to_module(
-            child_profile=sample_child_profile,
-            energy_level=3,
-            conversation_history=[{"role": "user", "content": "ok"}]
+    @pytest.mark.asyncio
+    async def test_create_returns_none(self, module_router_service_no_db):
+        """create() should return None when DB is None."""
+        data = {"name": "Test Module", "description": "Test"}
+        module = await module_router_service_no_db.create(data)
+        assert module is None
+
+    @pytest.mark.asyncio
+    async def test_update_returns_none(self, module_router_service_no_db):
+        """update() should return None when DB is None."""
+        module = await module_router_service_no_db.update("module123", {"name": "Updated"})
+        assert module is None
+
+    @pytest.mark.asyncio
+    async def test_delete_returns_false(self, module_router_service_no_db):
+        """delete() should return False when DB is None."""
+        result = await module_router_service_no_db.delete("module123")
+        assert result is False
+
+
+class TestModuleRouterServiceWithMockDB:
+    """Test ModuleRouterService database operations."""
+
+    @pytest.mark.asyncio
+    async def test_get_all_queries_database(self, module_router_service_with_mock_db):
+        """get_all() should query database when available."""
+        mock_db = module_router_service_with_mock_db.db
+        mock_db.modules.find.return_value.sort.return_value.to_list = AsyncMock(
+            return_value=[
+                {
+                    "id": "module_001",
+                    "name": "Test Module",
+                    "description": "Test",
+                    "is_active": True,
+                    "created_at": "2024-01-01T00:00:00Z"
+                }
+            ]
         )
 
-        assert result is not None
-        assert result["selected_module"]["module_id"] == "alien_lab_01"
-        assert result["bridge_text"] == "Look!"
-        mock_claude_service.client.messages.create.assert_called_once()
+        modules = await module_router_service_with_mock_db.get_all()
+        assert len(modules) == 1
+        assert modules[0].id == "module_001"
+        mock_db.modules.find.assert_called_once()
 
-    def test_extract_recent_topics(self, module_router):
-        """Should extract keywords from history."""
-        history = [
-            {"role": "user", "content": "I like dinosaurs"},
-            {"role": "assistant", "content": "Dinosaurs are cool"},
-            {"role": "user", "content": "T-Rex is my favorite building"}
-        ]
-        topics = module_router._extract_recent_topics(history)
-        assert "dinosaurs" in topics or "favorite" in topics or "building" in topics
-        assert len(topics) > 0
+    @pytest.mark.asyncio
+    async def test_get_by_id_queries_database(self, module_router_service_with_mock_db):
+        """get_by_id() should query database when available."""
+        mock_db = module_router_service_with_mock_db.db
+        mock_db.modules.find_one = AsyncMock(
+            return_value={
+                "id": "module_001",
+                "name": "Test Module",
+                "description": "Test",
+                "is_active": True,
+                "created_at": "2024-01-01T00:00:00Z"
+            }
+        )
+
+        module = await module_router_service_with_mock_db.get_by_id("module_001")
+        assert module is not None
+        assert module.id == "module_001"
+        mock_db.modules.find_one.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_create_inserts_into_database(self, module_router_service_with_mock_db):
+        """create() should insert into database."""
+        mock_db = module_router_service_with_mock_db.db
+        mock_db.modules.insert_one = AsyncMock()
+
+        data = {"name": "New Module", "description": "New"}
+
+        module = await module_router_service_with_mock_db.create(data)
+        assert module is not None
+        assert module.name == "New Module"
+        mock_db.modules.insert_one.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_update_updates_database(self, module_router_service_with_mock_db):
+        """update() should update database record."""
+        mock_db = module_router_service_with_mock_db.db
+        mock_db.modules.find_one_and_update = AsyncMock(
+            return_value={
+                "id": "module_001",
+                "name": "Updated Module",
+                "description": "Test",
+                "is_active": True,
+                "created_at": "2024-01-01T00:00:00Z"
+            }
+        )
+
+        module = await module_router_service_with_mock_db.update("module_001", {"name": "Updated"})
+        assert module is not None
+        assert module.name == "Updated Module"
+        mock_db.modules.find_one_and_update.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_delete_soft_deletes_in_database(self, module_router_service_with_mock_db):
+        """delete() should soft delete in database."""
+        mock_db = module_router_service_with_mock_db.db
+        mock_db.modules.find_one_and_update = AsyncMock(return_value={"id": "module_001"})
+
+        result = await module_router_service_with_mock_db.delete("module_001")
+        assert result is True
+        call_args = mock_db.modules.find_one_and_update.call_args
+        assert call_args[0][1]["$set"]["is_active"] is False

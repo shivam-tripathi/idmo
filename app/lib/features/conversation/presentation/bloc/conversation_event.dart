@@ -43,5 +43,11 @@ class ConversationEvent with _$ConversationEvent {
   const factory ConversationEvent.voiceResponseReceived({
     required String transcript,
     required String responseText,
+    // Agent state fields (Bug #2 & #3 fix)
+    String? mode,
+    int? energyLevel,
+    bool? shouldAssess,
+    List<String>? activeSkills,
+    Map<String, dynamic>? skillAttempted,
   }) = VoiceResponseReceivedEvent;
 }

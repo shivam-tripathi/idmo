@@ -40,7 +40,7 @@ class ModuleRouterService:
         """Select appropriate module if conversation is thin or energy low.
 
         Returns:
-            Module routing decision with module_id, match_score, bridge_text, etc.
+            Module routing decision with module id, match_score, bridge_text, etc.
             None if should continue free conversation.
         """
         logger.info(
@@ -94,10 +94,8 @@ class ModuleRouterService:
                 logger.info("Router decided to continue free conversation")
                 return None
 
-            logger.info(
-                f"Module selected: {selected_module.get('module_id')} "
-                f"(score: {selected_module.get('match_score')})"
-            )
+            module_id = selected_module.get("module_id") or selected_module.get("id")
+            logger.info(f"Module selected: {module_id} (score: {selected_module.get('match_score')})")
             return result_data
 
         except Exception as e:

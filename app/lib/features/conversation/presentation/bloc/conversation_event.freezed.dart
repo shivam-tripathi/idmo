@@ -18,7 +18,8 @@ final _privateConstructorUsedError = UnsupportedError(
 mixin _$ConversationEvent {
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId, String? trackId)
+    required TResult Function(
+            String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -28,13 +29,21 @@ mixin _$ConversationEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
-    required TResult Function(String transcript, String responseText)
+    required TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)
         voiceResponseReceived,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -42,13 +51,21 @@ mixin _$ConversationEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
-    TResult? Function(String transcript, String responseText)?
+    TResult? Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -56,7 +73,14 @@ mixin _$ConversationEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
-    TResult Function(String transcript, String responseText)?
+    TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
     required TResult orElse(),
   }) =>
@@ -202,7 +226,8 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
   @override
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId, String? trackId)
+    required TResult Function(
+            String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -212,7 +237,14 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
-    required TResult Function(String transcript, String responseText)
+    required TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)
         voiceResponseReceived,
   }) {
     return createSession(childId, characterId, trackId);
@@ -221,7 +253,8 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -229,7 +262,14 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
-    TResult? Function(String transcript, String responseText)?
+    TResult? Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
   }) {
     return createSession?.call(childId, characterId, trackId);
@@ -238,7 +278,8 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -246,7 +287,14 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
-    TResult Function(String transcript, String responseText)?
+    TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
     required TResult orElse(),
   }) {
@@ -395,7 +443,8 @@ class _$SendMessageEventImpl implements SendMessageEvent {
   @override
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId, String? trackId)
+    required TResult Function(
+            String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -405,7 +454,14 @@ class _$SendMessageEventImpl implements SendMessageEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
-    required TResult Function(String transcript, String responseText)
+    required TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)
         voiceResponseReceived,
   }) {
     return sendMessage(message, characterId);
@@ -414,7 +470,8 @@ class _$SendMessageEventImpl implements SendMessageEvent {
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -422,7 +479,14 @@ class _$SendMessageEventImpl implements SendMessageEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
-    TResult? Function(String transcript, String responseText)?
+    TResult? Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
   }) {
     return sendMessage?.call(message, characterId);
@@ -431,7 +495,8 @@ class _$SendMessageEventImpl implements SendMessageEvent {
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -439,7 +504,14 @@ class _$SendMessageEventImpl implements SendMessageEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
-    TResult Function(String transcript, String responseText)?
+    TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
     required TResult orElse(),
   }) {
@@ -577,7 +649,8 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
   @override
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId, String? trackId)
+    required TResult Function(
+            String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -587,7 +660,14 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
-    required TResult Function(String transcript, String responseText)
+    required TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)
         voiceResponseReceived,
   }) {
     return loadHistory(limit);
@@ -596,7 +676,8 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -604,7 +685,14 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
-    TResult? Function(String transcript, String responseText)?
+    TResult? Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
   }) {
     return loadHistory?.call(limit);
@@ -613,7 +701,8 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -621,7 +710,14 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
-    TResult Function(String transcript, String responseText)?
+    TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
     required TResult orElse(),
   }) {
@@ -775,7 +871,8 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
   @override
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId, String? trackId)
+    required TResult Function(
+            String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -785,7 +882,14 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
-    required TResult Function(String transcript, String responseText)
+    required TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)
         voiceResponseReceived,
   }) {
     return resumeSession(sessionId, childId, characterId);
@@ -794,7 +898,8 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -802,7 +907,14 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
-    TResult? Function(String transcript, String responseText)?
+    TResult? Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
   }) {
     return resumeSession?.call(sessionId, childId, characterId);
@@ -811,7 +923,8 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -819,7 +932,14 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
-    TResult Function(String transcript, String responseText)?
+    TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
     required TResult orElse(),
   }) {
@@ -932,7 +1052,8 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
   @override
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId, String? trackId)
+    required TResult Function(
+            String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -942,7 +1063,14 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
-    required TResult Function(String transcript, String responseText)
+    required TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)
         voiceResponseReceived,
   }) {
     return deleteSession();
@@ -951,7 +1079,8 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -959,7 +1088,14 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
-    TResult? Function(String transcript, String responseText)?
+    TResult? Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
   }) {
     return deleteSession?.call();
@@ -968,7 +1104,8 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -976,7 +1113,14 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
-    TResult Function(String transcript, String responseText)?
+    TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
     required TResult orElse(),
   }) {
@@ -1079,7 +1223,8 @@ class _$RetryEventImpl implements RetryEvent {
   @override
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId, String? trackId)
+    required TResult Function(
+            String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -1089,7 +1234,14 @@ class _$RetryEventImpl implements RetryEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
-    required TResult Function(String transcript, String responseText)
+    required TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)
         voiceResponseReceived,
   }) {
     return retry();
@@ -1098,7 +1250,8 @@ class _$RetryEventImpl implements RetryEvent {
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -1106,7 +1259,14 @@ class _$RetryEventImpl implements RetryEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
-    TResult? Function(String transcript, String responseText)?
+    TResult? Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
   }) {
     return retry?.call();
@@ -1115,7 +1275,8 @@ class _$RetryEventImpl implements RetryEvent {
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -1123,7 +1284,14 @@ class _$RetryEventImpl implements RetryEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
-    TResult Function(String transcript, String responseText)?
+    TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
     required TResult orElse(),
   }) {
@@ -1226,7 +1394,8 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
   @override
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId, String? trackId)
+    required TResult Function(
+            String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -1236,7 +1405,14 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
-    required TResult Function(String transcript, String responseText)
+    required TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)
         voiceResponseReceived,
   }) {
     return clearError();
@@ -1245,7 +1421,8 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -1253,7 +1430,14 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
-    TResult? Function(String transcript, String responseText)?
+    TResult? Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
   }) {
     return clearError?.call();
@@ -1262,7 +1446,8 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -1270,7 +1455,14 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
-    TResult Function(String transcript, String responseText)?
+    TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
     required TResult orElse(),
   }) {
@@ -1342,7 +1534,14 @@ abstract class _$$VoiceResponseReceivedEventImplCopyWith<$Res> {
           $Res Function(_$VoiceResponseReceivedEventImpl) then) =
       __$$VoiceResponseReceivedEventImplCopyWithImpl<$Res>;
   @useResult
-  $Res call({String transcript, String responseText});
+  $Res call(
+      {String transcript,
+      String responseText,
+      String? mode,
+      int? energyLevel,
+      bool? shouldAssess,
+      List<String>? activeSkills,
+      Map<String, dynamic>? skillAttempted});
 }
 
 /// @nodoc
@@ -1360,6 +1559,11 @@ class __$$VoiceResponseReceivedEventImplCopyWithImpl<$Res>
   $Res call({
     Object? transcript = null,
     Object? responseText = null,
+    Object? mode = freezed,
+    Object? energyLevel = freezed,
+    Object? shouldAssess = freezed,
+    Object? activeSkills = freezed,
+    Object? skillAttempted = freezed,
   }) {
     return _then(_$VoiceResponseReceivedEventImpl(
       transcript: null == transcript
@@ -1370,6 +1574,26 @@ class __$$VoiceResponseReceivedEventImplCopyWithImpl<$Res>
           ? _value.responseText
           : responseText // ignore: cast_nullable_to_non_nullable
               as String,
+      mode: freezed == mode
+          ? _value.mode
+          : mode // ignore: cast_nullable_to_non_nullable
+              as String?,
+      energyLevel: freezed == energyLevel
+          ? _value.energyLevel
+          : energyLevel // ignore: cast_nullable_to_non_nullable
+              as int?,
+      shouldAssess: freezed == shouldAssess
+          ? _value.shouldAssess
+          : shouldAssess // ignore: cast_nullable_to_non_nullable
+              as bool?,
+      activeSkills: freezed == activeSkills
+          ? _value._activeSkills
+          : activeSkills // ignore: cast_nullable_to_non_nullable
+              as List<String>?,
+      skillAttempted: freezed == skillAttempted
+          ? _value._skillAttempted
+          : skillAttempted // ignore: cast_nullable_to_non_nullable
+              as Map<String, dynamic>?,
     ));
   }
 }
@@ -1378,16 +1602,50 @@ class __$$VoiceResponseReceivedEventImplCopyWithImpl<$Res>
 
 class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
   const _$VoiceResponseReceivedEventImpl(
-      {required this.transcript, required this.responseText});
+      {required this.transcript,
+      required this.responseText,
+      this.mode,
+      this.energyLevel,
+      this.shouldAssess,
+      final List<String>? activeSkills,
+      final Map<String, dynamic>? skillAttempted})
+      : _activeSkills = activeSkills,
+        _skillAttempted = skillAttempted;
 
   @override
   final String transcript;
   @override
   final String responseText;
+// Agent state fields (Bug #2 & #3 fix)
+  @override
+  final String? mode;
+  @override
+  final int? energyLevel;
+  @override
+  final bool? shouldAssess;
+  final List<String>? _activeSkills;
+  @override
+  List<String>? get activeSkills {
+    final value = _activeSkills;
+    if (value == null) return null;
+    if (_activeSkills is EqualUnmodifiableListView) return _activeSkills;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(value);
+  }
+
+  final Map<String, dynamic>? _skillAttempted;
+  @override
+  Map<String, dynamic>? get skillAttempted {
+    final value = _skillAttempted;
+    if (value == null) return null;
+    if (_skillAttempted is EqualUnmodifiableMapView) return _skillAttempted;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableMapView(value);
+  }
 
   @override
   String toString() {
-    return 'ConversationEvent.voiceResponseReceived(transcript: $transcript, responseText: $responseText)';
+    return 'ConversationEvent.voiceResponseReceived(transcript: $transcript, responseText: $responseText, mode: $mode, energyLevel: $energyLevel, shouldAssess: $shouldAssess, activeSkills: $activeSkills, skillAttempted: $skillAttempted)';
   }
 
   @override
@@ -1398,11 +1656,28 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
             (identical(other.transcript, transcript) ||
                 other.transcript == transcript) &&
             (identical(other.responseText, responseText) ||
-                other.responseText == responseText));
+                other.responseText == responseText) &&
+            (identical(other.mode, mode) || other.mode == mode) &&
+            (identical(other.energyLevel, energyLevel) ||
+                other.energyLevel == energyLevel) &&
+            (identical(other.shouldAssess, shouldAssess) ||
+                other.shouldAssess == shouldAssess) &&
+            const DeepCollectionEquality()
+                .equals(other._activeSkills, _activeSkills) &&
+            const DeepCollectionEquality()
+                .equals(other._skillAttempted, _skillAttempted));
   }
 
   @override
-  int get hashCode => Object.hash(runtimeType, transcript, responseText);
+  int get hashCode => Object.hash(
+      runtimeType,
+      transcript,
+      responseText,
+      mode,
+      energyLevel,
+      shouldAssess,
+      const DeepCollectionEquality().hash(_activeSkills),
+      const DeepCollectionEquality().hash(_skillAttempted));
 
   @JsonKey(ignore: true)
   @override
@@ -1414,7 +1689,8 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
   @override
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(String childId, String? characterId, String? trackId)
+    required TResult Function(
+            String childId, String? characterId, String? trackId)
         createSession,
     required TResult Function(String message, String? characterId) sendMessage,
     required TResult Function(int? limit) loadHistory,
@@ -1424,16 +1700,25 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
     required TResult Function() deleteSession,
     required TResult Function() retry,
     required TResult Function() clearError,
-    required TResult Function(String transcript, String responseText)
+    required TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)
         voiceResponseReceived,
   }) {
-    return voiceResponseReceived(transcript, responseText);
+    return voiceResponseReceived(transcript, responseText, mode, energyLevel,
+        shouldAssess, activeSkills, skillAttempted);
   }
 
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult? Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult? Function(String message, String? characterId)? sendMessage,
     TResult? Function(int? limit)? loadHistory,
     TResult? Function(String sessionId, String childId, String? characterId)?
@@ -1441,16 +1726,25 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
     TResult? Function()? deleteSession,
     TResult? Function()? retry,
     TResult? Function()? clearError,
-    TResult? Function(String transcript, String responseText)?
+    TResult? Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
   }) {
-    return voiceResponseReceived?.call(transcript, responseText);
+    return voiceResponseReceived?.call(transcript, responseText, mode,
+        energyLevel, shouldAssess, activeSkills, skillAttempted);
   }
 
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(String childId, String? characterId, String? trackId)? createSession,
+    TResult Function(String childId, String? characterId, String? trackId)?
+        createSession,
     TResult Function(String message, String? characterId)? sendMessage,
     TResult Function(int? limit)? loadHistory,
     TResult Function(String sessionId, String childId, String? characterId)?
@@ -1458,12 +1752,20 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
     TResult Function()? deleteSession,
     TResult Function()? retry,
     TResult Function()? clearError,
-    TResult Function(String transcript, String responseText)?
+    TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted)?
         voiceResponseReceived,
     required TResult orElse(),
   }) {
     if (voiceResponseReceived != null) {
-      return voiceResponseReceived(transcript, responseText);
+      return voiceResponseReceived(transcript, responseText, mode, energyLevel,
+          shouldAssess, activeSkills, skillAttempted);
     }
     return orElse();
   }
@@ -1521,11 +1823,22 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
 
 abstract class VoiceResponseReceivedEvent implements ConversationEvent {
   const factory VoiceResponseReceivedEvent(
-      {required final String transcript,
-      required final String responseText}) = _$VoiceResponseReceivedEventImpl;
+          {required final String transcript,
+          required final String responseText,
+          final String? mode,
+          final int? energyLevel,
+          final bool? shouldAssess,
+          final List<String>? activeSkills,
+          final Map<String, dynamic>? skillAttempted}) =
+      _$VoiceResponseReceivedEventImpl;
 
   String get transcript;
-  String get responseText;
+  String get responseText; // Agent state fields (Bug #2 & #3 fix)
+  String? get mode;
+  int? get energyLevel;
+  bool? get shouldAssess;
+  List<String>? get activeSkills;
+  Map<String, dynamic>? get skillAttempted;
   @JsonKey(ignore: true)
   _$$VoiceResponseReceivedEventImplCopyWith<_$VoiceResponseReceivedEventImpl>
       get copyWith => throw _privateConstructorUsedError;

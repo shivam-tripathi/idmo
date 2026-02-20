@@ -1,9 +1,11 @@
 """Voice interaction API routes."""
 from __future__ import annotations
 
+import asyncio
 import base64
 import uuid
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from app.config import get_settings
 from app.logger import get_logger
@@ -103,7 +105,9 @@ async def voice_turn(
 
         try:
             stt = get_stt_service()
-            final_transcript = stt.transcribe(
+            # Run blocking STT in threadpool to avoid blocking event loop
+            final_transcript = await run_in_threadpool(
+                stt.transcribe,
                 audio_bytes,
                 mime_type=mime_type,
                 filename=audio.filename or "audio",
@@ -177,7 +181,11 @@ async def voice_turn(
     if settings.tts_enabled:
         try:
             tts = get_tts_service()
-            wav_bytes, sample_rate = tts.synthesize(response_text)
+            # Run blocking TTS in threadpool to avoid blocking event loop
+            wav_bytes, sample_rate = await run_in_threadpool(
+                tts.synthesize,
+                response_text,
+            )
             audio_b64 = base64.b64encode(wav_bytes).decode("ascii")
         except Exception as e:
             logger.exception("TTS Synthesis failed")
@@ -195,6 +203,12 @@ async def voice_turn(
         "audio_format": audio_format,  # Always "wav" (enforced server-side)
         "sample_rate": sample_rate,
         "tts_error": tts_error,
+        # Agent state (Bug #2 fix: propagate to Flutter)
+        "mode": response.get("mode"),
+        "energy_level": response.get("energy_level"),
+        "should_assess": response.get("should_assess"),
+        "active_skills": response.get("active_skills", []),
+        "skill_attempted": response.get("skill_attempted"),
     }
 
 

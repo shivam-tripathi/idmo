@@ -15,6 +15,21 @@ class VoiceTurnResponseModel {
   final int sampleRate;
   @JsonKey(name: 'tts_error')
   final String? ttsError;
+  // Agent state fields (Bug #2 fix)
+  @JsonKey(name: 'message_id')
+  final String? messageId;
+  @JsonKey(name: 'audio_format')
+  final String? audioFormat;
+  @JsonKey(name: 'mode')
+  final String? mode;
+  @JsonKey(name: 'energy_level')
+  final int? energyLevel;
+  @JsonKey(name: 'should_assess')
+  final bool? shouldAssess;
+  @JsonKey(name: 'active_skills')
+  final List<String>? activeSkills;
+  @JsonKey(name: 'skill_attempted')
+  final Map<String, dynamic>? skillAttempted;
 
   const VoiceTurnResponseModel({
     required this.transcript,
@@ -22,6 +37,13 @@ class VoiceTurnResponseModel {
     required this.audioBase64,
     required this.sampleRate,
     this.ttsError,
+    this.messageId,
+    this.audioFormat,
+    this.mode,
+    this.energyLevel,
+    this.shouldAssess,
+    this.activeSkills,
+    this.skillAttempted,
   });
 
   factory VoiceTurnResponseModel.fromJson(Map<String, dynamic> json) =>
@@ -35,5 +57,12 @@ class VoiceTurnResponseModel {
         audioBase64: audioBase64,
         sampleRate: sampleRate,
         ttsError: ttsError,
+        messageId: messageId,
+        audioFormat: audioFormat,
+        mode: mode,
+        energyLevel: energyLevel,
+        shouldAssess: shouldAssess,
+        activeSkills: activeSkills,
+        skillAttempted: skillAttempted,
       );
 }

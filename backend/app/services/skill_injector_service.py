@@ -1,7 +1,7 @@
 """Skill injector service for naturally embedding cognitive skills."""
 import json
+import hashlib
 from typing import Dict, Any, List, Optional
-from datetime import datetime
 from pathlib import Path
 
 from app.config import Settings
@@ -48,10 +48,14 @@ class SkillInjectorService:
         if not self._should_inject(energy_level, turns_since_last_injection, conversation_history):
             return None
 
-        # Pick a template (simple deterministic selection for now)
+        # Pick a deterministic template so behavior is reproducible.
         templates = self._get_skill_templates(skill_id)
-        import random
-        template = random.choice(templates) if templates else "Tell me more!"
+        template = self._select_deterministic_template(
+            templates=templates,
+            child_id=child_profile.child_id,
+            skill_id=skill_id,
+            conversation_history=conversation_history,
+        ) if templates else "Tell me more!"
 
         return {
             "skill_id": skill_id,
@@ -257,3 +261,20 @@ class SkillInjectorService:
             except json.JSONDecodeError:
                 pass
         return None
+
+    def _select_deterministic_template(
+        self,
+        templates: List[str],
+        child_id: str,
+        skill_id: str,
+        conversation_history: List[Dict[str, str]],
+    ) -> str:
+        """Select a stable template for reproducibility and experimentation."""
+        if not templates:
+            return "Tell me more!"
+
+        last_turn = conversation_history[-1].get("content", "") if conversation_history else ""
+        key = f"{child_id}:{skill_id}:{len(conversation_history)}:{last_turn}"
+        digest = hashlib.sha256(key.encode("utf-8")).hexdigest()
+        index = int(digest[:8], 16) % len(templates)
+        return templates[index]

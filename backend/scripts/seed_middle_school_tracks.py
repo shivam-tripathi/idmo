@@ -1,6 +1,7 @@
 """Seed middle school learning tracks into MongoDB."""
 import asyncio
 import sys
+from datetime import datetime
 from pathlib import Path
 
 # Add backend to path

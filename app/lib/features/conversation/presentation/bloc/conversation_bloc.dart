@@ -405,13 +405,25 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       timestamp: DateTime.now(),
     );
 
+    // Bug #3 fix: Populate metadata from voice response
+    final metadata = MessageMetadata(
+      mode: event.mode != null ? ConversationMode.values.firstWhere(
+        (m) => m.name == event.mode,
+        orElse: () => ConversationMode.freeConversation,
+      ) : null,
+      energyLevel: event.energyLevel,
+      shouldAssess: event.shouldAssess,
+      activeSkills: event.activeSkills,
+      skillAttemptId: event.skillAttempted?['skill_id'] as String?,
+    );
+
     final assistantMessage = Message(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       sessionId: _currentSessionId!,
       role: MessageRole.assistant,
       content: event.responseText,
       timestamp: DateTime.now(),
-      metadata: const MessageMetadata(),
+      metadata: metadata,
     );
 
     _currentMessages = [..._currentMessages, userMessage, assistantMessage];

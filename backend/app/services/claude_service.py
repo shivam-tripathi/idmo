@@ -69,13 +69,17 @@ class ClaudeService:
                 "severity": safety_check.get("severity", "high")
             })
             return
+
+        # Always redact PII before LLM submission.
+        llm_user_message = self.safety_service.redact_pii(user_message)
+        llm_conversation_history = self._redact_history_for_llm(conversation_history)
         
         # 3. Dynamic History & Summary Management
         # Pre-calculate mandatory tokens (Base Prompt + User Message + Instructions)
         structured_instruction = self._get_structured_output_instruction()
         mandatory_tokens = (
             self._estimate_token_count(system_prompt) + 
-            self._estimate_token_count(user_message) +
+            self._estimate_token_count(llm_user_message) +
             self._estimate_token_count(structured_instruction)
         )
         available_budget = self.max_input_tokens - mandatory_tokens
@@ -89,8 +93,8 @@ class ClaudeService:
             # First, try to fit direct history (last 10 turns max for coherence)
             messages, compressed_summary = self._truncate_conversation_history(
                 system_prompt=system_prompt,
-                conversation_history=conversation_history,
-                user_message=user_message,
+                conversation_history=llm_conversation_history,
+                user_message=llm_user_message,
             )
             
             # If we have a summary, we MUST account for its cost in the system prompt
@@ -114,7 +118,7 @@ class ClaudeService:
                     self._metrics["history_compressions"] += 1
                     self._log_metrics("history_compressions")
 
-        messages.append({"role": "user", "content": user_message})
+        messages.append({"role": "user", "content": llm_user_message})
         
         # 4. API Call
         try:
@@ -484,6 +488,18 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
         if not text:
             return 0
         return max(1, len(text) // 4)
+
+    def _redact_history_for_llm(self, history: List[Dict[str, str]]) -> List[Dict[str, str]]:
+        """Apply PII redaction to conversation history before model calls."""
+        redacted_history: List[Dict[str, str]] = []
+        for message in history:
+            redacted_history.append(
+                {
+                    "role": message.get("role", "user"),
+                    "content": self.safety_service.redact_pii(message.get("content", "")),
+                }
+            )
+        return redacted_history
 
     def _truncate_conversation_history(
         self,

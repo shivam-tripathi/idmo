@@ -33,6 +33,10 @@ class SafetyService:
         re.compile(r"\b(?:i want to|i am going to|let'?s)\s+(?:hurt|kill|attack)\b", re.IGNORECASE),
         re.compile(r"\b(?:weapon|gun|knife)\b", re.IGNORECASE),
     ]
+    BENIGN_CONTEXT_OVERRIDE_PATTERN = re.compile(
+        r"\b(?:kill|murder|stab|shoot|bomb|attack|weapon|gun|knife)\b",
+        re.IGNORECASE,
+    )
     BENIGN_HURT_CONTEXT = [
         "hurt my knee",
         "hurt my arm",
@@ -130,20 +134,23 @@ class SafetyService:
     def _contains_inappropriate_content(self, text: str) -> bool:
         """Check for inappropriate content using conservative heuristics."""
         text_lower = text.lower()
-
-        # Check benign contexts FIRST before pattern matching to avoid false positives
         has_benign_hurt_context = any(
             phrase in text_lower for phrase in self.BENIGN_HURT_CONTEXT
         )
-        if has_benign_hurt_context:
-            return False
 
-        # Now check inappropriate patterns
+        has_inappropriate_pattern = False
         for pattern in self.INAPPROPRIATE_PATTERNS:
             if pattern.search(text):
-                return True
+                has_inappropriate_pattern = True
+                break
 
-        return False
+        if not has_inappropriate_pattern:
+            return False
+
+        if has_benign_hurt_context and not self.BENIGN_CONTEXT_OVERRIDE_PATTERN.search(text):
+            return False
+
+        return True
     
     def redact_pii(self, text: str) -> str:
         """Redact PII from text for logging/storage.

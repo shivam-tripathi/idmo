@@ -38,7 +38,7 @@ class TestAuthRoutes:
         # Mock token creation
         with patch('app.api.routes.auth.create_access_token', return_value='access_token'), \
              patch('app.api.routes.auth.create_refresh_token', return_value='refresh_token'), \
-             patch('app.api.routes.auth.hash_password', return_value='hashed_pwd'), \
+             patch('app.api routes.auth.hash_password', return_value='hashed_pwd'), \
              patch('app.api.routes.auth._store_refresh_token', new_callable=AsyncMock):
 
             response = client.post("/api/v1/auth/register", json={

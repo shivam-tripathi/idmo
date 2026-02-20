@@ -14,6 +14,15 @@ VoiceTurnResponseModel _$VoiceTurnResponseModelFromJson(
       audioBase64: json['audio_base64'] as String?,
       sampleRate: (json['sample_rate'] as num).toInt(),
       ttsError: json['tts_error'] as String?,
+      messageId: json['message_id'] as String?,
+      audioFormat: json['audio_format'] as String?,
+      mode: json['mode'] as String?,
+      energyLevel: (json['energy_level'] as num?)?.toInt(),
+      shouldAssess: json['should_assess'] as bool?,
+      activeSkills: (json['active_skills'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList(),
+      skillAttempted: json['skill_attempted'] as Map<String, dynamic>?,
     );
 
 Map<String, dynamic> _$VoiceTurnResponseModelToJson(
@@ -24,4 +33,11 @@ Map<String, dynamic> _$VoiceTurnResponseModelToJson(
       'audio_base64': instance.audioBase64,
       'sample_rate': instance.sampleRate,
       'tts_error': instance.ttsError,
+      'message_id': instance.messageId,
+      'audio_format': instance.audioFormat,
+      'mode': instance.mode,
+      'energy_level': instance.energyLevel,
+      'should_assess': instance.shouldAssess,
+      'active_skills': instance.activeSkills,
+      'skill_attempted': instance.skillAttempted,
     };

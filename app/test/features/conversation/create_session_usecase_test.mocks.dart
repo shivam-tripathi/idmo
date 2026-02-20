@@ -52,6 +52,7 @@ class MockConversationRepository extends _i1.Mock
   _i4.Future<_i2.Either<_i5.Failure, String>> createSession(
     String? childId,
     String? characterId,
+    String? trackId,
   ) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -59,6 +60,7 @@ class MockConversationRepository extends _i1.Mock
           [
             childId,
             characterId,
+            trackId,
           ],
         ),
         returnValue: _i4.Future<_i2.Either<_i5.Failure, String>>.value(
@@ -69,6 +71,7 @@ class MockConversationRepository extends _i1.Mock
             [
               childId,
               characterId,
+              trackId,
             ],
           ),
         )),
@@ -102,7 +105,8 @@ class MockConversationRepository extends _i1.Mock
   _i4.Future<_i2.Either<_i5.Failure, _i7.VoiceTurnResponse>> sendVoiceTurn({
     required String? sessionId,
     required String? childId,
-    required String? filePath,
+    String? filePath,
+    String? transcript,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -112,6 +116,7 @@ class MockConversationRepository extends _i1.Mock
             #sessionId: sessionId,
             #childId: childId,
             #filePath: filePath,
+            #transcript: transcript,
           },
         ),
         returnValue:
@@ -125,6 +130,7 @@ class MockConversationRepository extends _i1.Mock
               #sessionId: sessionId,
               #childId: childId,
               #filePath: filePath,
+              #transcript: transcript,
             },
           ),
         )),

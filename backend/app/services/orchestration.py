@@ -83,12 +83,20 @@ class AnthropicOrchestrationService:
         injection_context = None
         
         if child_profile:
-            # Heuristics for coordination
-            energy_level = self._estimate_last_energy(conversation_history)
-            turns_since = self._count_turns_since_injection(conversation_history)
+            # Heuristics for coordination, preferring persisted turn metadata.
+            energy_level = await self._estimate_last_energy(
+                session_id=session_id,
+                child_profile=child_profile,
+                history=conversation_history,
+            )
+            turns_since = await self._count_turns_since_injection(
+                session_id=session_id,
+                history=conversation_history,
+            )
             
             # Decide on module routing
-            if energy_level < 5:
+            should_route_module = energy_level < 5 or self._is_conversation_thin(conversation_history)
+            if should_route_module:
                 routing_context = await self._module_router.route_to_module(
                     child_profile=child_profile,
                     energy_level=energy_level,
@@ -97,13 +105,22 @@ class AnthropicOrchestrationService:
                 
                 # Persist module routing decision to session state
                 if routing_context and routing_context.get("selected_module") and self._persistence:
-                    module_id = routing_context["selected_module"]["module_id"]
-                    logger.info(f"Persisting module routing: {module_id} for session {session_id}")
-                    # Update session document
-                    await self._persistence.db.sessions.update_one(
-                        {"session_id": session_id},
-                        {"$set": {"module_context": routing_context["selected_module"]}}
-                    )
+                    selected_module = routing_context["selected_module"]
+                    module_id = selected_module.get("module_id") or selected_module.get("id")
+                    if not module_id:
+                        logger.warning(
+                            "Module routing returned selected_module without id/module_id; skipping persistence"
+                        )
+                    else:
+                        selected_module = dict(selected_module)
+                        selected_module["module_id"] = module_id
+                        routing_context["selected_module"] = selected_module
+                        logger.info(f"Persisting module routing: {module_id} for session {session_id}")
+                        # Update session document
+                        await self._persistence.db.sessions.update_one(
+                            {"session_id": session_id},
+                            {"$set": {"module_context": selected_module}}
+                        )
             
             # Decide on skill injection (only if not routing)
             if not routing_context and turns_since >= 3:
@@ -149,15 +166,72 @@ class AnthropicOrchestrationService:
         ):
             yield chunk
 
-    def _estimate_last_energy(self, history: List[Dict[str, str]]) -> int:
-        """Heuristic energy estimation from history."""
-        # TODO: Pull from previous turn metadata if available
-        return 7 # Default to healthy energy
+    async def _estimate_last_energy(
+        self,
+        session_id: str,
+        child_profile: ChildProfile,
+        history: List[Dict[str, str]],
+    ) -> int:
+        """Estimate energy from persisted metadata, then profile/history fallback."""
+        if self._persistence and getattr(self._persistence, "db", None):
+            turns = await self._persistence.db.turns.find({"session_id": session_id}).sort("created_at", -1).limit(1).to_list(1)
+            if turns:
+                meta_energy = (turns[0].get("meta") or {}).get("energy_level")
+                if isinstance(meta_energy, int) and 1 <= meta_energy <= 10:
+                    return meta_energy
 
-    def _count_turns_since_injection(self, history: List[Dict[str, str]]) -> int:
-        """Heuristic turn counting."""
-        # TODO: Pull from persisted turn metadata
-        return 5 # Default to allowing injection
+        if child_profile.energy_history:
+            last_energy = child_profile.energy_history[-1]
+            if isinstance(last_energy, int) and 1 <= last_energy <= 10:
+                return last_energy
+
+        last_user_turn = ""
+        for turn in reversed(history):
+            if turn.get("role") == "user":
+                last_user_turn = (turn.get("content") or "").lower()
+                break
+        if not last_user_turn:
+            return 6
+        if any(token in last_user_turn for token in ["idk", "whatever", "tired", "bye", "boring"]):
+            return 4
+        if len(last_user_turn.split()) >= 12:
+            return 8
+        return 6
+
+    async def _count_turns_since_injection(self, session_id: str, history: List[Dict[str, str]]) -> int:
+        """Count turns since latest injected skill attempt."""
+        if self._persistence and getattr(self._persistence, "db", None):
+            turns = await self._persistence.db.turns.find({"session_id": session_id}).sort("created_at", -1).limit(20).to_list(20)
+            turns_since = 0
+            for turn in turns:
+                skill_attempted = (turn.get("meta") or {}).get("skill_attempted")
+                if skill_attempted:
+                    return turns_since
+                turns_since += 1
+            return turns_since
+
+        user_turns = [turn for turn in history if turn.get("role") == "user"]
+        return min(len(user_turns), 10)
+
+    def _is_conversation_thin(self, history: List[Dict[str, str]]) -> bool:
+        """Detect low-substance recent user messages that benefit from a module."""
+        if not history:
+            return True
+
+        last_user_turn = ""
+        for turn in reversed(history):
+            if turn.get("role") == "user":
+                last_user_turn = (turn.get("content") or "").strip().lower()
+                break
+
+        if not last_user_turn:
+            return True
+
+        if len(last_user_turn.split()) < 6:
+            return True
+
+        low_substance = {"ok", "k", "cool", "idk", "i dont know", "whatever", "yeah"}
+        return last_user_turn in low_substance
 
     async def get_conversation_response(
         self,

@@ -224,7 +224,12 @@ async def create_session(
                 # Create new assignment
                 parent_id = parent.get("parent_id")
                 logger.info(f"Creating track assignment: child={child_id}, track={track_id}")
-                await learning_track_service.assign_track(child_id, track_id, parent_id)
+                try:
+                    await learning_track_service.assign_track(child_id, track_id, parent_id)
+                except ValueError as e:
+                    detail = str(e)
+                    status_code = 404 if "Track not found" in detail else 400
+                    raise HTTPException(status_code=status_code, detail=detail) from e
 
     return {
         "session_id": session_id,

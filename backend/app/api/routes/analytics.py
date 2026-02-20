@@ -430,19 +430,23 @@ async def get_notifications(
     parent_id: str,
     limit: int = Query(50, ge=1, le=100),
     unread_only: bool = Query(False),
+    child_id: Optional[str] = Query(None),
     parent: dict = Depends(get_current_parent),
 ):
     """Get notification history."""
     if parent["parent_id"] != parent_id:
         raise HTTPException(status_code=403, detail="Not authorized")
+    if child_id is not None:
+        verify_child_ownership(parent, child_id)
 
     notifications = await notification_service.get_notifications(
         parent_id=parent_id,
+        child_id=child_id,
         limit=limit,
         unread_only=unread_only
     )
 
-    unread_count = await notification_service.get_unread_count(parent_id)
+    unread_count = await notification_service.get_unread_count(parent_id, child_id=child_id)
 
     return {
         "notifications": notifications,

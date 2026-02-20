@@ -412,12 +412,17 @@ class _MessageInputState extends State<MessageInput> {
           }
         },
         (response) async {
-          // Update UI with response
+          // Update UI with response (Bug #3 fix: include agent state)
           if (mounted) {
             context.read<ConversationBloc>().add(
                   ConversationEvent.voiceResponseReceived(
                     transcript: transcript,
                     responseText: response.responseText,
+                    mode: response.mode,
+                    energyLevel: response.energyLevel,
+                    shouldAssess: response.shouldAssess,
+                    activeSkills: response.activeSkills,
+                    skillAttempted: response.skillAttempted,
                   ),
                 );
           }
@@ -600,12 +605,17 @@ class _MessageInputState extends State<MessageInput> {
           );
         },
         (response) async {
-          // Update UI with transcript + response text
+          // Update UI with transcript + response text (Bug #3 fix: include agent state)
           if (mounted) {
             context.read<ConversationBloc>().add(
                   ConversationEvent.voiceResponseReceived(
                     transcript: response.transcript,
                     responseText: response.responseText,
+                    mode: response.mode,
+                    energyLevel: response.energyLevel,
+                    shouldAssess: response.shouldAssess,
+                    activeSkills: response.activeSkills,
+                    skillAttempted: response.skillAttempted,
                   ),
                 );
           }
