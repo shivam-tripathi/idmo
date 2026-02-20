@@ -750,13 +750,14 @@ class _MessageInputState extends State<MessageInput> {
           messageSuccess: (sessionId, childId, messages, lastResponse, sourceMessageId) {
             // Check if we're waiting for a voice response
             if (_waitingForVoiceResponse && _pendingVoiceMessageId != null) {
+              // Cancel timeout on any messageSuccess while waiting
+              // This prevents misleading "timeout" logs if a different message completed
+              _voiceResponseTimeout?.cancel();
+
               // Match by message ID for reliable correlation
               if (sourceMessageId != null && sourceMessageId == _pendingVoiceMessageId) {
                 // ID MATCHED - This is our voice response
                 AppLogger.i('MessageInput: Voice message ID matched ($sourceMessageId), triggering TTS');
-
-                // Cancel timeout - we got the response
-                _voiceResponseTimeout?.cancel();
 
                 // Clear state now that we've handled this voice message
                 _waitingForVoiceResponse = false;
@@ -773,7 +774,7 @@ class _MessageInputState extends State<MessageInput> {
                 }
               } else {
                 // No match - this is a different message (e.g., text message while waiting for voice)
-                // Keep waiting for the voice response, don't clear state
+                // Keep waiting for the voice response, but timeout is already canceled above
                 AppLogger.d(
                   'MessageInput: Message ID mismatch - waiting for "$_pendingVoiceMessageId", '
                   'got "$sourceMessageId" - keeping voice response pending'
