@@ -286,10 +286,10 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
       late final response;
 
       if (transcript != null) {
-        // Streaming mode: send transcript as form data
-        response = await apiClient.postMultipart(
+        // Streaming mode: send transcript as standard POST
+        response = await apiClient.post(
           ApiConstants.voiceTurn,
-          fields: {
+          data: {
             'session_id': sessionId,
             'child_id': childId,
             'transcript': transcript,

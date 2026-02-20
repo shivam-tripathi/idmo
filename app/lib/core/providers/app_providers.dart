@@ -65,14 +65,6 @@ final reportsRepositoryProvider = Provider<ReportsRepository>((ref) {
 
 /// State provider for the currently selected child ID
 final currentChildProvider = StateProvider<String?>((ref) {
-  // Listen to children list to set default child if none selected
-  ref.listen(childrenListProvider, (previous, next) {
-    next.whenData((children) {
-      if (children.isNotEmpty && ref.read(currentChildProvider) == null) {
-        ref.read(currentChildProvider.notifier).state = children.first.id;
-      }
-    });
-  });
   return null;
 });
 
@@ -89,7 +81,16 @@ final childrenListProvider = FutureProvider<List<ChildProfile>>((ref) async {
       // In a production app, you might want to throw an error here
       return <ChildProfile>[];
     },
-    (children) => children,
+    (children) {
+      // Set default child if none selected and children exist
+      if (children.isNotEmpty && ref.read(currentChildProvider) == null) {
+        // Use microtask to avoid updating state during build
+        Future.microtask(() {
+          ref.read(currentChildProvider.notifier).state = children.first.id;
+        });
+      }
+      return children;
+    },
   );
 });
 
