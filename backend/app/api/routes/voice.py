@@ -181,13 +181,14 @@ async def voice_turn(
     # TTS
     audio_b64 = None
     tts_error = None
+    alignment = None
     audio_format = "wav"  # Always WAV (ElevenLabs enforces PCM→WAV, others output WAV)
     sample_rate = settings.kokoro_sample_rate
     if settings.tts_enabled:
         try:
             tts = get_tts_service()
             # Run blocking TTS in threadpool to avoid blocking event loop
-            wav_bytes, sample_rate = await run_in_threadpool(
+            wav_bytes, sample_rate, alignment = await run_in_threadpool(
                 tts.synthesize,
                 response_text,
             )
@@ -207,6 +208,7 @@ async def voice_turn(
         "audio_base64": audio_b64,
         "audio_format": audio_format,  # Always "wav" (enforced server-side)
         "sample_rate": sample_rate,
+        "alignment": alignment,
         "tts_error": tts_error,
         # Agent state (Bug #2 fix: propagate to Flutter)
         "mode": response.get("mode"),
@@ -325,7 +327,7 @@ async def synthesize_tts(
     try:
         tts = get_tts_service()
         # Run blocking TTS in threadpool to avoid blocking event loop
-        wav_bytes, sample_rate = await run_in_threadpool(
+        wav_bytes, sample_rate, alignment = await run_in_threadpool(
             tts.synthesize,
             data.text,
             voice=data.voice,
@@ -334,13 +336,15 @@ async def synthesize_tts(
 
         logger.info(
             f"TTS synthesis successful for parent {parent.get('parent_id')}: "
-            f"{len(data.text)} chars -> {len(wav_bytes)} bytes"
+            f"{len(data.text)} chars -> {len(wav_bytes)} bytes, "
+            f"alignment={'yes' if alignment else 'no'}"
         )
 
         return {
             "audio_base64": audio_b64,
             "audio_format": "wav",
             "sample_rate": sample_rate,
+            "alignment": alignment,
         }
     except Exception as e:
         logger.exception("TTS synthesis error")

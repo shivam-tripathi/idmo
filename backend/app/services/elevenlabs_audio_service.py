@@ -145,15 +145,15 @@ class ElevenLabsTextToSpeechService:
         self,
         text: str,
         voice: Optional[str] = None,
-    ) -> Tuple[bytes, int]:
-        """Synthesize speech from text using ElevenLabs TTS API.
+    ) -> Tuple[bytes, int, Optional[dict]]:
+        """Synthesize speech from text using ElevenLabs TTS API with timestamps.
 
         Args:
             text: Text to convert to speech
             voice: Optional voice ID (overrides default)
 
         Returns:
-            Tuple of (audio_bytes, sample_rate)
+            Tuple of (audio_bytes, sample_rate, alignment_data)
 
         Raises:
             RuntimeError: If synthesis fails
@@ -163,7 +163,7 @@ class ElevenLabsTextToSpeechService:
             voice_id = voice or self.voice_id
 
             logger.debug(
-                f"ElevenLabs TTS request: voice={voice_id}, "
+                f"ElevenLabs TTS request with timestamps: voice={voice_id}, "
                 f"text_len={len(text)} chars, model={self.model}"
             )
 
@@ -175,33 +175,66 @@ class ElevenLabsTextToSpeechService:
                 "use_speaker_boost": self.use_speaker_boost,
             }
 
-            # Stream audio from ElevenLabs
-            audio_stream = self.client.text_to_speech.stream(
-                voice_id=voice_id,
-                text=text,
-                model_id=self.model,
-                output_format=self.output_format,
-                voice_settings=voice_settings,
-            )
+            # Try to get alignment data with convert_with_timestamps
+            # This may not be supported for all output formats, so we have a fallback
+            alignment = None
+            audio_bytes = None
 
-            # Collect all audio chunks
-            audio_chunks = []
-            for chunk in audio_stream:
-                if chunk:
-                    audio_chunks.append(chunk)
+            try:
+                response = self.client.text_to_speech.convert_with_timestamps(
+                    voice_id=voice_id,
+                    text=text,
+                    model_id=self.model,
+                    output_format=self.output_format,
+                    voice_settings=voice_settings,
+                )
 
-            # Concatenate all chunks
-            audio_bytes = b"".join(audio_chunks)
+                # Collect all audio chunks from the generator
+                audio_chunks = []
+                for chunk in response.audio:
+                    if chunk:
+                        audio_chunks.append(chunk)
+
+                # Concatenate all chunks
+                audio_bytes = b"".join(audio_chunks)
+
+                # Extract alignment data
+                if hasattr(response, "alignment") and response.alignment:
+                    alignment = self._get_word_alignments(response.alignment)
+                    logger.debug("Successfully extracted word alignment data")
+
+            except Exception as e:
+                # Fallback: use standard convert() without timestamps
+                logger.warning(
+                    f"convert_with_timestamps failed (format may not support alignment): {e}. "
+                    f"Falling back to standard conversion without alignment."
+                )
+
+                response = self.client.text_to_speech.convert(
+                    voice_id=voice_id,
+                    text=text,
+                    model_id=self.model,
+                    output_format=self.output_format,
+                    voice_settings=voice_settings,
+                )
+
+                # Collect all audio chunks from the generator
+                audio_chunks = []
+                for chunk in response:
+                    if chunk:
+                        audio_chunks.append(chunk)
+
+                # Concatenate all chunks
+                audio_bytes = b"".join(audio_chunks)
 
             if not audio_bytes:
                 logger.warning("ElevenLabs returned empty audio")
                 raise RuntimeError("ElevenLabs TTS returned empty audio")
 
             # Extract sample rate from output format
-            # Formats: "pcm_24000", "mp3_22050_32", etc.
             sample_rate = self._parse_sample_rate(self.output_format)
 
-            # Wrap PCM in WAV format (like Gemini does) for consistent client playback
+            # Wrap PCM in WAV format for consistent client playback
             is_pcm = self.output_format.startswith("pcm_")
             if is_pcm:
                 logger.info(
@@ -211,14 +244,66 @@ class ElevenLabsTextToSpeechService:
 
             logger.info(
                 f"ElevenLabs TTS successful: {len(audio_bytes)} bytes, "
-                f"sample_rate={sample_rate}Hz, format={self.output_format}"
+                f"sample_rate={sample_rate}Hz, alignment={'yes' if alignment else 'no'}"
             )
 
-            return audio_bytes, sample_rate
+            return audio_bytes, sample_rate, alignment
 
         except Exception as e:
             logger.error(f"ElevenLabs TTS error: {str(e)}")
             raise RuntimeError(f"ElevenLabs TTS failed: {str(e)}") from e
+
+    def _get_word_alignments(self, alignment_data) -> dict:
+        """Convert character-level alignment to word-level alignment.
+
+        Args:
+            alignment_data: ElevenLabs alignment object containing characters,
+                           start times, and end times.
+
+        Returns:
+            Dictionary with 'words', 'start_times_ms', and 'end_times_ms'
+        """
+        try:
+            characters = alignment_data.characters
+            start_times = alignment_data.character_start_times_seconds
+            end_times = alignment_data.character_end_times_seconds
+
+            words = []
+            word_start_times = []
+            word_end_times = []
+
+            current_word = ""
+            current_start = 0.0
+
+            for i, char in enumerate(characters):
+                # If we're starting a new word
+                if not current_word:
+                    current_start = start_times[i]
+
+                if char.strip():
+                    current_word += char
+                else:
+                    # Space or punctuation encountered, finish current word if it exists
+                    if current_word:
+                        words.append(current_word)
+                        word_start_times.append(int(current_start * 1000))
+                        word_end_times.append(int(end_times[i-1] * 1000))
+                        current_word = ""
+
+            # Handle last word
+            if current_word:
+                words.append(current_word)
+                word_start_times.append(int(current_start * 1000))
+                word_end_times.append(int(end_times[-1] * 1000))
+
+            return {
+                "words": words,
+                "start_times_ms": word_start_times,
+                "end_times_ms": word_end_times,
+            }
+        except Exception as e:
+            logger.error(f"Error processing alignment data: {e}")
+            return {}
 
     def _parse_sample_rate(self, output_format: str) -> int:
         """Parse sample rate from output format string.

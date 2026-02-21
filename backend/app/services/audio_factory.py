@@ -23,7 +23,7 @@ class SpeechToTextService(Protocol):
 
 
 class TextToSpeechService(Protocol):
-    def synthesize(self, text: str, voice: str | None = None) -> tuple[bytes, int]:
+    def synthesize(self, text: str, voice: str | None = None) -> tuple[bytes, int, dict | None]:
         ...
 
 
@@ -39,8 +39,9 @@ class GeminiTextToSpeechAdapter:
     def __init__(self, service: GeminiAudioService):
         self.service = service
 
-    def synthesize(self, text: str, voice: str | None = None) -> tuple[bytes, int]:
-        return self.service.synthesize(text, voice=voice)
+    def synthesize(self, text: str, voice: str | None = None) -> tuple[bytes, int, dict | None]:
+        audio, sample_rate = self.service.synthesize(text, voice=voice)
+        return audio, sample_rate, None
 
 
 class OpenAISpeechToTextAdapter:
@@ -71,7 +72,7 @@ class ElevenLabsTextToSpeechAdapter:
     def __init__(self, service: ElevenLabsTextToSpeechService):
         self.service = service
 
-    def synthesize(self, text: str, voice: str | None = None) -> tuple[bytes, int]:
+    def synthesize(self, text: str, voice: str | None = None) -> tuple[bytes, int, dict | None]:
         return self.service.synthesize(text, voice=voice)
 
 

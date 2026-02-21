@@ -35,7 +35,7 @@ class OpenAITextToSpeechService:
             raise RuntimeError("OpenAI API key not configured")
         self.settings = settings
 
-    def synthesize(self, text: str, voice: str | None = None) -> tuple[bytes, int]:
+    def synthesize(self, text: str, voice: str | None = None) -> tuple[bytes, int, dict | None]:
         url = f"{self.settings.openai_base_url}/audio/speech"
         headers = {"Authorization": f"Bearer {self.settings.openai_api_key}"}
         payload = {
@@ -47,4 +47,4 @@ class OpenAITextToSpeechService:
         with httpx.Client(timeout=60) as client:
             response = client.post(url, headers=headers, json=payload)
         response.raise_for_status()
-        return response.content, int(self.settings.openai_tts_sample_rate)
+        return response.content, int(self.settings.openai_tts_sample_rate), None

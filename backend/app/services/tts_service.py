@@ -25,7 +25,7 @@ class KokoroTTSService:
         self.settings = settings
         self.pipeline = KPipeline(lang_code="a")
 
-    def synthesize(self, text: str, voice: Optional[str] = None) -> tuple[bytes, int]:
+    def synthesize(self, text: str, voice: Optional[str] = None) -> tuple[bytes, int, Optional[dict]]:
         voice_name = voice or self.settings.kokoro_voice
         sample_rate = int(self.settings.kokoro_sample_rate)
         audio_parts: list[np.ndarray] = []
@@ -36,4 +36,4 @@ class KokoroTTSService:
         audio = np.concatenate(audio_parts)
         buffer = io.BytesIO()
         sf.write(buffer, audio, sample_rate, format="WAV")
-        return buffer.getvalue(), sample_rate
+        return buffer.getvalue(), sample_rate, None
