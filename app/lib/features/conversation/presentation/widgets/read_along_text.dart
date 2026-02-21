@@ -1,0 +1,144 @@
+import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
+import '../domain/entities/message.dart';
+
+class ReadAlongText extends StatefulWidget {
+  final Message message;
+  final AudioPlayer player;
+  final TextStyle? style;
+  final TextStyle? highlightStyle;
+  final TextAlign textAlign;
+
+  const ReadAlongText({
+    super.key,
+    required this.message,
+    required this.player,
+    this.style,
+    this.highlightStyle,
+    this.textAlign = TextAlign.center,
+  });
+
+  @override
+  State<ReadAlongText> createState() => _ReadAlongTextState();
+}
+
+class _ReadAlongTextState extends State<ReadAlongText> {
+  final List<GlobalKey> _wordKeys = [];
+  int _lastActiveIndex = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeKeys();
+  }
+
+  @override
+  void didUpdateWidget(ReadAlongText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.message.id != oldWidget.message.id) {
+      _initializeKeys();
+      _lastActiveIndex = -1;
+    }
+  }
+
+  void _initializeKeys() {
+    final alignment = widget.message.metadata?.alignment;
+    if (alignment != null) {
+      _wordKeys.clear();
+      for (int i = 0; i < alignment.words.length; i++) {
+        _wordKeys.add(GlobalKey());
+      }
+    }
+  }
+
+  void _scrollToActiveWord(int index) {
+    if (index >= 0 && index < _wordKeys.length) {
+      final context = _wordKeys[index].currentContext;
+      if (context != null) {
+        Scrollable.ensureVisible(
+          context,
+          duration: const Duration(milliseconds: 300),
+          alignment: 0.5, // Center the word in the scroll view
+          curve: Curves.easeInOut,
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final alignment = widget.message.metadata?.alignment;
+
+    // Fallback to static text if no alignment data
+    if (alignment == null || alignment.words.isEmpty) {
+      return Text(
+        widget.message.content,
+        style: widget.style,
+        textAlign: widget.textAlign,
+      );
+    }
+
+    return StreamBuilder<Duration>(
+      stream: widget.player.positionStream,
+      builder: (context, snapshot) {
+        final position = snapshot.data ?? Duration.zero;
+        final currentMs = position.inMilliseconds;
+
+        // Find the index of the word currently being spoken
+        int activeIndex = -1;
+        for (int i = 0; i < alignment.startTimesMs.length; i++) {
+          if (currentMs >= alignment.startTimesMs[i] &&
+              currentMs <= alignment.endTimesMs[i]) {
+            activeIndex = i;
+            break;
+          }
+        }
+
+        // Auto-scroll when active word changes
+        if (activeIndex != -1 && activeIndex != _lastActiveIndex) {
+          _lastActiveIndex = activeIndex;
+          // Use addPostFrameCallback to ensure the UI has built before scrolling
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _scrollToActiveWord(activeIndex);
+          });
+        }
+
+        return Wrap(
+          alignment: _getWrapAlignment(widget.textAlign),
+          children: List.generate(alignment.words.length, (index) {
+            final isLast = index == alignment.words.length - 1;
+            final isActive = index == activeIndex;
+
+            return Padding(
+              key: _wordKeys[index],
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Text(
+                alignment.words[index] + (isLast ? "" : ""),
+                style: isActive
+                    ? (widget.highlightStyle ??
+                        widget.style?.copyWith(
+                            color: Colors.yellow, fontWeight: FontWeight.bold))
+                    : widget.style,
+              ),
+            );
+          }),
+        );
+      },
+    );
+  }
+
+  WrapAlignment _getWrapAlignment(TextAlign textAlign) {
+    switch (textAlign) {
+      case TextAlign.left:
+      case TextAlign.start:
+        return WrapAlignment.start;
+      case TextAlign.right:
+      case TextAlign.end:
+        return WrapAlignment.end;
+      case TextAlign.center:
+        return WrapAlignment.center;
+      case TextAlign.justify:
+        return WrapAlignment.start;
+    }
+  }
+}
