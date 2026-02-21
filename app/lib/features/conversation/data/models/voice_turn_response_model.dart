@@ -15,6 +15,8 @@ class VoiceTurnResponseModel {
   final int sampleRate;
   @JsonKey(name: 'tts_error')
   final String? ttsError;
+  @JsonKey(name: 'alignment')
+  final WordAlignmentModel? alignment;
   // Agent state fields (Bug #2 fix)
   @JsonKey(name: 'message_id')
   final String? messageId;
@@ -39,6 +41,7 @@ class VoiceTurnResponseModel {
     required this.audioBase64,
     required this.sampleRate,
     this.ttsError,
+    this.alignment,
     this.messageId,
     this.audioFormat,
     this.mode,
@@ -60,6 +63,7 @@ class VoiceTurnResponseModel {
         audioBase64: audioBase64,
         sampleRate: sampleRate,
         ttsError: ttsError,
+        alignment: alignment?.toDomain(),
         messageId: messageId,
         audioFormat: audioFormat,
         mode: mode,
@@ -68,5 +72,32 @@ class VoiceTurnResponseModel {
         activeSkills: activeSkills,
         skillAttempted: skillAttempted,
         safetyFlags: safetyFlags,
+      );
+}
+
+@JsonSerializable()
+class WordAlignmentModel {
+  @JsonKey(name: 'words')
+  final List<String> words;
+  @JsonKey(name: 'start_times_ms')
+  final List<int> startTimesMs;
+  @JsonKey(name: 'end_times_ms')
+  final List<int> endTimesMs;
+
+  const WordAlignmentModel({
+    required this.words,
+    required this.startTimesMs,
+    required this.endTimesMs,
+  });
+
+  factory WordAlignmentModel.fromJson(Map<String, dynamic> json) =>
+      _$WordAlignmentModelFromJson(json);
+
+  Map<String, dynamic> toJson() => _$WordAlignmentModelToJson(this);
+
+  WordAlignment toDomain() => WordAlignment(
+        words: words,
+        startTimesMs: startTimesMs,
+        endTimesMs: endTimesMs,
       );
 }

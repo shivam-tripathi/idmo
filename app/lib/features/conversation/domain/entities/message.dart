@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import '../../../../core/entities/safety_flags.dart';
+import 'voice_turn_response.dart';
 
 /// Represents a single message in a conversation
 class Message extends Equatable {
@@ -56,6 +57,7 @@ class MessageMetadata extends Equatable {
   final bool? shouldAssess;
   final List<String>? activeSkills;
   final SafetyFlags? safetyFlags;
+  final WordAlignment? alignment;
 
   const MessageMetadata({
     this.skillAttemptId,
@@ -64,6 +66,7 @@ class MessageMetadata extends Equatable {
     this.shouldAssess,
     this.activeSkills,
     this.safetyFlags,
+    this.alignment,
   });
 
   @override
@@ -74,6 +77,7 @@ class MessageMetadata extends Equatable {
         shouldAssess,
         activeSkills,
         safetyFlags,
+        alignment,
       ];
 }
 
