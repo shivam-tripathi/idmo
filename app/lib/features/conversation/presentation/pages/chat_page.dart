@@ -22,6 +22,7 @@ import '../../domain/usecases/send_voice_turn.dart';
 import '../bloc/conversation_bloc.dart';
 import '../bloc/conversation_event.dart';
 import '../bloc/conversation_state.dart';
+import '../widgets/read_along_text.dart';
 import '../../../characters/domain/entities/character.dart';
 
 /// Immersive, voice-first chat screen for student experience
@@ -406,7 +407,8 @@ class _ChatPageState extends State<ChatPage>
                 shouldAssess: response.shouldAssess,
                 activeSkills: response.activeSkills,
                 skillAttempted: response.skillAttempted,
-                safetyFlags: response.safetyFlags, // Fix: Include safety flags
+                safetyFlags: response.safetyFlags,
+                alignment: response.alignment,
               ),
             );
           }
@@ -796,42 +798,38 @@ class _ChatPageState extends State<ChatPage>
     required bool isLoading,
   }) {
     String messageToDisplay = streamingText ?? '';
+    Message? messageToDisplayObj;
     
     if (messageToDisplay.isEmpty) {
       final assistantMessages = messages
           .where((m) => m.role == MessageRole.assistant)
           .toList();
       if (assistantMessages.isNotEmpty) {
-        // Just READ the index - don't set or persist here
-        // _syncLastDisplayedMessageIndex handles index management
         final latestAssistantIndex = assistantMessages.length - 1;
         final selectedIndex = (_lastDisplayedMessageIndex != null &&
                 _lastDisplayedMessageIndex! >= 0 &&
                 _lastDisplayedMessageIndex! <= latestAssistantIndex)
             ? _lastDisplayedMessageIndex!
             : latestAssistantIndex;
-        messageToDisplay = assistantMessages[selectedIndex].content;
+        messageToDisplayObj = assistantMessages[selectedIndex];
+        messageToDisplay = messageToDisplayObj.content;
       }
     }
     
-    // Ensure we never pass an empty string to ValueKey if it might cause issues, 
-    // though Text("") is fine, TweenAnimationBuilder with key changes might be the issue.
+    // Ensure we never pass an empty string to ValueKey
     if (messageToDisplay.isEmpty) {
       messageToDisplay = character.greetingMessage;
     }
 
-    // Determine if character is "talking" (streaming or loading)
     final isTalking = (streamingText != null && streamingText.isNotEmpty) || isLoading;
-    
-    // Determine if we should show thinking state
     final isThinking = (isLoading || _isSending) && (streamingText == null || streamingText.isEmpty);
-    
     final displayKey = isThinking ? 'thinking' : messageToDisplay;
 
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         const Spacer(flex: 1),
+        // ... (Character Avatar code)
         // Character Avatar with Pulsing Glow and Voice Orb
         Stack(
           alignment: Alignment.center,
@@ -969,16 +967,45 @@ class _ChatPageState extends State<ChatPage>
                     children: [
                       Flexible(
                         child: SingleChildScrollView(
-                          child: Text(
-                            isThinking ? 'Thinking...' : messageToDisplay,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 22,
-                              color: _primaryColor(character),
-                              fontWeight: FontWeight.w900,
-                              height: 1.3,
-                            ),
-                          ),
+                          child: isThinking
+                              ? Text(
+                                  'Thinking...',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 22,
+                                    color: _primaryColor(character),
+                                    fontWeight: FontWeight.w900,
+                                    height: 1.3,
+                                  ),
+                                )
+                              : (messageToDisplayObj != null
+                                  ? ReadAlongText(
+                                      message: messageToDisplayObj,
+                                      player: _audioPlayer,
+                                      style: TextStyle(
+                                        fontSize: 22,
+                                        color: _primaryColor(character),
+                                        fontWeight: FontWeight.w900,
+                                        height: 1.3,
+                                      ),
+                                      highlightStyle: TextStyle(
+                                        fontSize: 22,
+                                        color: BrandTheme.primaryPurple,
+                                        backgroundColor: BrandTheme.accentYellow.withOpacity(0.3),
+                                        fontWeight: FontWeight.w900,
+                                        height: 1.3,
+                                      ),
+                                    )
+                                  : Text(
+                                      messageToDisplay,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 22,
+                                        color: _primaryColor(character),
+                                        fontWeight: FontWeight.w900,
+                                        height: 1.3,
+                                      ),
+                                    )),
                         ),
                       ),
                       if (isThinking)
