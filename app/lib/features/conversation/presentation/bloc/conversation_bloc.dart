@@ -21,6 +21,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
   String? _currentCharacterId;
   List<Message> _currentMessages = [];
   StreamSubscription? _streamSubscription;
+  final Map<String, int> _assistantIndexBySourceId = {};
+  AgentResponse? _lastAgentResponse;
 
   ConversationBloc({
     required this.createSession,
@@ -35,6 +37,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     on<RetryEvent>(_onRetry);
     on<ClearErrorEvent>(_onClearError);
     on<VoiceResponseReceivedEvent>(_onVoiceResponseReceived);
+    on<ApplyAlignmentEvent>(_onApplyAlignment);
   }
 
   Future<void> _onCreateSession(
@@ -173,6 +176,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
               _currentMessages = [..._currentMessages, assistantMessage];
               finalEmitted = true;
 
+              _lastAgentResponse = agentResponse;
               emit(ConversationState.messageSuccess(
                 sessionId: _currentSessionId!,
                 childId: _currentChildId!,
@@ -180,6 +184,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
                 lastResponse: agentResponse,
                 sourceMessageId: sourceMessageId,
               ));
+              _recordAssistantIndexForSource(sourceMessageId);
             }
           },
         );
@@ -210,6 +215,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
 
           AppLogger.i(
               '[Bloc] Emitting messageSuccess with ${_currentMessages.length} messages');
+          _lastAgentResponse = lastResponse;
           emit(ConversationState.messageSuccess(
             sessionId: _currentSessionId!,
             childId: _currentChildId!,
@@ -217,10 +223,12 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
             lastResponse: lastResponse,
             sourceMessageId: sourceMessageId,
           ));
+          _recordAssistantIndexForSource(sourceMessageId);
         } else {
           AppLogger.w(
               '[Bloc] onDone called with empty response; clearing loading state');
           if (!emit.isDone) {
+            _lastAgentResponse = lastResponse;
             emit(ConversationState.messageSuccess(
               sessionId: _currentSessionId!,
               childId: _currentChildId!,
@@ -228,6 +236,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
               lastResponse: lastResponse,
               sourceMessageId: sourceMessageId,
             ));
+            _recordAssistantIndexForSource(sourceMessageId);
           }
         }
       },
@@ -269,6 +278,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         _currentMessages = [..._currentMessages, assistantMessage];
         finalEmitted = true;
       }
+      _lastAgentResponse = lastResponse;
       emit(ConversationState.messageSuccess(
         sessionId: _currentSessionId!,
         childId: _currentChildId!,
@@ -276,6 +286,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         lastResponse: lastResponse,
         sourceMessageId: sourceMessageId,
       ));
+      _recordAssistantIndexForSource(sourceMessageId);
     }
   }
 
@@ -439,20 +450,70 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
 
     _currentMessages = [..._currentMessages, userMessage, assistantMessage];
 
+    _lastAgentResponse = AgentResponse(
+      responseText: event.responseText,
+      skillAttempted: skillAttempt,
+      energyLevel: event.energyLevel ?? 5,
+      shouldAssess: event.shouldAssess ?? false,
+      safetyFlags: safetyFlags ?? const SafetyFlags.safe(),
+      mode: event.mode ?? 'free_conversation',
+      confidence: 1.0,
+      activeSkills: event.activeSkills ?? const [],
+    );
+
     emit(ConversationState.messageSuccess(
       sessionId: _currentSessionId!,
       childId: _currentChildId!,
       messages: _currentMessages,
-      lastResponse: AgentResponse(
-        responseText: event.responseText,
-        skillAttempted: skillAttempt,
-        energyLevel: event.energyLevel ?? 5,
-        shouldAssess: event.shouldAssess ?? false,
-        safetyFlags: safetyFlags ?? const SafetyFlags.safe(),
-        mode: event.mode ?? 'free_conversation',
-        confidence: 1.0,
-        activeSkills: event.activeSkills ?? const [],
-      ),
+      lastResponse: _lastAgentResponse,
+    ));
+  }
+
+  void _recordAssistantIndexForSource(String? sourceMessageId) {
+    if (sourceMessageId == null) return;
+    final index = _currentMessages.lastIndexWhere(
+      (msg) => msg.role == MessageRole.assistant,
+    );
+    if (index >= 0) {
+      _assistantIndexBySourceId[sourceMessageId] = index;
+    }
+  }
+
+  void _onApplyAlignment(
+    ApplyAlignmentEvent event,
+    Emitter<ConversationState> emit,
+  ) {
+    if (_currentMessages.isEmpty || _currentSessionId == null || _currentChildId == null) {
+      return;
+    }
+
+    int? assistantIndex = _assistantIndexBySourceId[event.sourceMessageId];
+    assistantIndex ??= _currentMessages.lastIndexWhere(
+      (msg) => msg.role == MessageRole.assistant,
+    );
+    if (assistantIndex < 0 || assistantIndex >= _currentMessages.length) return;
+
+    final existing = _currentMessages[assistantIndex];
+    if (existing.role != MessageRole.assistant) return;
+
+    final oldMetadata = existing.metadata;
+    final metadata = MessageMetadata(
+      skillAttemptId: oldMetadata?.skillAttemptId,
+      energyLevel: oldMetadata?.energyLevel,
+      mode: oldMetadata?.mode,
+      shouldAssess: oldMetadata?.shouldAssess,
+      activeSkills: oldMetadata?.activeSkills,
+      safetyFlags: oldMetadata?.safetyFlags,
+      alignment: event.alignment,
+    );
+    _currentMessages[assistantIndex] = existing.copyWith(metadata: metadata);
+
+    emit(ConversationState.messageSuccess(
+      sessionId: _currentSessionId!,
+      childId: _currentChildId!,
+      messages: [..._currentMessages],
+      lastResponse: _lastAgentResponse,
+      sourceMessageId: event.sourceMessageId,
     ));
   }
 

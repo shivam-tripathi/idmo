@@ -39,8 +39,11 @@ mixin _$ConversationEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)
         voiceResponseReceived,
+    required TResult Function(String sourceMessageId, WordAlignment alignment)
+        applyAlignment,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -63,8 +66,11 @@ mixin _$ConversationEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult? Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -87,8 +93,11 @@ mixin _$ConversationEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
     required TResult orElse(),
   }) =>
       throw _privateConstructorUsedError;
@@ -103,6 +112,7 @@ mixin _$ConversationEvent {
     required TResult Function(ClearErrorEvent value) clearError,
     required TResult Function(VoiceResponseReceivedEvent value)
         voiceResponseReceived,
+    required TResult Function(ApplyAlignmentEvent value) applyAlignment,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -115,6 +125,7 @@ mixin _$ConversationEvent {
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
     TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult? Function(ApplyAlignmentEvent value)? applyAlignment,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -127,6 +138,7 @@ mixin _$ConversationEvent {
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
     TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult Function(ApplyAlignmentEvent value)? applyAlignment,
     required TResult orElse(),
   }) =>
       throw _privateConstructorUsedError;
@@ -254,8 +266,11 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)
         voiceResponseReceived,
+    required TResult Function(String sourceMessageId, WordAlignment alignment)
+        applyAlignment,
   }) {
     return createSession(childId, characterId, trackId);
   }
@@ -281,8 +296,11 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult? Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
   }) {
     return createSession?.call(childId, characterId, trackId);
   }
@@ -308,8 +326,11 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
     required TResult orElse(),
   }) {
     if (createSession != null) {
@@ -330,6 +351,7 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     required TResult Function(ClearErrorEvent value) clearError,
     required TResult Function(VoiceResponseReceivedEvent value)
         voiceResponseReceived,
+    required TResult Function(ApplyAlignmentEvent value) applyAlignment,
   }) {
     return createSession(this);
   }
@@ -345,6 +367,7 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
     TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult? Function(ApplyAlignmentEvent value)? applyAlignment,
   }) {
     return createSession?.call(this);
   }
@@ -360,6 +383,7 @@ class _$CreateSessionEventImpl implements CreateSessionEvent {
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
     TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult Function(ApplyAlignmentEvent value)? applyAlignment,
     required TResult orElse(),
   }) {
     if (createSession != null) {
@@ -488,8 +512,11 @@ class _$SendMessageEventImpl implements SendMessageEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)
         voiceResponseReceived,
+    required TResult Function(String sourceMessageId, WordAlignment alignment)
+        applyAlignment,
   }) {
     return sendMessage(message, characterId, messageId);
   }
@@ -515,8 +542,11 @@ class _$SendMessageEventImpl implements SendMessageEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult? Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
   }) {
     return sendMessage?.call(message, characterId, messageId);
   }
@@ -542,8 +572,11 @@ class _$SendMessageEventImpl implements SendMessageEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
     required TResult orElse(),
   }) {
     if (sendMessage != null) {
@@ -564,6 +597,7 @@ class _$SendMessageEventImpl implements SendMessageEvent {
     required TResult Function(ClearErrorEvent value) clearError,
     required TResult Function(VoiceResponseReceivedEvent value)
         voiceResponseReceived,
+    required TResult Function(ApplyAlignmentEvent value) applyAlignment,
   }) {
     return sendMessage(this);
   }
@@ -579,6 +613,7 @@ class _$SendMessageEventImpl implements SendMessageEvent {
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
     TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult? Function(ApplyAlignmentEvent value)? applyAlignment,
   }) {
     return sendMessage?.call(this);
   }
@@ -594,6 +629,7 @@ class _$SendMessageEventImpl implements SendMessageEvent {
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
     TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult Function(ApplyAlignmentEvent value)? applyAlignment,
     required TResult orElse(),
   }) {
     if (sendMessage != null) {
@@ -703,8 +739,11 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)
         voiceResponseReceived,
+    required TResult Function(String sourceMessageId, WordAlignment alignment)
+        applyAlignment,
   }) {
     return loadHistory(limit);
   }
@@ -730,8 +769,11 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult? Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
   }) {
     return loadHistory?.call(limit);
   }
@@ -757,8 +799,11 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
     required TResult orElse(),
   }) {
     if (loadHistory != null) {
@@ -779,6 +824,7 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
     required TResult Function(ClearErrorEvent value) clearError,
     required TResult Function(VoiceResponseReceivedEvent value)
         voiceResponseReceived,
+    required TResult Function(ApplyAlignmentEvent value) applyAlignment,
   }) {
     return loadHistory(this);
   }
@@ -794,6 +840,7 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
     TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult? Function(ApplyAlignmentEvent value)? applyAlignment,
   }) {
     return loadHistory?.call(this);
   }
@@ -809,6 +856,7 @@ class _$LoadHistoryEventImpl implements LoadHistoryEvent {
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
     TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult Function(ApplyAlignmentEvent value)? applyAlignment,
     required TResult orElse(),
   }) {
     if (loadHistory != null) {
@@ -932,8 +980,11 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)
         voiceResponseReceived,
+    required TResult Function(String sourceMessageId, WordAlignment alignment)
+        applyAlignment,
   }) {
     return resumeSession(sessionId, childId, characterId);
   }
@@ -959,8 +1010,11 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult? Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
   }) {
     return resumeSession?.call(sessionId, childId, characterId);
   }
@@ -986,8 +1040,11 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
     required TResult orElse(),
   }) {
     if (resumeSession != null) {
@@ -1008,6 +1065,7 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
     required TResult Function(ClearErrorEvent value) clearError,
     required TResult Function(VoiceResponseReceivedEvent value)
         voiceResponseReceived,
+    required TResult Function(ApplyAlignmentEvent value) applyAlignment,
   }) {
     return resumeSession(this);
   }
@@ -1023,6 +1081,7 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
     TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult? Function(ApplyAlignmentEvent value)? applyAlignment,
   }) {
     return resumeSession?.call(this);
   }
@@ -1038,6 +1097,7 @@ class _$ResumeSessionEventImpl implements ResumeSessionEvent {
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
     TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult Function(ApplyAlignmentEvent value)? applyAlignment,
     required TResult orElse(),
   }) {
     if (resumeSession != null) {
@@ -1120,8 +1180,11 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)
         voiceResponseReceived,
+    required TResult Function(String sourceMessageId, WordAlignment alignment)
+        applyAlignment,
   }) {
     return deleteSession();
   }
@@ -1147,8 +1210,11 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult? Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
   }) {
     return deleteSession?.call();
   }
@@ -1174,8 +1240,11 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
     required TResult orElse(),
   }) {
     if (deleteSession != null) {
@@ -1196,6 +1265,7 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
     required TResult Function(ClearErrorEvent value) clearError,
     required TResult Function(VoiceResponseReceivedEvent value)
         voiceResponseReceived,
+    required TResult Function(ApplyAlignmentEvent value) applyAlignment,
   }) {
     return deleteSession(this);
   }
@@ -1211,6 +1281,7 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
     TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult? Function(ApplyAlignmentEvent value)? applyAlignment,
   }) {
     return deleteSession?.call(this);
   }
@@ -1226,6 +1297,7 @@ class _$DeleteSessionEventImpl implements DeleteSessionEvent {
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
     TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult Function(ApplyAlignmentEvent value)? applyAlignment,
     required TResult orElse(),
   }) {
     if (deleteSession != null) {
@@ -1298,8 +1370,11 @@ class _$RetryEventImpl implements RetryEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)
         voiceResponseReceived,
+    required TResult Function(String sourceMessageId, WordAlignment alignment)
+        applyAlignment,
   }) {
     return retry();
   }
@@ -1325,8 +1400,11 @@ class _$RetryEventImpl implements RetryEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult? Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
   }) {
     return retry?.call();
   }
@@ -1352,8 +1430,11 @@ class _$RetryEventImpl implements RetryEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
     required TResult orElse(),
   }) {
     if (retry != null) {
@@ -1374,6 +1455,7 @@ class _$RetryEventImpl implements RetryEvent {
     required TResult Function(ClearErrorEvent value) clearError,
     required TResult Function(VoiceResponseReceivedEvent value)
         voiceResponseReceived,
+    required TResult Function(ApplyAlignmentEvent value) applyAlignment,
   }) {
     return retry(this);
   }
@@ -1389,6 +1471,7 @@ class _$RetryEventImpl implements RetryEvent {
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
     TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult? Function(ApplyAlignmentEvent value)? applyAlignment,
   }) {
     return retry?.call(this);
   }
@@ -1404,6 +1487,7 @@ class _$RetryEventImpl implements RetryEvent {
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
     TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult Function(ApplyAlignmentEvent value)? applyAlignment,
     required TResult orElse(),
   }) {
     if (retry != null) {
@@ -1476,8 +1560,11 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)
         voiceResponseReceived,
+    required TResult Function(String sourceMessageId, WordAlignment alignment)
+        applyAlignment,
   }) {
     return clearError();
   }
@@ -1503,8 +1590,11 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult? Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
   }) {
     return clearError?.call();
   }
@@ -1530,8 +1620,11 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
     required TResult orElse(),
   }) {
     if (clearError != null) {
@@ -1552,6 +1645,7 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
     required TResult Function(ClearErrorEvent value) clearError,
     required TResult Function(VoiceResponseReceivedEvent value)
         voiceResponseReceived,
+    required TResult Function(ApplyAlignmentEvent value) applyAlignment,
   }) {
     return clearError(this);
   }
@@ -1567,6 +1661,7 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
     TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult? Function(ApplyAlignmentEvent value)? applyAlignment,
   }) {
     return clearError?.call(this);
   }
@@ -1582,6 +1677,7 @@ class _$ClearErrorEventImpl implements ClearErrorEvent {
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
     TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult Function(ApplyAlignmentEvent value)? applyAlignment,
     required TResult orElse(),
   }) {
     if (clearError != null) {
@@ -1610,7 +1706,8 @@ abstract class _$$VoiceResponseReceivedEventImplCopyWith<$Res> {
       bool? shouldAssess,
       List<String>? activeSkills,
       Map<String, dynamic>? skillAttempted,
-      Map<String, dynamic>? safetyFlags});
+      Map<String, dynamic>? safetyFlags,
+      WordAlignment? alignment});
 }
 
 /// @nodoc
@@ -1634,6 +1731,7 @@ class __$$VoiceResponseReceivedEventImplCopyWithImpl<$Res>
     Object? activeSkills = freezed,
     Object? skillAttempted = freezed,
     Object? safetyFlags = freezed,
+    Object? alignment = freezed,
   }) {
     return _then(_$VoiceResponseReceivedEventImpl(
       transcript: null == transcript
@@ -1668,6 +1766,10 @@ class __$$VoiceResponseReceivedEventImplCopyWithImpl<$Res>
           ? _value._safetyFlags
           : safetyFlags // ignore: cast_nullable_to_non_nullable
               as Map<String, dynamic>?,
+      alignment: freezed == alignment
+          ? _value.alignment
+          : alignment // ignore: cast_nullable_to_non_nullable
+              as WordAlignment?,
     ));
   }
 }
@@ -1683,7 +1785,8 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
       this.shouldAssess,
       final List<String>? activeSkills,
       final Map<String, dynamic>? skillAttempted,
-      final Map<String, dynamic>? safetyFlags})
+      final Map<String, dynamic>? safetyFlags,
+      this.alignment})
       : _activeSkills = activeSkills,
         _skillAttempted = skillAttempted,
         _safetyFlags = safetyFlags;
@@ -1730,8 +1833,11 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
   }
 
   @override
+  final WordAlignment? alignment;
+
+  @override
   String toString() {
-    return 'ConversationEvent.voiceResponseReceived(transcript: $transcript, responseText: $responseText, mode: $mode, energyLevel: $energyLevel, shouldAssess: $shouldAssess, activeSkills: $activeSkills, skillAttempted: $skillAttempted, safetyFlags: $safetyFlags)';
+    return 'ConversationEvent.voiceResponseReceived(transcript: $transcript, responseText: $responseText, mode: $mode, energyLevel: $energyLevel, shouldAssess: $shouldAssess, activeSkills: $activeSkills, skillAttempted: $skillAttempted, safetyFlags: $safetyFlags, alignment: $alignment)';
   }
 
   @override
@@ -1753,7 +1859,9 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
             const DeepCollectionEquality()
                 .equals(other._skillAttempted, _skillAttempted) &&
             const DeepCollectionEquality()
-                .equals(other._safetyFlags, _safetyFlags));
+                .equals(other._safetyFlags, _safetyFlags) &&
+            (identical(other.alignment, alignment) ||
+                other.alignment == alignment));
   }
 
   @override
@@ -1766,7 +1874,8 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
       shouldAssess,
       const DeepCollectionEquality().hash(_activeSkills),
       const DeepCollectionEquality().hash(_skillAttempted),
-      const DeepCollectionEquality().hash(_safetyFlags));
+      const DeepCollectionEquality().hash(_safetyFlags),
+      alignment);
 
   @JsonKey(ignore: true)
   @override
@@ -1799,11 +1908,14 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)
         voiceResponseReceived,
+    required TResult Function(String sourceMessageId, WordAlignment alignment)
+        applyAlignment,
   }) {
     return voiceResponseReceived(transcript, responseText, mode, energyLevel,
-        shouldAssess, activeSkills, skillAttempted, safetyFlags);
+        shouldAssess, activeSkills, skillAttempted, safetyFlags, alignment);
   }
 
   @override
@@ -1827,11 +1939,22 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult? Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
   }) {
-    return voiceResponseReceived?.call(transcript, responseText, mode,
-        energyLevel, shouldAssess, activeSkills, skillAttempted, safetyFlags);
+    return voiceResponseReceived?.call(
+        transcript,
+        responseText,
+        mode,
+        energyLevel,
+        shouldAssess,
+        activeSkills,
+        skillAttempted,
+        safetyFlags,
+        alignment);
   }
 
   @override
@@ -1855,13 +1978,16 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
             bool? shouldAssess,
             List<String>? activeSkills,
             Map<String, dynamic>? skillAttempted,
-            Map<String, dynamic>? safetyFlags)?
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
         voiceResponseReceived,
+    TResult Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
     required TResult orElse(),
   }) {
     if (voiceResponseReceived != null) {
       return voiceResponseReceived(transcript, responseText, mode, energyLevel,
-          shouldAssess, activeSkills, skillAttempted, safetyFlags);
+          shouldAssess, activeSkills, skillAttempted, safetyFlags, alignment);
     }
     return orElse();
   }
@@ -1878,6 +2004,7 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
     required TResult Function(ClearErrorEvent value) clearError,
     required TResult Function(VoiceResponseReceivedEvent value)
         voiceResponseReceived,
+    required TResult Function(ApplyAlignmentEvent value) applyAlignment,
   }) {
     return voiceResponseReceived(this);
   }
@@ -1893,6 +2020,7 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
     TResult? Function(RetryEvent value)? retry,
     TResult? Function(ClearErrorEvent value)? clearError,
     TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult? Function(ApplyAlignmentEvent value)? applyAlignment,
   }) {
     return voiceResponseReceived?.call(this);
   }
@@ -1908,6 +2036,7 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
     TResult Function(RetryEvent value)? retry,
     TResult Function(ClearErrorEvent value)? clearError,
     TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult Function(ApplyAlignmentEvent value)? applyAlignment,
     required TResult orElse(),
   }) {
     if (voiceResponseReceived != null) {
@@ -1919,15 +2048,15 @@ class _$VoiceResponseReceivedEventImpl implements VoiceResponseReceivedEvent {
 
 abstract class VoiceResponseReceivedEvent implements ConversationEvent {
   const factory VoiceResponseReceivedEvent(
-          {required final String transcript,
-          required final String responseText,
-          final String? mode,
-          final int? energyLevel,
-          final bool? shouldAssess,
-          final List<String>? activeSkills,
-          final Map<String, dynamic>? skillAttempted,
-          final Map<String, dynamic>? safetyFlags}) =
-      _$VoiceResponseReceivedEventImpl;
+      {required final String transcript,
+      required final String responseText,
+      final String? mode,
+      final int? energyLevel,
+      final bool? shouldAssess,
+      final List<String>? activeSkills,
+      final Map<String, dynamic>? skillAttempted,
+      final Map<String, dynamic>? safetyFlags,
+      final WordAlignment? alignment}) = _$VoiceResponseReceivedEventImpl;
 
   String get transcript;
   String get responseText; // Agent state fields (Bug #2 & #3 fix)
@@ -1937,7 +2066,244 @@ abstract class VoiceResponseReceivedEvent implements ConversationEvent {
   List<String>? get activeSkills;
   Map<String, dynamic>? get skillAttempted;
   Map<String, dynamic>? get safetyFlags;
+  WordAlignment? get alignment;
   @JsonKey(ignore: true)
   _$$VoiceResponseReceivedEventImplCopyWith<_$VoiceResponseReceivedEventImpl>
       get copyWith => throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class _$$ApplyAlignmentEventImplCopyWith<$Res> {
+  factory _$$ApplyAlignmentEventImplCopyWith(_$ApplyAlignmentEventImpl value,
+          $Res Function(_$ApplyAlignmentEventImpl) then) =
+      __$$ApplyAlignmentEventImplCopyWithImpl<$Res>;
+  @useResult
+  $Res call({String sourceMessageId, WordAlignment alignment});
+}
+
+/// @nodoc
+class __$$ApplyAlignmentEventImplCopyWithImpl<$Res>
+    extends _$ConversationEventCopyWithImpl<$Res, _$ApplyAlignmentEventImpl>
+    implements _$$ApplyAlignmentEventImplCopyWith<$Res> {
+  __$$ApplyAlignmentEventImplCopyWithImpl(_$ApplyAlignmentEventImpl _value,
+      $Res Function(_$ApplyAlignmentEventImpl) _then)
+      : super(_value, _then);
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? sourceMessageId = null,
+    Object? alignment = null,
+  }) {
+    return _then(_$ApplyAlignmentEventImpl(
+      sourceMessageId: null == sourceMessageId
+          ? _value.sourceMessageId
+          : sourceMessageId // ignore: cast_nullable_to_non_nullable
+              as String,
+      alignment: null == alignment
+          ? _value.alignment
+          : alignment // ignore: cast_nullable_to_non_nullable
+              as WordAlignment,
+    ));
+  }
+}
+
+/// @nodoc
+
+class _$ApplyAlignmentEventImpl implements ApplyAlignmentEvent {
+  const _$ApplyAlignmentEventImpl(
+      {required this.sourceMessageId, required this.alignment});
+
+  @override
+  final String sourceMessageId;
+  @override
+  final WordAlignment alignment;
+
+  @override
+  String toString() {
+    return 'ConversationEvent.applyAlignment(sourceMessageId: $sourceMessageId, alignment: $alignment)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$ApplyAlignmentEventImpl &&
+            (identical(other.sourceMessageId, sourceMessageId) ||
+                other.sourceMessageId == sourceMessageId) &&
+            (identical(other.alignment, alignment) ||
+                other.alignment == alignment));
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, sourceMessageId, alignment);
+
+  @JsonKey(ignore: true)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$ApplyAlignmentEventImplCopyWith<_$ApplyAlignmentEventImpl> get copyWith =>
+      __$$ApplyAlignmentEventImplCopyWithImpl<_$ApplyAlignmentEventImpl>(
+          this, _$identity);
+
+  @override
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function(
+            String childId, String? characterId, String? trackId)
+        createSession,
+    required TResult Function(
+            String message, String? characterId, String? messageId)
+        sendMessage,
+    required TResult Function(int? limit) loadHistory,
+    required TResult Function(
+            String sessionId, String childId, String? characterId)
+        resumeSession,
+    required TResult Function() deleteSession,
+    required TResult Function() retry,
+    required TResult Function() clearError,
+    required TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)
+        voiceResponseReceived,
+    required TResult Function(String sourceMessageId, WordAlignment alignment)
+        applyAlignment,
+  }) {
+    return applyAlignment(sourceMessageId, alignment);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function(String childId, String? characterId, String? trackId)?
+        createSession,
+    TResult? Function(String message, String? characterId, String? messageId)?
+        sendMessage,
+    TResult? Function(int? limit)? loadHistory,
+    TResult? Function(String sessionId, String childId, String? characterId)?
+        resumeSession,
+    TResult? Function()? deleteSession,
+    TResult? Function()? retry,
+    TResult? Function()? clearError,
+    TResult? Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
+        voiceResponseReceived,
+    TResult? Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
+  }) {
+    return applyAlignment?.call(sourceMessageId, alignment);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function(String childId, String? characterId, String? trackId)?
+        createSession,
+    TResult Function(String message, String? characterId, String? messageId)?
+        sendMessage,
+    TResult Function(int? limit)? loadHistory,
+    TResult Function(String sessionId, String childId, String? characterId)?
+        resumeSession,
+    TResult Function()? deleteSession,
+    TResult Function()? retry,
+    TResult Function()? clearError,
+    TResult Function(
+            String transcript,
+            String responseText,
+            String? mode,
+            int? energyLevel,
+            bool? shouldAssess,
+            List<String>? activeSkills,
+            Map<String, dynamic>? skillAttempted,
+            Map<String, dynamic>? safetyFlags,
+            WordAlignment? alignment)?
+        voiceResponseReceived,
+    TResult Function(String sourceMessageId, WordAlignment alignment)?
+        applyAlignment,
+    required TResult orElse(),
+  }) {
+    if (applyAlignment != null) {
+      return applyAlignment(sourceMessageId, alignment);
+    }
+    return orElse();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(CreateSessionEvent value) createSession,
+    required TResult Function(SendMessageEvent value) sendMessage,
+    required TResult Function(LoadHistoryEvent value) loadHistory,
+    required TResult Function(ResumeSessionEvent value) resumeSession,
+    required TResult Function(DeleteSessionEvent value) deleteSession,
+    required TResult Function(RetryEvent value) retry,
+    required TResult Function(ClearErrorEvent value) clearError,
+    required TResult Function(VoiceResponseReceivedEvent value)
+        voiceResponseReceived,
+    required TResult Function(ApplyAlignmentEvent value) applyAlignment,
+  }) {
+    return applyAlignment(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(CreateSessionEvent value)? createSession,
+    TResult? Function(SendMessageEvent value)? sendMessage,
+    TResult? Function(LoadHistoryEvent value)? loadHistory,
+    TResult? Function(ResumeSessionEvent value)? resumeSession,
+    TResult? Function(DeleteSessionEvent value)? deleteSession,
+    TResult? Function(RetryEvent value)? retry,
+    TResult? Function(ClearErrorEvent value)? clearError,
+    TResult? Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult? Function(ApplyAlignmentEvent value)? applyAlignment,
+  }) {
+    return applyAlignment?.call(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(CreateSessionEvent value)? createSession,
+    TResult Function(SendMessageEvent value)? sendMessage,
+    TResult Function(LoadHistoryEvent value)? loadHistory,
+    TResult Function(ResumeSessionEvent value)? resumeSession,
+    TResult Function(DeleteSessionEvent value)? deleteSession,
+    TResult Function(RetryEvent value)? retry,
+    TResult Function(ClearErrorEvent value)? clearError,
+    TResult Function(VoiceResponseReceivedEvent value)? voiceResponseReceived,
+    TResult Function(ApplyAlignmentEvent value)? applyAlignment,
+    required TResult orElse(),
+  }) {
+    if (applyAlignment != null) {
+      return applyAlignment(this);
+    }
+    return orElse();
+  }
+}
+
+abstract class ApplyAlignmentEvent implements ConversationEvent {
+  const factory ApplyAlignmentEvent(
+      {required final String sourceMessageId,
+      required final WordAlignment alignment}) = _$ApplyAlignmentEventImpl;
+
+  String get sourceMessageId;
+  WordAlignment get alignment;
+  @JsonKey(ignore: true)
+  _$$ApplyAlignmentEventImplCopyWith<_$ApplyAlignmentEventImpl> get copyWith =>
+      throw _privateConstructorUsedError;
 }

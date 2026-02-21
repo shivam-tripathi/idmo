@@ -54,4 +54,10 @@ class ConversationEvent with _$ConversationEvent {
     Map<String, dynamic>? safetyFlags,
     WordAlignment? alignment,
   }) = VoiceResponseReceivedEvent;
+
+  /// Apply alignment data to the assistant message for a given source message ID
+  const factory ConversationEvent.applyAlignment({
+    required String sourceMessageId,
+    required WordAlignment alignment,
+  }) = ApplyAlignmentEvent;
 }

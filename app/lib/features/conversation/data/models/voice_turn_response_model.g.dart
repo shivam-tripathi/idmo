@@ -14,6 +14,10 @@ VoiceTurnResponseModel _$VoiceTurnResponseModelFromJson(
       audioBase64: json['audio_base64'] as String?,
       sampleRate: (json['sample_rate'] as num).toInt(),
       ttsError: json['tts_error'] as String?,
+      alignment: json['alignment'] == null
+          ? null
+          : WordAlignmentModel.fromJson(
+              json['alignment'] as Map<String, dynamic>),
       messageId: json['message_id'] as String?,
       audioFormat: json['audio_format'] as String?,
       mode: json['mode'] as String?,
@@ -34,6 +38,7 @@ Map<String, dynamic> _$VoiceTurnResponseModelToJson(
       'audio_base64': instance.audioBase64,
       'sample_rate': instance.sampleRate,
       'tts_error': instance.ttsError,
+      'alignment': instance.alignment,
       'message_id': instance.messageId,
       'audio_format': instance.audioFormat,
       'mode': instance.mode,
@@ -42,4 +47,22 @@ Map<String, dynamic> _$VoiceTurnResponseModelToJson(
       'active_skills': instance.activeSkills,
       'skill_attempted': instance.skillAttempted,
       'safety_flags': instance.safetyFlags,
+    };
+
+WordAlignmentModel _$WordAlignmentModelFromJson(Map<String, dynamic> json) =>
+    WordAlignmentModel(
+      words: (json['words'] as List<dynamic>).map((e) => e as String).toList(),
+      startTimesMs: (json['start_times_ms'] as List<dynamic>)
+          .map((e) => (e as num).toInt())
+          .toList(),
+      endTimesMs: (json['end_times_ms'] as List<dynamic>)
+          .map((e) => (e as num).toInt())
+          .toList(),
+    );
+
+Map<String, dynamic> _$WordAlignmentModelToJson(WordAlignmentModel instance) =>
+    <String, dynamic>{
+      'words': instance.words,
+      'start_times_ms': instance.startTimesMs,
+      'end_times_ms': instance.endTimesMs,
     };
