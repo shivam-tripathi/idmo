@@ -57,6 +57,8 @@ class Settings(BaseSettings):
 
     # Streaming STT settings (client-side streaming)
     elevenlabs_enable_streaming_stt: bool = False  # Enable client-side streaming STT
+    # Enable use of the ElevenLabs Flutter SDK on clients when true
+    elevenlabs_client_sdk_enabled: bool = False  # Controlled by backend to toggle client SDK usage
 
     # API Configuration
     api_host: str = "0.0.0.0"

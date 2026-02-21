@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import uuid
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from app.config import get_settings
@@ -15,7 +15,6 @@ from app.services.orchestration import OrchestrationService
 from app.services.dependencies import get_orchestration_service, get_persistence_service
 from app.api.deps import get_current_parent, verify_session_child, verify_child_ownership
 from app.limiter import limiter
-from app.schemas.structured_outputs import TTSSynthesizeRequest
 
 logger = get_logger(__name__)
 
@@ -46,6 +45,8 @@ async def get_voice_config(
             else settings.elevenlabs_stt_model if settings.stt_provider == "elevenlabs"
             else None
         ),
+        # Toggle for client to use native ElevenLabs Flutter SDK when available
+        "client_elevenlabs_sdk": bool(getattr(settings, "elevenlabs_client_sdk_enabled", False)),
     }
 
 @router.post("/turn", deprecated=True)
@@ -288,11 +289,11 @@ async def get_streaming_stt_token(
         )
 
 
-@router.post("/tts/synthesize")
+@router.post("/tts/synthesize", response_model=None)
 @limiter.limit("20/minute")
 async def synthesize_tts(
-    request: Request,
-    data: TTSSynthesizeRequest,
+    text: str = Form(...),
+    voice: str | None = Form(None),
     parent: dict = Depends(get_current_parent),
 ) -> dict:
     """Synthesize text to speech (TTS-only endpoint).
@@ -301,7 +302,8 @@ async def synthesize_tts(
     Rate Limit: 20 requests/minute per parent
 
     Args:
-        data: TTS synthesis request with text and optional voice
+        text: Text to synthesize
+        voice: Optional voice ID
 
     Returns:
         dict: Audio data as base64-encoded string with format and sample rate
@@ -311,8 +313,8 @@ async def synthesize_tts(
     """
     settings = get_settings()
 
-    # Validate text length (already enforced by Pydantic, but double-check)
-    if len(data.text) > 5000:
+    # Validate text length
+    if len(text) > 5000:
         raise HTTPException(
             status_code=400,
             detail="Text too long (max 5000 characters)"
@@ -329,14 +331,14 @@ async def synthesize_tts(
         # Run blocking TTS in threadpool to avoid blocking event loop
         wav_bytes, sample_rate, alignment = await run_in_threadpool(
             tts.synthesize,
-            data.text,
-            voice=data.voice,
+            text,
+            voice=voice,
         )
         audio_b64 = base64.b64encode(wav_bytes).decode("ascii")
 
         logger.info(
             f"TTS synthesis successful for parent {parent.get('parent_id')}: "
-            f"{len(data.text)} chars -> {len(wav_bytes)} bytes, "
+            f"{len(text)} chars -> {len(wav_bytes)} bytes, "
             f"alignment={'yes' if alignment else 'no'}"
         )
 

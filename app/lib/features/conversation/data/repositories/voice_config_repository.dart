@@ -7,12 +7,14 @@ class VoiceConfig {
   final String ttsProvider;
   final bool streamingSttEnabled;
   final String? sttModel;
+  final bool clientElevenlabsSdk;
 
   VoiceConfig({
     required this.sttProvider,
     required this.ttsProvider,
     required this.streamingSttEnabled,
     this.sttModel,
+    this.clientElevenlabsSdk = false,
   });
 
   factory VoiceConfig.fromJson(Map<String, dynamic> json) {
@@ -21,6 +23,7 @@ class VoiceConfig {
       ttsProvider: json['tts_provider'] as String,
       streamingSttEnabled: json['streaming_stt_enabled'] as bool,
       sttModel: json['stt_model'] as String?,
+      clientElevenlabsSdk: (json['client_elevenlabs_sdk'] as bool?) ?? false,
     );
   }
 
@@ -31,7 +34,7 @@ class VoiceConfig {
   @override
   String toString() {
     return 'VoiceConfig(sttProvider: $sttProvider, ttsProvider: $ttsProvider, '
-        'streamingSttEnabled: $streamingSttEnabled, sttModel: $sttModel)';
+        'streamingSttEnabled: $streamingSttEnabled, sttModel: $sttModel, clientElevenlabsSdk: $clientElevenlabsSdk)';
   }
 }
 

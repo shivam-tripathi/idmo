@@ -20,6 +20,10 @@ enum ConnectionState {
 /// Supports token refresh and automatic reconnection with exponential backoff.
 class StreamingSTTService {
   WebSocketChannel? _channel;
+  final bool _useNativeElevenLabsSdk;
+
+  StreamingSTTService({bool useNativeElevenLabsSdk = false}) : _useNativeElevenLabsSdk = useNativeElevenLabsSdk;
+  // TODO: Implement conditional path for _useNativeElevenLabsSdk when native Flutter SDK is integrated
   final _transcriptController = StreamController<TranscriptEvent>.broadcast();
   final _connectionStateController =
       StreamController<ConnectionState>.broadcast();
