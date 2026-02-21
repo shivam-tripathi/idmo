@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
-import '../domain/entities/message.dart';
+import '../../domain/entities/message.dart';
 
 class ReadAlongText extends StatefulWidget {
   final Message message;
