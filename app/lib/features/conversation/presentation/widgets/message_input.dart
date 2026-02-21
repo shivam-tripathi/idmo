@@ -250,7 +250,9 @@ class _MessageInputState extends State<MessageInput> {
       final tokenResponse = await repo.getStreamingToken();
 
       // Initialize streaming service with enhanced features
-      _streamingSTT = stt.StreamingSTTService();
+      _streamingSTT = stt.StreamingSTTService(
+        useNativeElevenLabsSdk: _voiceConfig?.clientElevenlabsSdk ?? false,
+      );
 
       // Listen for connection state changes (Fix #4: Store subscription)
       _connectionStateSubscription?.cancel();
@@ -477,14 +479,14 @@ class _MessageInputState extends State<MessageInput> {
       final ttsService = sl<TTSService>();
 
       // Synthesize audio
-      final audioBytes = await ttsService.synthesize(text);
+      final result = await ttsService.synthesize(text);
 
       // Save to temp file
       final tempDir = await getTemporaryDirectory();
       final messageId = DateTime.now().millisecondsSinceEpoch.toString();
       final ttsPath = '${tempDir.path}/tts_$messageId.wav';
       final ttsFile = File(ttsPath);
-      await ttsFile.writeAsBytes(audioBytes, flush: true);
+      await ttsFile.writeAsBytes(result.audioBytes, flush: true);
 
       // Save to persistent storage
       await _audioStorage.saveAudio(
@@ -670,12 +672,12 @@ class _MessageInputState extends State<MessageInput> {
       }
 
       // Save audio file to storage
-      final messageId = DateTime.now().millisecondsSinceEpoch.toString();
+      final audioStorageMessageId = DateTime.now().millisecondsSinceEpoch.toString();
       final recordingFile = File(recordingPath);
       final storagePath = await _audioStorage.saveAudio(
         recordingFile,
         sessionId,
-        messageId,
+        audioStorageMessageId,
       );
 
       AppLogger.i('MessageInput: Saved audio to storage: $storagePath');
@@ -698,14 +700,14 @@ class _MessageInputState extends State<MessageInput> {
       AppLogger.i('MessageInput: Transcription successful: $transcript');
 
       // Step 2: Send transcript via WebSocket with message ID for correlation
-      final messageId = const Uuid().v4();
-      _pendingVoiceMessageId = messageId;
+      final wsMessageId = const Uuid().v4();
+      _pendingVoiceMessageId = wsMessageId;
       _waitingForVoiceResponse = true;
 
       // Start timeout to clear state if response never arrives (30 seconds)
       _voiceResponseTimeout?.cancel();
       _voiceResponseTimeout = Timer(const Duration(seconds: 30), () {
-        if (_waitingForVoiceResponse && _pendingVoiceMessageId == messageId) {
+        if (_waitingForVoiceResponse && _pendingVoiceMessageId == wsMessageId) {
           AppLogger.w('MessageInput: Voice response timeout after 30s, clearing state');
           if (mounted) {
             setState(() {
@@ -720,7 +722,7 @@ class _MessageInputState extends State<MessageInput> {
         context.read<ConversationBloc>().add(
               ConversationEvent.sendMessage(
                 message: transcript,
-                messageId: messageId,
+                messageId: wsMessageId,
               ),
             );
       }

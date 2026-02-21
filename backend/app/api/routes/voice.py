@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import uuid
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from app.config import get_settings
@@ -19,6 +19,17 @@ from app.limiter import limiter
 logger = get_logger(__name__)
 
 router = APIRouter(prefix="/api/v1/voice", tags=["voice"])
+
+
+def _unpack_tts_result(result: tuple) -> tuple[bytes, int, dict | None]:
+    """Support both legacy (audio, sample_rate) and new (audio, sample_rate, alignment) TTS outputs."""
+    if len(result) == 3:
+        wav_bytes, sample_rate, alignment = result
+        return wav_bytes, sample_rate, alignment
+    if len(result) == 2:
+        wav_bytes, sample_rate = result
+        return wav_bytes, sample_rate, None
+    raise ValueError("Unexpected TTS result shape")
 
 
 @router.get("/config")
@@ -189,10 +200,11 @@ async def voice_turn(
         try:
             tts = get_tts_service()
             # Run blocking TTS in threadpool to avoid blocking event loop
-            wav_bytes, sample_rate, alignment = await run_in_threadpool(
+            tts_result = await run_in_threadpool(
                 tts.synthesize,
                 response_text,
             )
+            wav_bytes, sample_rate, alignment = _unpack_tts_result(tts_result)
             audio_b64 = base64.b64encode(wav_bytes).decode("ascii")
         except Exception as e:
             logger.exception("TTS Synthesis failed")
@@ -292,6 +304,7 @@ async def get_streaming_stt_token(
 @router.post("/tts/synthesize", response_model=None)
 @limiter.limit("20/minute")
 async def synthesize_tts(
+    request: Request,
     text: str = Form(...),
     voice: str | None = Form(None),
     parent: dict = Depends(get_current_parent),
@@ -329,11 +342,12 @@ async def synthesize_tts(
     try:
         tts = get_tts_service()
         # Run blocking TTS in threadpool to avoid blocking event loop
-        wav_bytes, sample_rate, alignment = await run_in_threadpool(
+        tts_result = await run_in_threadpool(
             tts.synthesize,
             text,
             voice=voice,
         )
+        wav_bytes, sample_rate, alignment = _unpack_tts_result(tts_result)
         audio_b64 = base64.b64encode(wav_bytes).decode("ascii")
 
         logger.info(
@@ -362,10 +376,8 @@ async def synthesize_tts(
         )
 
 
-@router.post("/stt/transcribe")
-@limiter.limit("30/minute")
+@router.post("/stt/transcribe", response_model=None)
 async def transcribe_audio(
-    request: Request,
     child_id: str = Form(...),
     audio: UploadFile = File(...),
     parent: dict = Depends(get_current_parent),

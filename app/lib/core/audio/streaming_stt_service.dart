@@ -22,8 +22,8 @@ class StreamingSTTService {
   WebSocketChannel? _channel;
   final bool _useNativeElevenLabsSdk;
 
-  StreamingSTTService({bool useNativeElevenLabsSdk = false}) : _useNativeElevenLabsSdk = useNativeElevenLabsSdk;
-  // TODO: Implement conditional path for _useNativeElevenLabsSdk when native Flutter SDK is integrated
+  StreamingSTTService({bool useNativeElevenLabsSdk = false})
+      : _useNativeElevenLabsSdk = useNativeElevenLabsSdk;
   final _transcriptController = StreamController<TranscriptEvent>.broadcast();
   final _connectionStateController =
       StreamController<ConnectionState>.broadcast();
@@ -63,6 +63,11 @@ class StreamingSTTService {
     Function? onTokenRefreshNeeded,
   }) async {
     try {
+      if (_useNativeElevenLabsSdk) {
+        AppLogger.w(
+          'StreamingSTT: client_elevenlabs_sdk is enabled, but native SDK path is not integrated yet; using WebSocket fallback',
+        );
+      }
       _setConnectionState(ConnectionState.connecting);
       AppLogger.i('StreamingSTT: Connecting to ElevenLabs WebSocket...');
 

@@ -1,7 +1,22 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:dio/dio.dart';
 import '../api/api_client.dart';
 import '../utils/logger.dart';
+
+class TtsResult {
+  final Uint8List audioBytes;
+  final Map<String, dynamic>? alignment;
+  final String audioFormat;
+  final int sampleRate;
+
+  const TtsResult({
+    required this.audioBytes,
+    required this.alignment,
+    required this.audioFormat,
+    required this.sampleRate,
+  });
+}
 
 /// Service for text-to-speech synthesis
 abstract class TTSService {
@@ -9,7 +24,7 @@ abstract class TTSService {
   ///
   /// Returns audio bytes as Uint8List
   /// Throws exception if synthesis fails or text exceeds max length
-  Future<Uint8List> synthesize(String text, {String? voice});
+  Future<TtsResult> synthesize(String text, {String? voice});
 
   /// Get audio format (wav, mp3, etc.)
   String get audioFormat;
@@ -33,7 +48,7 @@ class TTSServiceImpl implements TTSService {
   int get sampleRate => _sampleRate;
 
   @override
-  Future<Uint8List> synthesize(String text, {String? voice}) async {
+  Future<TtsResult> synthesize(String text, {String? voice}) async {
     // Validate text length on client side to avoid unnecessary API calls
     if (text.isEmpty) {
       throw Exception('Text cannot be empty');
@@ -46,12 +61,14 @@ class TTSServiceImpl implements TTSService {
     try {
       AppLogger.d('Synthesizing TTS for ${text.length} chars');
 
+      final formData = FormData.fromMap({
+        'text': text,
+        if (voice != null) 'voice': voice,
+      });
+
       final response = await apiClient.post(
         '/api/v1/voice/tts/synthesize',
-        data: {
-          'text': text,
-          if (voice != null) 'voice': voice,
-        },
+        data: formData,
       );
 
       if (response.statusCode == 200) {
@@ -66,13 +83,19 @@ class TTSServiceImpl implements TTSService {
         // Update format and sample rate from response
         _audioFormat = data['audio_format'] as String? ?? 'wav';
         _sampleRate = data['sample_rate'] as int? ?? 24000;
+        final alignment = data['alignment'] as Map<String, dynamic>?;
 
         // Decode base64 to bytes
         final audioBytes = base64Decode(audioBase64);
 
         AppLogger.i('TTS synthesis successful: ${audioBytes.length} bytes');
 
-        return audioBytes;
+        return TtsResult(
+          audioBytes: audioBytes,
+          alignment: alignment,
+          audioFormat: _audioFormat,
+          sampleRate: _sampleRate,
+        );
       } else {
         throw Exception('TTS synthesis failed: ${response.statusCode}');
       }
