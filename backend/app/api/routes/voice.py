@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import time
 import uuid
+from collections import defaultdict, deque
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
@@ -19,6 +21,8 @@ from app.limiter import limiter
 logger = get_logger(__name__)
 
 router = APIRouter(prefix="/api/v1/voice", tags=["voice"])
+_stt_call_windows: dict[str, deque[float]] = defaultdict(deque)
+_STT_RATE_LIMIT_PER_MINUTE = 30
 
 
 def _unpack_tts_result(result: tuple) -> tuple[bytes, int, dict | None]:
@@ -30,6 +34,21 @@ def _unpack_tts_result(result: tuple) -> tuple[bytes, int, dict | None]:
         wav_bytes, sample_rate = result
         return wav_bytes, sample_rate, None
     raise ValueError("Unexpected TTS result shape")
+
+
+def _enforce_stt_rate_limit(parent_id: str) -> None:
+    """In-process STT rate limiting (30/minute per parent)."""
+    now = time.time()
+    window = _stt_call_windows[parent_id]
+    cutoff = now - 60.0
+    while window and window[0] <= cutoff:
+        window.popleft()
+    if len(window) >= _STT_RATE_LIMIT_PER_MINUTE:
+        raise HTTPException(
+            status_code=429,
+            detail="STT rate limit exceeded (30 requests/minute)",
+        )
+    window.append(now)
 
 
 @router.get("/config")
@@ -401,6 +420,7 @@ async def transcribe_audio(
     """
     # Verify parent owns this child
     verify_child_ownership(parent, child_id)
+    _enforce_stt_rate_limit(parent.get("parent_id", "unknown"))
 
     # Validate file size (max 10MB)
     audio_bytes = await audio.read()

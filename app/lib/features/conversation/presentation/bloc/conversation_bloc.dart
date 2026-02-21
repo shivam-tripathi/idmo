@@ -61,6 +61,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         _currentChildId = event.childId;
         _currentCharacterId = event.characterId;
         _currentMessages = [];
+        _assistantIndexBySourceId.clear();
+        _lastAgentResponse = null;
         emit(ConversationState.sessionReady(
           sessionId: sessionId,
           childId: event.childId,
@@ -326,6 +328,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       )),
       (messages) {
         _currentMessages = messages;
+        _assistantIndexBySourceId.clear();
         emit(ConversationState.historyLoaded(
           sessionId: _currentSessionId!,
           childId: _currentChildId!,
@@ -342,6 +345,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     _currentSessionId = event.sessionId;
     _currentChildId = event.childId;
     _currentCharacterId = event.characterId ?? _currentCharacterId;
+    _assistantIndexBySourceId.clear();
+    _lastAgentResponse = null;
     emit(ConversationState.loadingHistory(
       sessionId: event.sessionId,
       childId: _currentChildId ?? 'unknown',
@@ -359,6 +364,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     _currentSessionId = null;
     _currentChildId = null;
     _currentMessages = [];
+    _assistantIndexBySourceId.clear();
+    _lastAgentResponse = null;
 
     emit(const ConversationState.initial());
   }

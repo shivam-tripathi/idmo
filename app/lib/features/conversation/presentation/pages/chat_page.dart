@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -12,13 +11,15 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/brand_theme.dart';
 import '../../../../core/widgets/bouncy_tap.dart';
 import '../../../../core/audio/silence_detector.dart';
+import '../../../../core/services/tts_service.dart';
 import '../../../../core/storage/audio_storage_service.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../injection_container.dart';
 import '../../data/datasources/conversation_local_data_source.dart';
 import '../../domain/entities/message.dart';
-import '../../domain/usecases/send_voice_turn.dart';
+import '../../domain/entities/voice_turn_response.dart';
+import '../../domain/repositories/conversation_repository.dart';
 import '../bloc/conversation_bloc.dart';
 import '../bloc/conversation_event.dart';
 import '../bloc/conversation_state.dart';
@@ -65,7 +66,10 @@ class _ChatPageState extends State<ChatPage>
   bool _isMuted = false;
   int _recordingElapsedMs = 0;
   Timer? _recordingTimer;
+  Timer? _voiceResponseTimeout;
   String _currentRecordingPath = '';
+  bool _waitingForVoiceResponse = false;
+  String? _pendingVoiceMessageId;
   final TextEditingController _textController = TextEditingController();
   late final ConversationBloc _conversationBloc;
   late final ConversationLocalDataSource _conversationLocalDataSource;
@@ -125,6 +129,7 @@ class _ChatPageState extends State<ChatPage>
     WidgetsBinding.instance.removeObserver(this);
     _amplitudeSubscription?.cancel();
     _recordingTimer?.cancel();
+    _voiceResponseTimeout?.cancel();
     _textController.dispose();
     _audioPlayer.stop();
     _audioPlayer.dispose();
@@ -377,86 +382,38 @@ class _ChatPageState extends State<ChatPage>
 
       AppLogger.i('ChatPage: Saved audio to storage: $storagePath');
 
-      // Send voice message
-      final useCase = sl<SendVoiceTurnUseCase>();
-      final result = await useCase(SendVoiceTurnParams(
-        sessionId: sessionId,
+      final repository = sl<ConversationRepository>();
+      final transcriptResult = await repository.transcribeAudio(
         childId: childId,
         filePath: recordingPath,
-      ));
-
-      result.fold(
-        (failure) {
-          if (mounted) setState(() => _isSending = false);
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Error: ${failure.message}')),
-            );
-          }
-        },
-        (response) async {
-          if (mounted) setState(() => _isSending = false);
-          // Update UI with transcript + response text
-          if (mounted) {
-            _conversationBloc.add(
-              ConversationEvent.voiceResponseReceived(
-                transcript: response.transcript,
-                responseText: response.responseText,
-                mode: response.mode,
-                energyLevel: response.energyLevel,
-                shouldAssess: response.shouldAssess,
-                activeSkills: response.activeSkills,
-                skillAttempted: response.skillAttempted,
-                safetyFlags: response.safetyFlags,
-                alignment: response.alignment,
-              ),
-            );
-          }
-
-          // Show error if TTS failed
-          if (response.ttsError != null && mounted) {
-            String errorMessage = 'Audio synthesis failed';
-            if (response.ttsError == 'quota_exceeded') {
-              errorMessage = 'Voice quota exceeded. Please try again in a few minutes.';
-            }
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(errorMessage),
-                duration: const Duration(seconds: 3),
-              ),
-            );
-          }
-
-          // Save TTS response audio
-          if (response.audioBase64 != null &&
-              response.audioBase64!.isNotEmpty) {
-            try {
-              final bytes = base64Decode(response.audioBase64!);
-              final tempDir = await getTemporaryDirectory();
-              final ttsPath = '${tempDir.path}/tts_$messageId.wav';
-              final ttsFile = File(ttsPath);
-              await ttsFile.writeAsBytes(bytes, flush: true);
-
-              // Save to storage for persistence
-              await _audioStorage.saveAudio(
-                ttsFile,
-                sessionId,
-                'tts_$messageId',
-              );
-
-              // Play audio if mounted and not muted
-              if (mounted && !_isMuted) {
-                await _audioPlayer.setFilePath(ttsPath);
-                await _audioPlayer.play();
-              }
-            } catch (e) {
-              AppLogger.e('ChatPage: Error handling TTS audio', e);
-            }
-          }
-        },
       );
+
+      final transcript = transcriptResult.fold(
+        (failure) {
+          throw Exception(failure.message);
+        },
+        (text) => text,
+      );
+
+      final wsMessageId = DateTime.now().microsecondsSinceEpoch.toString();
+      _pendingVoiceMessageId = wsMessageId;
+      _waitingForVoiceResponse = true;
+      _startVoiceResponseTimeout(wsMessageId);
+
+      _conversationBloc.add(
+        ConversationEvent.sendMessage(
+          message: transcript,
+          messageId: wsMessageId,
+        ),
+      );
+
+      _deleteRecordingFile();
     } catch (e) {
       if (mounted) setState(() => _isSending = false);
+      _waitingForVoiceResponse = false;
+      _pendingVoiceMessageId = null;
+      _voiceResponseTimeout?.cancel();
+      _deleteRecordingFile();
       AppLogger.e('ChatPage: Error sending voice message', e);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -464,6 +421,68 @@ class _ChatPageState extends State<ChatPage>
         );
       }
     }
+  }
+
+  void _startVoiceResponseTimeout(String expectedMessageId) {
+    _voiceResponseTimeout?.cancel();
+    _voiceResponseTimeout = Timer(const Duration(seconds: 30), () {
+      if (_waitingForVoiceResponse && _pendingVoiceMessageId == expectedMessageId) {
+        _waitingForVoiceResponse = false;
+        _pendingVoiceMessageId = null;
+        if (mounted) setState(() => _isSending = false);
+        AppLogger.w('ChatPage: Voice response timeout after 30s');
+      }
+    });
+  }
+
+  Future<void> _synthesizeAndPlayTTS(
+    String text,
+    String sessionId,
+    String sourceMessageId,
+  ) async {
+    try {
+      final ttsService = sl<TTSService>();
+      final result = await ttsService.synthesize(text);
+      final tempDir = await getTemporaryDirectory();
+      final messageId = DateTime.now().millisecondsSinceEpoch.toString();
+      final ttsPath = '${tempDir.path}/tts_$messageId.wav';
+      final ttsFile = File(ttsPath);
+      await ttsFile.writeAsBytes(result.audioBytes, flush: true);
+      await _audioStorage.saveAudio(ttsFile, sessionId, 'tts_$messageId');
+
+      final alignment = _toWordAlignment(result.alignment);
+      if (alignment != null) {
+        _conversationBloc.add(
+          ConversationEvent.applyAlignment(
+            sourceMessageId: sourceMessageId,
+            alignment: alignment,
+          ),
+        );
+      }
+
+      if (mounted && !_isMuted) {
+        await _audioPlayer.setFilePath(ttsPath);
+        await _audioPlayer.play();
+      }
+    } catch (e) {
+      AppLogger.e('ChatPage: TTS playback failed', e);
+    }
+  }
+
+  WordAlignment? _toWordAlignment(Map<String, dynamic>? raw) {
+    if (raw == null) return null;
+    final words = (raw['words'] as List<dynamic>?)?.map((e) => e.toString()).toList();
+    final starts = (raw['start_times_ms'] as List<dynamic>?)
+        ?.map((e) => (e as num).toInt())
+        .toList();
+    final ends = (raw['end_times_ms'] as List<dynamic>?)
+        ?.map((e) => (e as num).toInt())
+        .toList();
+    if (words == null || starts == null || ends == null) return null;
+    if (words.isEmpty || starts.length != words.length || ends.length != words.length) {
+      return null;
+    }
+    return WordAlignment(words: words, startTimesMs: starts, endTimesMs: ends);
   }
 
   @override
@@ -496,7 +515,36 @@ class _ChatPageState extends State<ChatPage>
                       listener: (context, state) {
                         _syncLastDisplayedMessageIndex(state);
                         state.maybeWhen(
+                          messageSuccess: (sessionId, _, __, lastResponse, sourceMessageId) {
+                            if (_waitingForVoiceResponse) {
+                              if (sourceMessageId != null &&
+                                  sourceMessageId == _pendingVoiceMessageId &&
+                                  lastResponse != null &&
+                                  lastResponse.responseText.isNotEmpty) {
+                                _voiceResponseTimeout?.cancel();
+                                _waitingForVoiceResponse = false;
+                                _pendingVoiceMessageId = null;
+                                if (mounted) setState(() => _isSending = false);
+                                _synthesizeAndPlayTTS(
+                                  lastResponse.responseText,
+                                  sessionId,
+                                  sourceMessageId,
+                                );
+                              } else {
+                                if (!(_voiceResponseTimeout?.isActive ?? false) &&
+                                    _pendingVoiceMessageId != null) {
+                                  _startVoiceResponseTimeout(_pendingVoiceMessageId!);
+                                }
+                              }
+                            }
+                          },
                           error: (message, _, __, ___) {
+                            if (_waitingForVoiceResponse) {
+                              _voiceResponseTimeout?.cancel();
+                              _waitingForVoiceResponse = false;
+                              _pendingVoiceMessageId = null;
+                              if (mounted) setState(() => _isSending = false);
+                            }
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(content: Text(message)),
                             );
