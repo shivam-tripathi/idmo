@@ -425,6 +425,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       activeSkills: event.activeSkills,
       skillAttemptId: skillAttempted?['skill_id'] as String?,
       safetyFlags: safetyFlags,
+      alignment: event.alignment,
     );
 
     final assistantMessage = Message(

@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import '../../domain/entities/voice_turn_response.dart';
 
 part 'conversation_event.freezed.dart';
 
@@ -51,5 +52,6 @@ class ConversationEvent with _$ConversationEvent {
     List<String>? activeSkills,
     Map<String, dynamic>? skillAttempted,
     Map<String, dynamic>? safetyFlags,
+    WordAlignment? alignment,
   }) = VoiceResponseReceivedEvent;
 }
