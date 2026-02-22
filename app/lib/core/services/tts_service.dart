@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
@@ -20,6 +21,22 @@ class TtsResult {
   });
 }
 
+class TtsStreamEvent {
+  final Uint8List? audioChunk;
+  final Map<String, dynamic>? alignment;
+  final bool isFinal;
+  final String audioFormat;
+  final int sampleRate;
+
+  const TtsStreamEvent({
+    required this.audioChunk,
+    required this.alignment,
+    required this.isFinal,
+    required this.audioFormat,
+    required this.sampleRate,
+  });
+}
+
 /// Service for text-to-speech synthesis
 abstract class TTSService {
   /// Synthesize text to speech audio
@@ -37,6 +54,9 @@ abstract class TTSService {
   /// Notify the service about streaming TTS availability from voice config.
   /// Call this after fetching voice config to enable/disable streaming path.
   void updateStreamingAvailability(bool available);
+
+  /// Synthesize and emit audio progressively when streaming is available.
+  Stream<TtsStreamEvent> synthesizeStream(String text, {String? voice});
 }
 
 class TTSServiceImpl implements TTSService {
@@ -89,6 +109,23 @@ class TTSServiceImpl implements TTSService {
     return _synthesizeViaHttp(text, voice: voice);
   }
 
+  @override
+  Stream<TtsStreamEvent> synthesizeStream(String text, {String? voice}) async* {
+    if (_streamingAvailable) {
+      yield* _synthesizeStreamViaWebSocket(text);
+      return;
+    }
+
+    final result = await _synthesizeViaHttp(text, voice: voice);
+    yield TtsStreamEvent(
+      audioChunk: result.audioBytes,
+      alignment: result.alignment,
+      isFinal: true,
+      audioFormat: result.audioFormat,
+      sampleRate: result.sampleRate,
+    );
+  }
+
   /// Synthesize via ElevenLabs WebSocket (streaming path)
   Future<TtsResult> _synthesizeViaWebSocket(String text) async {
     AppLogger.d('TTS: Synthesizing via WebSocket for ${text.length} chars');
@@ -103,7 +140,7 @@ class TTSServiceImpl implements TTSService {
     try {
       final event = await _streamingService!.synthesize(token, text);
 
-      _audioFormat = 'wav';
+      _audioFormat = event.audioFormat;
       _sampleRate = event.sampleRate;
 
       AppLogger.i(
@@ -120,6 +157,55 @@ class TTSServiceImpl implements TTSService {
       _streamingService?.dispose();
       _streamingService = null;
     }
+  }
+
+  Stream<TtsStreamEvent> _synthesizeStreamViaWebSocket(String text) {
+    final controller = StreamController<TtsStreamEvent>();
+    bool sentFinal = false;
+
+    () async {
+      final token = await voiceConfigRepository.getStreamingTTSToken();
+      _streamingService?.dispose();
+      _streamingService = StreamingTTSService();
+
+      try {
+        final finalEvent = await _streamingService!.synthesize(
+          token,
+          text,
+          onChunk: (chunkEvent) {
+            if (chunkEvent.isFinal) sentFinal = true;
+            controller.add(TtsStreamEvent(
+              audioChunk: chunkEvent.audioChunk,
+              alignment: chunkEvent.alignment,
+              isFinal: chunkEvent.isFinal,
+              audioFormat: chunkEvent.audioFormat,
+              sampleRate: chunkEvent.sampleRate,
+            ));
+          },
+        );
+
+        _audioFormat = finalEvent.audioFormat;
+        _sampleRate = finalEvent.sampleRate;
+
+        if (!sentFinal) {
+          controller.add(TtsStreamEvent(
+            audioChunk: null,
+            alignment: finalEvent.alignment,
+            isFinal: true,
+            audioFormat: finalEvent.audioFormat,
+            sampleRate: finalEvent.sampleRate,
+          ));
+        }
+      } catch (e, st) {
+        controller.addError(e, st);
+      } finally {
+        await controller.close();
+        _streamingService?.dispose();
+        _streamingService = null;
+      }
+    }();
+
+    return controller.stream;
   }
 
   /// Synthesize via HTTP POST to backend (batch path)

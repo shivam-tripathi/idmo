@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:just_audio/just_audio.dart';
@@ -10,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/brand_theme.dart';
 import '../../../../core/widgets/bouncy_tap.dart';
+import '../../../../core/audio/progressive_audio_source.dart';
 import '../../../../core/audio/silence_detector.dart';
 import '../../../../core/services/tts_service.dart';
 import '../../../../core/storage/audio_storage_service.dart';
@@ -457,33 +459,69 @@ class _ChatPageState extends State<ChatPage>
     String sessionId,
     String sourceMessageId,
   ) async {
+    LiveProgressiveAudioSource? audioSource;
     try {
       final ttsService = sl<TTSService>();
-      final result = await ttsService.synthesize(text);
+      final bytesBuilder = BytesBuilder(copy: false);
+      String lastAudioFormat = 'wav';
+      bool playbackInitialized = false;
+
+      await for (final event in ttsService.synthesizeStream(text)) {
+        lastAudioFormat = event.audioFormat;
+
+        if (event.alignment != null) {
+          final alignment = _toWordAlignment(event.alignment);
+          if (alignment != null) {
+            _conversationBloc.add(
+              ConversationEvent.applyAlignment(
+                sourceMessageId: sourceMessageId,
+                alignment: alignment,
+              ),
+            );
+          }
+        }
+
+        final chunk = event.audioChunk;
+        if (chunk != null && chunk.isNotEmpty) {
+          bytesBuilder.add(chunk);
+          audioSource ??= LiveProgressiveAudioSource(
+            contentType: _contentTypeForAudioFormat(event.audioFormat),
+          );
+
+          if (!playbackInitialized) {
+            await _audioPlayer.setAudioSource(audioSource);
+            playbackInitialized = true;
+            if (!_isMuted) {
+              unawaited(_audioPlayer.play());
+            }
+          }
+          audioSource.addChunk(chunk);
+        }
+
+        if (event.isFinal) {
+          await audioSource?.closeStream();
+        }
+      }
+      await audioSource?.closeStream();
+
+      final audioBytes = bytesBuilder.takeBytes();
+      if (audioBytes.isEmpty) return;
       final tempDir = await getTemporaryDirectory();
       final messageId = DateTime.now().millisecondsSinceEpoch.toString();
-      final ttsPath = '${tempDir.path}/tts_$messageId.wav';
+      final extension = lastAudioFormat == 'mp3' ? 'mp3' : 'wav';
+      final ttsPath = '${tempDir.path}/tts_$messageId.$extension';
       final ttsFile = File(ttsPath);
-      await ttsFile.writeAsBytes(result.audioBytes, flush: true);
+      await ttsFile.writeAsBytes(audioBytes, flush: true);
       await _audioStorage.saveAudio(ttsFile, sessionId, 'tts_$messageId');
-
-      final alignment = _toWordAlignment(result.alignment);
-      if (alignment != null) {
-        _conversationBloc.add(
-          ConversationEvent.applyAlignment(
-            sourceMessageId: sourceMessageId,
-            alignment: alignment,
-          ),
-        );
-      }
-
-      if (mounted && !_isMuted) {
-        await _audioPlayer.setFilePath(ttsPath);
-        await _audioPlayer.play();
-      }
     } catch (e) {
       AppLogger.e('ChatPage: TTS playback failed', e);
+      await audioSource?.closeStream();
     }
+  }
+
+  String _contentTypeForAudioFormat(String audioFormat) {
+    if (audioFormat == 'mp3') return 'audio/mpeg';
+    return 'audio/wav';
   }
 
   WordAlignment? _toWordAlignment(Map<String, dynamic>? raw) {

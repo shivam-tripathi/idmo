@@ -59,6 +59,7 @@ class Settings(BaseSettings):
     elevenlabs_enable_streaming_stt: bool = False  # Enable client-side streaming STT
     # Streaming TTS settings (client-side streaming via WebSocket)
     elevenlabs_enable_streaming_tts: bool = False  # Enable client-side streaming TTS
+    elevenlabs_streaming_tts_output_format: str = "mp3_44100_128"  # Streaming-friendly output
     # Enable use of the ElevenLabs Flutter SDK on clients when true
     elevenlabs_client_sdk_enabled: bool = False  # Controlled by backend to toggle client SDK usage
 

@@ -15,7 +15,7 @@ enum TTSConnectionState {
 
 /// Audio event emitted when TTS synthesis completes
 class TTSAudioEvent {
-  /// Complete WAV audio bytes
+  /// Complete synthesized audio bytes
   final Uint8List audioBytes;
 
   /// Word-level alignment data compatible with ReadAlongText
@@ -23,11 +23,29 @@ class TTSAudioEvent {
 
   /// Sample rate of the audio
   final int sampleRate;
+  final String audioFormat;
 
   const TTSAudioEvent({
     required this.audioBytes,
     this.alignment,
     required this.sampleRate,
+    required this.audioFormat,
+  });
+}
+
+class TTSChunkEvent {
+  final Uint8List? audioChunk;
+  final Map<String, dynamic>? alignment;
+  final bool isFinal;
+  final int sampleRate;
+  final String audioFormat;
+
+  const TTSChunkEvent({
+    required this.audioChunk,
+    required this.alignment,
+    required this.isFinal,
+    required this.sampleRate,
+    required this.audioFormat,
   });
 }
 
@@ -49,6 +67,8 @@ class StreamingTTSService {
   TTSConnectionState _connectionState = TTSConnectionState.disconnected;
   final List<List<int>> _audioChunks = [];
   int _sampleRate = 24000;
+  String _outputFormat = 'pcm_24000';
+  void Function(TTSChunkEvent event)? _onChunk;
 
   // Character-level alignment collected across chunks with absolute timing.
   // ElevenLabs returns per-chunk relative times, so we track a cumulative
@@ -77,9 +97,15 @@ class StreamingTTSService {
   ///
   /// Returns a Future that completes with the audio event when synthesis is done.
   /// Times out after 30 seconds if no final response is received.
-  Future<TTSAudioEvent> synthesize(StreamingTTSToken token, String text) async {
+  Future<TTSAudioEvent> synthesize(
+    StreamingTTSToken token,
+    String text, {
+    void Function(TTSChunkEvent event)? onChunk,
+  }) async {
     _reset();
     _completionCompleter = Completer<TTSAudioEvent>();
+    _onChunk = onChunk;
+    _outputFormat = token.outputFormat;
 
     // Parse sample rate from output format (e.g. "pcm_24000" -> 24000)
     _sampleRate = _parseSampleRate(token.outputFormat);
@@ -191,6 +217,13 @@ class StreamingTTSService {
         if (audioBase64.isNotEmpty) {
           final audioBytes = base64Decode(audioBase64);
           _audioChunks.add(audioBytes);
+          _onChunk?.call(TTSChunkEvent(
+            audioChunk: audioBytes,
+            alignment: null,
+            isFinal: false,
+            sampleRate: _sampleRate,
+            audioFormat: _audioFormatName(),
+          ));
           AppLogger.d(
             'StreamingTTS: Received audio chunk (${audioBytes.length} bytes)',
           );
@@ -201,12 +234,26 @@ class StreamingTTSService {
         final alignmentData = data['normalizedAlignment'] ?? data['alignment'];
         if (alignmentData != null) {
           _collectAlignment(alignmentData as Map<String, dynamic>);
+          _onChunk?.call(TTSChunkEvent(
+            audioChunk: null,
+            alignment: _buildWordAlignment(),
+            isFinal: false,
+            sampleRate: _sampleRate,
+            audioFormat: _audioFormatName(),
+          ));
         } else {
           AppLogger.w('StreamingTTS: Alignment data missing in chunk');
         }
 
         if (data['isFinal'] == true) {
           AppLogger.i('StreamingTTS: Received final chunk');
+          _onChunk?.call(TTSChunkEvent(
+            audioChunk: null,
+            alignment: _buildWordAlignment(),
+            isFinal: true,
+            sampleRate: _sampleRate,
+            audioFormat: _audioFormatName(),
+          ));
           _emitComplete();
           _disconnect();
         }
@@ -330,23 +377,24 @@ class StreamingTTSService {
       return;
     }
 
-    // Concatenate all PCM chunks
-    final allPcm = _audioChunks.expand((c) => c).toList();
+    final allBytes = _audioChunks.expand((c) => c).toList();
     AppLogger.i(
       'StreamingTTS: Assembling ${_audioChunks.length} chunks, '
-      '${allPcm.length} total PCM bytes',
+      '${allBytes.length} total audio bytes',
     );
 
-    // Wrap as WAV
-    final wav = _wrapPcmAsWav(Uint8List.fromList(allPcm), _sampleRate);
+    final outputBytes = _outputFormat.startsWith('pcm_')
+        ? _wrapPcmAsWav(Uint8List.fromList(allBytes), _sampleRate)
+        : Uint8List.fromList(allBytes);
 
     // Build word-level alignment
     final alignment = _buildWordAlignment();
 
     final event = TTSAudioEvent(
-      audioBytes: wav,
+      audioBytes: outputBytes,
       alignment: alignment,
       sampleRate: _sampleRate,
+      audioFormat: _audioFormatName(),
     );
 
     _audioController.add(event);
@@ -404,13 +452,19 @@ class StreamingTTSService {
 
   /// Parse sample rate from ElevenLabs output format string
   int _parseSampleRate(String outputFormat) {
-    // Formats: pcm_16000, pcm_22050, pcm_24000, pcm_44100
+    // Formats: pcm_24000, mp3_44100_128, ulaw_8000
     final parts = outputFormat.split('_');
     if (parts.length >= 2) {
-      final rate = int.tryParse(parts.last);
+      final rate = int.tryParse(parts[1]);
       if (rate != null) return rate;
     }
     return 24000; // Default
+  }
+
+  String _audioFormatName() {
+    if (_outputFormat.startsWith('pcm_')) return 'wav';
+    if (_outputFormat.startsWith('mp3_')) return 'mp3';
+    return _outputFormat.split('_').first;
   }
 
   void _setConnectionState(TTSConnectionState state) {
@@ -425,6 +479,7 @@ class StreamingTTSService {
     _alignmentCharEndTimesMs.clear();
     _chunkTimeOffsetMs = 0;
     _completionCompleter = null;
+    _onChunk = null;
   }
 
   void _disconnect() {
