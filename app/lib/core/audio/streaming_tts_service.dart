@@ -103,20 +103,12 @@ class StreamingTTSService {
     String text, {
     void Function(TTSChunkEvent event)? onChunk,
   }) async {
-    _reset();
-    _completionCompleter = Completer<TTSAudioEvent>();
-    _onChunk = onChunk;
-    _outputFormat = token.outputFormat;
+    await startSession(token, onChunk: onChunk);
+    feedText(text);
+    finishInput();
 
-    // Parse sample rate from output format (e.g. "pcm_24000" -> 24000)
-    _sampleRate = _parseSampleRate(token.outputFormat);
-
+    // Wait for complete audio or error, with timeout
     try {
-      await _connect(token);
-      _sendText(text);
-      _finish();
-
-      // Wait for complete audio or error, with timeout
       return await _completionCompleter!.future.timeout(
         _synthesisTimeout,
         onTimeout: () {
@@ -135,6 +127,31 @@ class StreamingTTSService {
     }
   }
 
+  /// Open a TTS WebSocket session. Must be called before [feedText].
+  Future<void> startSession(
+    StreamingTTSToken token, {
+    void Function(TTSChunkEvent event)? onChunk,
+  }) async {
+    _reset();
+    _completionCompleter = Completer<TTSAudioEvent>();
+    _onChunk = onChunk;
+    _outputFormat = token.outputFormat;
+    _sampleRate = _parseSampleRate(token.outputFormat);
+    await _connect(token);
+  }
+
+  /// Send a phrase of text for synthesis. Can be called multiple times
+  /// after [startSession] and before [finishInput].
+  void feedText(String phrase) {
+    _sendText(phrase);
+  }
+
+  /// Signal that no more text will be sent. The WebSocket will flush
+  /// remaining audio and emit the final chunk.
+  void finishInput() {
+    _finish();
+  }
+
   /// Connect to ElevenLabs TTS WebSocket
   Future<void> _connect(StreamingTTSToken token) async {
     _setConnectionState(TTSConnectionState.connecting);
@@ -144,7 +161,16 @@ class StreamingTTSService {
       'wss://api.elevenlabs.io/v1/text-to-speech/'
       '${token.voiceId}/stream-input'
       '?model_id=${token.modelId}'
-      '&output_format=${token.outputFormat}',
+      '&output_format=${token.outputFormat}'
+      '&single_use_token=${token.token}',
+    );
+
+    AppLogger.i(
+      'StreamingTTS: WS URI=$uri, '
+      'voiceId=${token.voiceId}, '
+      'modelId=${token.modelId}, '
+      'outputFormat=${token.outputFormat}, '
+      'tokenPrefix=${token.token.substring(0, 10)}...',
     );
 
     _channel = WebSocketChannel.connect(uri);
@@ -152,15 +178,16 @@ class StreamingTTSService {
     // Wait for ready
     await _channel!.ready;
 
-    // Send initialization message with auth and voice settings
-    _channel!.sink.add(jsonEncode({
+    // Send initialization message with voice settings
+    final initPayload = {
       'text': ' ',
-      'xi_api_key': token.token,
       'voice_settings': token.voiceSettings,
       'generation_config': {
         'chunk_length_schedule': [120, 160, 250, 290],
       },
-    }));
+    };
+    AppLogger.i('StreamingTTS: Init payload=${jsonEncode(initPayload)}');
+    _channel!.sink.add(jsonEncode(initPayload));
 
     _setConnectionState(TTSConnectionState.connected);
     AppLogger.i('StreamingTTS: Connected successfully');
@@ -213,11 +240,33 @@ class StreamingTTSService {
     try {
       final data = jsonDecode(message as String) as Map<String, dynamic>;
 
+      // Log all top-level keys so we can see the full response shape
+      AppLogger.d(
+        'StreamingTTS: WS message keys=${data.keys.toList()}, '
+        'isFinal=${data['isFinal']}, '
+        'hasAudio=${data['audio'] != null}, '
+        'hasAlignment=${data['normalizedAlignment'] != null || data['alignment'] != null}, '
+        'error=${data['error']}',
+      );
+
       if (data['audio'] != null) {
         final audioBase64 = data['audio'] as String;
+        AppLogger.d(
+          'StreamingTTS: audio base64 length=${audioBase64.length}, '
+          'empty=${audioBase64.isEmpty}',
+        );
         if (audioBase64.isNotEmpty) {
           final audioBytes = base64Decode(audioBase64);
           _audioChunks.add(audioBytes);
+          AppLogger.i(
+            'StreamingTTS: Chunk #${_audioChunks.length}: '
+            '${audioBytes.length} bytes, '
+            'format=$_outputFormat, '
+            'emittedFormat=${_audioFormatName()}, '
+            'sampleRate=$_sampleRate, '
+            'progressiveEmit=${_shouldEmitProgressiveAudioChunk()}, '
+            'onChunkWired=${_onChunk != null}',
+          );
           if (_shouldEmitProgressiveAudioChunk()) {
             _onChunk?.call(TTSChunkEvent(
               audioChunk: audioBytes,
@@ -227,16 +276,13 @@ class StreamingTTSService {
               audioFormat: _audioFormatName(),
             ));
           }
-          AppLogger.d(
-            'StreamingTTS: Received audio chunk (${audioBytes.length} bytes)',
-          );
         }
 
         // Collect character-level alignment if present.
         // Use normalizedAlignment for best results, fall back to alignment.
         final alignmentData = data['normalizedAlignment'] ?? data['alignment'];
         if (alignmentData == null && _shouldEmitAlignment()) {
-          AppLogger.w('StreamingTTS: Alignment data missing in chunk');
+          AppLogger.d('StreamingTTS: Alignment data missing in chunk');
         } else if (_shouldEmitAlignment()) {
           _collectAlignment(alignmentData as Map<String, dynamic>);
           _onChunk?.call(TTSChunkEvent(
@@ -487,7 +533,7 @@ class StreamingTTSService {
   }
 
   bool _shouldEmitProgressiveAudioChunk() {
-    return !_outputFormat.startsWith('pcm_');
+    return true;
   }
 
   void _setConnectionState(TTSConnectionState state) {

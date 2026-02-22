@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart';
 import '../../domain/entities/message.dart';
 
 class ReadAlongText extends StatefulWidget {
   final Message message;
-  final AudioPlayer player;
+  final Stream<Duration> positionStream;
   final TextStyle? style;
   final TextStyle? highlightStyle;
   final TextAlign textAlign;
@@ -12,7 +11,7 @@ class ReadAlongText extends StatefulWidget {
   const ReadAlongText({
     super.key,
     required this.message,
-    required this.player,
+    required this.positionStream,
     this.style,
     this.highlightStyle,
     this.textAlign = TextAlign.center,
@@ -35,7 +34,11 @@ class _ReadAlongTextState extends State<ReadAlongText> {
   @override
   void didUpdateWidget(ReadAlongText oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.message.id != oldWidget.message.id) {
+    final oldAlignment = oldWidget.message.metadata?.alignment;
+    final newAlignment = widget.message.metadata?.alignment;
+    final alignmentLengthChanged =
+        (oldAlignment?.words.length ?? 0) != (newAlignment?.words.length ?? 0);
+    if (widget.message.id != oldWidget.message.id || alignmentLengthChanged) {
       _initializeKeys();
       _lastActiveIndex = -1;
     }
@@ -77,9 +80,13 @@ class _ReadAlongTextState extends State<ReadAlongText> {
         textAlign: widget.textAlign,
       );
     }
+    if (_wordKeys.length != alignment.words.length) {
+      _initializeKeys();
+      _lastActiveIndex = -1;
+    }
 
     return StreamBuilder<Duration>(
-      stream: widget.player.positionStream,
+      stream: widget.positionStream,
       builder: (context, snapshot) {
         final position = snapshot.data ?? Duration.zero;
         final currentMs = position.inMilliseconds;
@@ -110,7 +117,7 @@ class _ReadAlongTextState extends State<ReadAlongText> {
             final isActive = index == activeIndex;
 
             return Padding(
-              key: _wordKeys[index],
+              key: index < _wordKeys.length ? _wordKeys[index] : null,
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: Text(
                 alignment.words[index] + (isLast ? "" : ""),

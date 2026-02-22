@@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/brand_theme.dart';
 import '../../../../core/widgets/bouncy_tap.dart';
+import '../../../../core/audio/pcm_stream_player.dart';
+import '../../../../core/audio/pipelined_tts_controller.dart';
 import '../../../../core/audio/progressive_tts_playback.dart';
 import '../../../../core/audio/silence_detector.dart';
 import '../../../../core/services/tts_service.dart';
@@ -77,6 +79,8 @@ class _ChatPageState extends State<ChatPage>
   late final ConversationLocalDataSource _conversationLocalDataSource;
   int? _lastDisplayedMessageIndex;
   bool _lastDisplayedMessageIndexLoaded = false;
+  PcmStreamPlayer? _activePcmPlayer;
+  PipelinedTtsController? _pipelinedTts;
 
   // Animations
   late AnimationController _pulseController;
@@ -136,6 +140,9 @@ class _ChatPageState extends State<ChatPage>
     _recordingTimer?.cancel();
     _voiceResponseTimeout?.cancel();
     _textController.dispose();
+    _pipelinedTts?.dispose();
+    _pipelinedTts = null;
+    _activePcmPlayer?.dispose();
     _audioPlayer.stop();
     _audioPlayer.dispose();
     _recorder.stop();
@@ -217,6 +224,14 @@ class _ChatPageState extends State<ChatPage>
       // Interruption: stop existing audio if character is talking
       if (_audioPlayer.playing) {
         await _audioPlayer.stop();
+      }
+      if (_pipelinedTts != null) {
+        await _pipelinedTts!.dispose();
+        _pipelinedTts = null;
+      }
+      if (_activePcmPlayer != null) {
+        await _activePcmPlayer!.dispose();
+        _activePcmPlayer = null;
       }
 
       final hasPermission = await _recorder.hasPermission();
@@ -460,6 +475,10 @@ class _ChatPageState extends State<ChatPage>
   ) async {
     try {
       final ttsService = sl<TTSService>();
+      // Dispose previous PCM player before starting a new one.
+      _activePcmPlayer?.dispose();
+      _activePcmPlayer = null;
+
       final playbackResult = await ProgressiveTtsPlayback.play(
         ttsService: ttsService,
         audioPlayer: _audioPlayer,
@@ -476,7 +495,13 @@ class _ChatPageState extends State<ChatPage>
             );
           }
         },
+        onPcmPlayerReady: (player) {
+          if (mounted) {
+            setState(() => _activePcmPlayer = player);
+          }
+        },
       );
+
       if (playbackResult.audioBytes.isEmpty) return;
 
       final tempDir = await getTemporaryDirectory();
@@ -537,6 +562,36 @@ class _ChatPageState extends State<ChatPage>
                       listener: (context, state) {
                         _syncLastDisplayedMessageIndex(state);
                         state.maybeWhen(
+                          streaming: (sessionId, _, __, streamingText, ___) {
+                            if (_waitingForVoiceResponse &&
+                                streamingText.isNotEmpty) {
+                              // Lazily create pipelined TTS controller
+                              _pipelinedTts ??= PipelinedTtsController(
+                                voiceConfigRepo: sl<VoiceConfigRepository>(),
+                                muted: _isMuted,
+                                onAlignment: (rawAlignment) {
+                                  final alignment =
+                                      _toWordAlignment(rawAlignment);
+                                  if (alignment != null &&
+                                      _pendingVoiceMessageId != null) {
+                                    _conversationBloc.add(
+                                      ConversationEvent.applyAlignment(
+                                        sourceMessageId:
+                                            _pendingVoiceMessageId!,
+                                        alignment: alignment,
+                                      ),
+                                    );
+                                  }
+                                },
+                                onPcmPlayerReady: (player) {
+                                  if (mounted) {
+                                    setState(() => _activePcmPlayer = player);
+                                  }
+                                },
+                              );
+                              _pipelinedTts!.onTextUpdate(streamingText);
+                            }
+                          },
                           messageSuccess: (sessionId, _, __, lastResponse, sourceMessageId) {
                             if (_waitingForVoiceResponse) {
                               if (sourceMessageId != null &&
@@ -547,11 +602,21 @@ class _ChatPageState extends State<ChatPage>
                                 _waitingForVoiceResponse = false;
                                 _pendingVoiceMessageId = null;
                                 if (mounted) setState(() => _isSending = false);
-                                _synthesizeAndPlayTTS(
-                                  lastResponse.responseText,
-                                  sessionId,
-                                  sourceMessageId,
-                                );
+
+                                if (_pipelinedTts != null && !_pipelinedTts!.failed) {
+                                  // Complete pipelined TTS with final text
+                                  _pipelinedTts!.onComplete(lastResponse.responseText);
+                                  _pipelinedTts = null;
+                                } else {
+                                  // No pipelined TTS or it failed — fall back to batch
+                                  _pipelinedTts?.dispose();
+                                  _pipelinedTts = null;
+                                  _synthesizeAndPlayTTS(
+                                    lastResponse.responseText,
+                                    sessionId,
+                                    sourceMessageId,
+                                  );
+                                }
                               } else {
                                 if (!(_voiceResponseTimeout?.isActive ?? false) &&
                                     _pendingVoiceMessageId != null) {
@@ -1051,7 +1116,8 @@ class _ChatPageState extends State<ChatPage>
                               : (messageToDisplayObj != null
                                   ? ReadAlongText(
                                       message: messageToDisplayObj,
-                                      player: _audioPlayer,
+                                      positionStream: _activePcmPlayer?.positionStream
+                                          ?? _audioPlayer.positionStream,
                                       style: TextStyle(
                                         fontSize: 22,
                                         color: _primaryColor(character),
@@ -1279,6 +1345,7 @@ class _ChatPageState extends State<ChatPage>
               _buildSmallButton(
                 _isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
                 () {
+                  if (!mounted) return;
                   setState(() => _isMuted = !_isMuted);
                   _audioPlayer.setVolume(_isMuted ? 0.0 : 1.0);
                 },
