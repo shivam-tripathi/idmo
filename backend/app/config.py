@@ -5,6 +5,18 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional, List
 from pydantic import model_validator, Field, AliasChoices
 
+SUPPORTED_ELEVENLABS_STREAMING_TTS_OUTPUT_FORMATS = {
+    "mp3_22050_32",
+    "mp3_44100_32",
+    "mp3_44100_64",
+    "mp3_44100_96",
+    "mp3_44100_128",
+    "pcm_16000",
+    "pcm_22050",
+    "pcm_24000",
+    "pcm_44100",
+}
+
 
 class Settings(BaseSettings):
     # Anthropic API Configuration (for cloud models)
@@ -59,7 +71,7 @@ class Settings(BaseSettings):
     elevenlabs_enable_streaming_stt: bool = False  # Enable client-side streaming STT
     # Streaming TTS settings (client-side streaming via WebSocket)
     elevenlabs_enable_streaming_tts: bool = False  # Enable client-side streaming TTS
-    elevenlabs_streaming_tts_output_format: str = "mp3_44100_128"  # Streaming-friendly output
+    elevenlabs_streaming_tts_output_format: str = "mp3_44100_128"  # Faster streaming; use pcm_* for read-along alignment
     # Enable use of the ElevenLabs Flutter SDK on clients when true
     elevenlabs_client_sdk_enabled: bool = False  # Controlled by backend to toggle client SDK usage
 
@@ -153,6 +165,17 @@ class Settings(BaseSettings):
             raise ValueError(
                 "OPENAI_API_KEY must be set when TTS_PROVIDER=openai. "
                 "Either provide the API key or change TTS_PROVIDER to 'elevenlabs', 'gemini', or 'kokoro'."
+            )
+        if (
+            self.elevenlabs_enable_streaming_tts
+            and self.tts_provider == "elevenlabs"
+            and self.elevenlabs_streaming_tts_output_format
+            not in SUPPORTED_ELEVENLABS_STREAMING_TTS_OUTPUT_FORMATS
+        ):
+            raise ValueError(
+                "ELEVENLABS_STREAMING_TTS_OUTPUT_FORMAT must be one of "
+                f"{sorted(SUPPORTED_ELEVENLABS_STREAMING_TTS_OUTPUT_FORMATS)}, "
+                f"got '{self.elevenlabs_streaming_tts_output_format}'."
             )
 
         return self

@@ -1,14 +1,12 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:uuid/uuid.dart';
-import '../../../../core/audio/progressive_audio_source.dart';
+import '../../../../core/audio/progressive_tts_playback.dart';
 import '../../../../core/audio/silence_detector.dart';
 import '../../../../core/audio/streaming_stt_service.dart' as stt;
 import '../../../../core/services/tts_service.dart';
@@ -479,45 +477,24 @@ class _MessageInputState extends State<MessageInput> {
 
   /// Synthesize text to speech and play audio
   Future<void> _synthesizeAndPlayTTS(String text, String sessionId) async {
-    LiveProgressiveAudioSource? audioSource;
     try {
       AppLogger.i('MessageInput: Synthesizing TTS for ${text.length} chars');
 
-      final ttsService = sl<TTSService>();
-      final bytesBuilder = BytesBuilder(copy: false);
-      String lastAudioFormat = 'wav';
-      bool playbackInitialized = false;
-
-      await for (final event in ttsService.synthesizeStream(text)) {
-        lastAudioFormat = event.audioFormat;
-        final chunk = event.audioChunk;
-        if (chunk != null && chunk.isNotEmpty) {
-          bytesBuilder.add(chunk);
-          audioSource ??= LiveProgressiveAudioSource(
-            contentType: event.audioFormat == 'mp3' ? 'audio/mpeg' : 'audio/wav',
-          );
-          if (!playbackInitialized) {
-            await _audioPlayer.setAudioSource(audioSource);
-            playbackInitialized = true;
-            await _audioPlayer.play();
-          }
-          audioSource.addChunk(chunk);
-        }
-        if (event.isFinal) {
-          await audioSource?.closeStream();
-        }
-      }
-      await audioSource?.closeStream();
-      final audioBytes = bytesBuilder.takeBytes();
-      if (audioBytes.isEmpty) return;
+      final playbackResult = await ProgressiveTtsPlayback.play(
+        ttsService: sl<TTSService>(),
+        audioPlayer: _audioPlayer,
+        text: text,
+        muted: false,
+      );
+      if (playbackResult.audioBytes.isEmpty) return;
 
       // Save to temp file
       final tempDir = await getTemporaryDirectory();
       final messageId = DateTime.now().millisecondsSinceEpoch.toString();
-      final extension = lastAudioFormat == 'mp3' ? 'mp3' : 'wav';
+      final extension = playbackResult.audioFormat == 'mp3' ? 'mp3' : 'wav';
       final ttsPath = '${tempDir.path}/tts_$messageId.$extension';
       final ttsFile = File(ttsPath);
-      await ttsFile.writeAsBytes(audioBytes, flush: true);
+      await ttsFile.writeAsBytes(playbackResult.audioBytes, flush: true);
 
       // Save to persistent storage
       await _audioStorage.saveAudio(
@@ -528,7 +505,6 @@ class _MessageInputState extends State<MessageInput> {
 
       AppLogger.i('MessageInput: TTS playback started');
     } catch (e) {
-      await audioSource?.closeStream();
       AppLogger.e('MessageInput: TTS synthesis failed', e);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

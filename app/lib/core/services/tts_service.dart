@@ -160,27 +160,36 @@ class TTSServiceImpl implements TTSService {
   }
 
   Stream<TtsStreamEvent> _synthesizeStreamViaWebSocket(String text) {
-    final controller = StreamController<TtsStreamEvent>();
+    late final StreamController<TtsStreamEvent> controller;
     bool sentFinal = false;
+    bool sentAudioChunk = false;
 
-    () async {
-      final token = await voiceConfigRepository.getStreamingTTSToken();
-      _streamingService?.dispose();
-      _streamingService = StreamingTTSService();
-
+    Future<void> runSynthesis() async {
       try {
+        final token = await voiceConfigRepository.getStreamingTTSToken();
+        _streamingService?.dispose();
+        _streamingService = StreamingTTSService();
+
         final finalEvent = await _streamingService!.synthesize(
           token,
           text,
           onChunk: (chunkEvent) {
-            if (chunkEvent.isFinal) sentFinal = true;
-            controller.add(TtsStreamEvent(
-              audioChunk: chunkEvent.audioChunk,
-              alignment: chunkEvent.alignment,
-              isFinal: chunkEvent.isFinal,
-              audioFormat: chunkEvent.audioFormat,
-              sampleRate: chunkEvent.sampleRate,
-            ));
+            final hasChunk = chunkEvent.audioChunk?.isNotEmpty ?? false;
+            if (hasChunk) {
+              sentAudioChunk = true;
+            }
+            final skipFinalWithoutAudio =
+                chunkEvent.isFinal && !hasChunk && !sentAudioChunk;
+            if (!skipFinalWithoutAudio) {
+              if (chunkEvent.isFinal) sentFinal = true;
+              controller.add(TtsStreamEvent(
+                audioChunk: chunkEvent.audioChunk,
+                alignment: chunkEvent.alignment,
+                isFinal: chunkEvent.isFinal,
+                audioFormat: chunkEvent.audioFormat,
+                sampleRate: chunkEvent.sampleRate,
+              ));
+            }
           },
         );
 
@@ -188,22 +197,43 @@ class TTSServiceImpl implements TTSService {
         _sampleRate = finalEvent.sampleRate;
 
         if (!sentFinal) {
-          controller.add(TtsStreamEvent(
-            audioChunk: null,
-            alignment: finalEvent.alignment,
-            isFinal: true,
-            audioFormat: finalEvent.audioFormat,
-            sampleRate: finalEvent.sampleRate,
-          ));
+          if (!controller.isClosed) {
+            controller.add(TtsStreamEvent(
+              audioChunk: sentAudioChunk ? null : finalEvent.audioBytes,
+              alignment: finalEvent.alignment,
+              isFinal: true,
+              audioFormat: finalEvent.audioFormat,
+              sampleRate: finalEvent.sampleRate,
+            ));
+          }
         }
       } catch (e, st) {
-        controller.addError(e, st);
+        if (!controller.isClosed) {
+          controller.addError(e, st);
+        }
       } finally {
-        await controller.close();
+        if (!controller.isClosed) {
+          await controller.close();
+        }
         _streamingService?.dispose();
         _streamingService = null;
       }
-    }();
+    }
+
+    controller = StreamController<TtsStreamEvent>(
+      onListen: () {
+        unawaited(runSynthesis());
+      },
+      onPause: () {
+        _streamingService?.pause();
+      },
+      onResume: () {
+        _streamingService?.resume();
+      },
+      onCancel: () {
+        _streamingService?.cancel();
+      },
+    );
 
     return controller.stream;
   }

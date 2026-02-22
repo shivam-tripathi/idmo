@@ -77,6 +77,7 @@ class StreamingTTSService {
   final List<double> _alignmentCharStartTimesMs = [];
   final List<double> _alignmentCharEndTimesMs = [];
   double _chunkTimeOffsetMs = 0;
+  bool _loggedAlignmentSkip = false;
 
   Completer<TTSAudioEvent>? _completionCompleter;
 
@@ -217,13 +218,15 @@ class StreamingTTSService {
         if (audioBase64.isNotEmpty) {
           final audioBytes = base64Decode(audioBase64);
           _audioChunks.add(audioBytes);
-          _onChunk?.call(TTSChunkEvent(
-            audioChunk: audioBytes,
-            alignment: null,
-            isFinal: false,
-            sampleRate: _sampleRate,
-            audioFormat: _audioFormatName(),
-          ));
+          if (_shouldEmitProgressiveAudioChunk()) {
+            _onChunk?.call(TTSChunkEvent(
+              audioChunk: audioBytes,
+              alignment: null,
+              isFinal: false,
+              sampleRate: _sampleRate,
+              audioFormat: _audioFormatName(),
+            ));
+          }
           AppLogger.d(
             'StreamingTTS: Received audio chunk (${audioBytes.length} bytes)',
           );
@@ -232,7 +235,9 @@ class StreamingTTSService {
         // Collect character-level alignment if present.
         // Use normalizedAlignment for best results, fall back to alignment.
         final alignmentData = data['normalizedAlignment'] ?? data['alignment'];
-        if (alignmentData != null) {
+        if (alignmentData == null && _shouldEmitAlignment()) {
+          AppLogger.w('StreamingTTS: Alignment data missing in chunk');
+        } else if (_shouldEmitAlignment()) {
           _collectAlignment(alignmentData as Map<String, dynamic>);
           _onChunk?.call(TTSChunkEvent(
             audioChunk: null,
@@ -241,15 +246,18 @@ class StreamingTTSService {
             sampleRate: _sampleRate,
             audioFormat: _audioFormatName(),
           ));
-        } else {
-          AppLogger.w('StreamingTTS: Alignment data missing in chunk');
+        } else if (!_loggedAlignmentSkip) {
+          _loggedAlignmentSkip = true;
+          AppLogger.i(
+            'StreamingTTS: Skipping read-along alignment for $_outputFormat to avoid timing drift',
+          );
         }
 
         if (data['isFinal'] == true) {
           AppLogger.i('StreamingTTS: Received final chunk');
           _onChunk?.call(TTSChunkEvent(
             audioChunk: null,
-            alignment: _buildWordAlignment(),
+            alignment: _shouldEmitAlignment() ? _buildWordAlignment() : null,
             isFinal: true,
             sampleRate: _sampleRate,
             audioFormat: _audioFormatName(),
@@ -294,6 +302,13 @@ class StreamingTTSService {
 
       if (chars.isEmpty || charStartTimesMs.isEmpty || charDurationsMs.isEmpty) {
         return;
+      }
+      if (_alignmentChars.isNotEmpty &&
+          charStartTimesMs.first.toDouble().abs() > 5.0) {
+        AppLogger.w(
+          'StreamingTTS: Non-zero chunk alignment start '
+          '(${charStartTimesMs.first}ms) may cause offset drift',
+        );
       }
 
       for (int i = 0; i < chars.length; i++) {
@@ -388,7 +403,7 @@ class StreamingTTSService {
         : Uint8List.fromList(allBytes);
 
     // Build word-level alignment
-    final alignment = _buildWordAlignment();
+    final alignment = _shouldEmitAlignment() ? _buildWordAlignment() : null;
 
     final event = TTSAudioEvent(
       audioBytes: outputBytes,
@@ -452,7 +467,7 @@ class StreamingTTSService {
 
   /// Parse sample rate from ElevenLabs output format string
   int _parseSampleRate(String outputFormat) {
-    // Formats: pcm_24000, mp3_44100_128, ulaw_8000
+    // Formats: pcm_24000, mp3_44100_128
     final parts = outputFormat.split('_');
     if (parts.length >= 2) {
       final rate = int.tryParse(parts[1]);
@@ -467,6 +482,14 @@ class StreamingTTSService {
     return _outputFormat.split('_').first;
   }
 
+  bool _shouldEmitAlignment() {
+    return _outputFormat.startsWith('pcm_');
+  }
+
+  bool _shouldEmitProgressiveAudioChunk() {
+    return !_outputFormat.startsWith('pcm_');
+  }
+
   void _setConnectionState(TTSConnectionState state) {
     _connectionState = state;
     _connectionStateController.add(state);
@@ -478,6 +501,7 @@ class StreamingTTSService {
     _alignmentCharStartTimesMs.clear();
     _alignmentCharEndTimesMs.clear();
     _chunkTimeOffsetMs = 0;
+    _loggedAlignmentSkip = false;
     _completionCompleter = null;
     _onChunk = null;
   }
@@ -489,11 +513,27 @@ class StreamingTTSService {
     _channel = null;
   }
 
+  void pause() {
+    _subscription?.pause();
+  }
+
+  void resume() {
+    _subscription?.resume();
+  }
+
   /// Clean up resources
   void dispose() {
     AppLogger.i('StreamingTTS: Disposing service');
-    _disconnect();
+    cancel();
     _audioController.close();
     _connectionStateController.close();
+  }
+
+  void cancel() {
+    if (_completionCompleter != null && !_completionCompleter!.isCompleted) {
+      _completionCompleter!
+          .completeError(StateError('Streaming TTS synthesis cancelled'));
+    }
+    _disconnect();
   }
 }

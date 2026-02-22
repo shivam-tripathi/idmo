@@ -4,7 +4,9 @@ import 'package:just_audio/just_audio.dart';
 
 class LiveProgressiveAudioSource extends StreamAudioSource {
   final String _contentType;
-  final StreamController<List<int>> _controller = StreamController<List<int>>();
+  final StreamController<Uint8List> _liveController =
+      StreamController<Uint8List>.broadcast();
+  final List<Uint8List> _bufferedChunks = [];
   bool _closed = false;
 
   LiveProgressiveAudioSource({required String contentType})
@@ -12,13 +14,15 @@ class LiveProgressiveAudioSource extends StreamAudioSource {
 
   void addChunk(Uint8List chunk) {
     if (_closed || chunk.isEmpty) return;
-    _controller.add(chunk);
+    final buffered = Uint8List.fromList(chunk);
+    _bufferedChunks.add(buffered);
+    _liveController.add(buffered);
   }
 
   Future<void> closeStream() async {
     if (_closed) return;
     _closed = true;
-    await _controller.close();
+    await _liveController.close();
   }
 
   @override
@@ -30,8 +34,46 @@ class LiveProgressiveAudioSource extends StreamAudioSource {
       sourceLength: null,
       contentLength: null,
       offset: start ?? 0,
-      stream: _controller.stream.map((chunk) => Uint8List.fromList(chunk)),
+      stream: _replayableStream(),
       contentType: _contentType,
     );
+  }
+
+  Stream<Uint8List> _replayableStream() async* {
+    var index = 0;
+    final notifyController = StreamController<void>.broadcast();
+    final subscription = _liveController.stream.listen(
+      (_) {
+        if (!notifyController.isClosed) {
+          notifyController.add(null);
+        }
+      },
+      onDone: () {
+        if (!notifyController.isClosed) {
+          notifyController.close();
+        }
+      },
+    );
+
+    try {
+      while (true) {
+        while (index < _bufferedChunks.length) {
+          yield _bufferedChunks[index];
+          index += 1;
+        }
+        if (_closed) break;
+
+        try {
+          await notifyController.stream.first;
+        } catch (_) {
+          break;
+        }
+      }
+    } finally {
+      await subscription.cancel();
+      if (!notifyController.isClosed) {
+        await notifyController.close();
+      }
+    }
   }
 }

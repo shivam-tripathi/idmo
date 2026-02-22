@@ -80,6 +80,7 @@ class StreamingTTSToken {
   final String voiceId;
   final String modelId;
   final String outputFormat;
+  final bool alignmentSupported;
   final Map<String, dynamic> voiceSettings;
 
   StreamingTTSToken({
@@ -88,6 +89,7 @@ class StreamingTTSToken {
     required this.voiceId,
     required this.modelId,
     required this.outputFormat,
+    required this.alignmentSupported,
     required this.voiceSettings,
   });
 
@@ -98,6 +100,8 @@ class StreamingTTSToken {
       voiceId: json['voice_id'] as String,
       modelId: json['model_id'] as String,
       outputFormat: json['output_format'] as String,
+      alignmentSupported: (json['alignment_supported'] as bool?) ??
+          (json['output_format'] as String).startsWith('pcm_'),
       voiceSettings: Map<String, dynamic>.from(json['voice_settings'] as Map),
     );
   }
@@ -106,7 +110,7 @@ class StreamingTTSToken {
   String toString() {
     return 'StreamingTTSToken(token: ${token.substring(0, 10)}..., '
         'expiresIn: $expiresIn, voiceId: $voiceId, modelId: $modelId, '
-        'outputFormat: $outputFormat)';
+        'outputFormat: $outputFormat, alignmentSupported: $alignmentSupported)';
   }
 }
 
@@ -180,6 +184,11 @@ class VoiceConfigRepository {
       if (response.statusCode == 200) {
         final token = StreamingTTSToken.fromJson(response.data);
         AppLogger.i('VoiceConfig: Retrieved streaming TTS token: $token');
+        if (!token.alignmentSupported) {
+          AppLogger.i(
+            'VoiceConfig: Read-along alignment disabled for output format ${token.outputFormat}',
+          );
+        }
         return token;
       } else {
         throw Exception(

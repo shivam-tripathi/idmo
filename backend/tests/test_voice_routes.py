@@ -8,6 +8,8 @@ from fastapi import HTTPException
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from app.api.routes.voice import (
+    _enforce_stt_rate_limit,
+    _validated_streaming_output_format,
     get_streaming_stt_token,
     get_voice_config,
     voice_turn,
@@ -190,3 +192,22 @@ async def test_get_streaming_stt_token_returns_token(base_settings):
 
     assert result["token"] == "realtime-token"
     assert result["expires_in"] == 900
+
+
+def test_streaming_tts_output_format_validation_rejects_unknown():
+    with pytest.raises(HTTPException) as exc:
+        _validated_streaming_output_format("bad_format")
+    assert exc.value.status_code == 500
+
+
+def test_streaming_tts_output_format_validation_rejects_ulaw():
+    with pytest.raises(HTTPException) as exc:
+        _validated_streaming_output_format("ulaw_8000")
+    assert exc.value.status_code == 500
+
+
+def test_stt_rate_limit_uses_shared_limiter():
+    with patch("app.api.routes.voice.limiter.limiter.hit", return_value=False):
+        with pytest.raises(HTTPException) as exc:
+            _enforce_stt_rate_limit("parent-1")
+    assert exc.value.status_code == 429

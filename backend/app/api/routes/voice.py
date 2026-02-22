@@ -3,10 +3,9 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import time
 import uuid
-from collections import defaultdict, deque
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from limits import RateLimitItemPerMinute
 from starlette.concurrency import run_in_threadpool
 
 from app.config import get_settings
@@ -21,8 +20,18 @@ from app.limiter import limiter
 logger = get_logger(__name__)
 
 router = APIRouter(prefix="/api/v1/voice", tags=["voice"])
-_stt_call_windows: dict[str, deque[float]] = defaultdict(deque)
-_STT_RATE_LIMIT_PER_MINUTE = 30
+_SUPPORTED_STREAMING_TTS_OUTPUT_FORMATS = {
+    "mp3_22050_32",
+    "mp3_44100_32",
+    "mp3_44100_64",
+    "mp3_44100_96",
+    "mp3_44100_128",
+    "pcm_16000",
+    "pcm_22050",
+    "pcm_24000",
+    "pcm_44100",
+}
+_STT_RATE_LIMIT = RateLimitItemPerMinute(30)
 
 
 def _unpack_tts_result(result: tuple) -> tuple[bytes, int, dict | None]:
@@ -36,18 +45,26 @@ def _unpack_tts_result(result: tuple) -> tuple[bytes, int, dict | None]:
     raise ValueError("Unexpected TTS result shape")
 
 
+def _validated_streaming_output_format(value: str) -> str:
+    if value not in _SUPPORTED_STREAMING_TTS_OUTPUT_FORMATS:
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Invalid ELEVENLABS_STREAMING_TTS_OUTPUT_FORMAT; "
+                f"got '{value}', supported: {sorted(_SUPPORTED_STREAMING_TTS_OUTPUT_FORMATS)}"
+            ),
+        )
+    return value
+
+
 def _enforce_stt_rate_limit(parent_id: str) -> None:
-    now = time.time()
-    window = _stt_call_windows[parent_id]
-    cutoff = now - 60.0
-    while window and window[0] <= cutoff:
-        window.popleft()
-    if len(window) >= _STT_RATE_LIMIT_PER_MINUTE:
+    limiter_key = f"voice-stt:{parent_id or 'unknown'}"
+    allowed = limiter.limiter.hit(_STT_RATE_LIMIT, limiter_key)
+    if not allowed:
         raise HTTPException(
             status_code=429,
             detail="STT rate limit exceeded (30 requests/minute)",
         )
-    window.append(now)
 
 
 @router.get("/config")
@@ -378,14 +395,13 @@ async def get_streaming_tts_token(
 
         logger.info(f"Generated streaming TTS token for parent {parent.get('parent_id')}")
 
-        # Prefer streaming-friendly compressed format (progressive playback).
-        output_format = getattr(
-            settings,
-            "elevenlabs_streaming_tts_output_format",
-            "mp3_44100_128",
+        output_format = _validated_streaming_output_format(
+            getattr(
+                settings,
+                "elevenlabs_streaming_tts_output_format",
+                "mp3_44100_128",
+            )
         )
-        if not (output_format.startswith("mp3_") or output_format.startswith("pcm_")):
-            output_format = "mp3_44100_128"
 
         return {
             "token": token_str,
@@ -393,6 +409,7 @@ async def get_streaming_tts_token(
             "voice_id": settings.elevenlabs_tts_voice_id,
             "model_id": settings.elevenlabs_tts_model,
             "output_format": output_format,
+            "alignment_supported": output_format.startswith("pcm_"),
             "voice_settings": {
                 "stability": settings.elevenlabs_tts_stability,
                 "similarity_boost": settings.elevenlabs_tts_similarity_boost,
