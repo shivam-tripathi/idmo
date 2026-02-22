@@ -206,23 +206,8 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
         if (type == 'content_delta') {
           // Streaming chunk - yield partial response with accumulated text
           final accumulated = data['accumulated'] as String? ?? '';
-          // Try to extract response_text from the accumulated JSON if possible
-          String displayText = '';
-          try {
-            // Look for the response_text value in the accumulated JSON
-            final match = RegExp(r'"response_text"\s*:\s*"([^"]*)"')
-                .firstMatch(accumulated);
-            if (match != null) {
-              displayText = match.group(1) ?? '';
-              // Unescape common JSON escapes
-              displayText = displayText
-                  .replaceAll(r'\"', '"')
-                  .replaceAll(r'\n', '\n')
-                  .replaceAll(r'\\', '\\');
-            }
-          } catch (_) {
-            // Ignore parse errors, just show what we have
-          }
+          // Extract response_text from partial JSON using escape-aware parser
+          final displayText = _extractResponseText(accumulated);
 
           if (displayText.isNotEmpty) {
             yield AgentResponseModel(
@@ -279,6 +264,62 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
       AppLogger.e('[DataSource] Stream error: $e');
       throw ServerException('Failed to stream message: $e');
     }
+  }
+
+  /// Extract response_text value from a partial JSON string using an
+  /// escape-aware character walk. Handles \" \\ \n \t inside the value.
+  /// Returns empty string if the key hasn't appeared yet.
+  static String _extractResponseText(String partial) {
+    const key = '"response_text"';
+    final keyIdx = partial.indexOf(key);
+    if (keyIdx < 0) return '';
+
+    // Find the colon after the key
+    final afterKey = partial.indexOf(':', keyIdx + key.length);
+    if (afterKey < 0) return '';
+
+    // Find the opening quote of the value
+    final openQuote = partial.indexOf('"', afterKey + 1);
+    if (openQuote < 0) return '';
+
+    // Walk characters, handling escapes
+    final buf = StringBuffer();
+    var i = openQuote + 1;
+    while (i < partial.length) {
+      final c = partial[i];
+      if (c == '\\' && i + 1 < partial.length) {
+        final next = partial[i + 1];
+        switch (next) {
+          case '"':
+            buf.write('"');
+            break;
+          case '\\':
+            buf.write('\\');
+            break;
+          case 'n':
+            buf.write('\n');
+            break;
+          case 't':
+            buf.write('\t');
+            break;
+          case '/':
+            buf.write('/');
+            break;
+          default:
+            buf.write('\\');
+            buf.write(next);
+        }
+        i += 2;
+        continue;
+      }
+      if (c == '"') {
+        // Closing quote — value is complete
+        break;
+      }
+      buf.write(c);
+      i++;
+    }
+    return buf.toString();
   }
 
   @override

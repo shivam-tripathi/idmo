@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     # Anthropic API Configuration (for cloud models)
     anthropic_api_key: Optional[str] = None
     anthropic_model: str = Field(
-        default="claude-3-5-sonnet-20241022",
+        default="claude-haiku-4-5-20251001",
         validation_alias=AliasChoices("anthropic_model", "claude_model")
     )
     anthropic_assessment_model: Optional[str] = Field(
@@ -70,8 +70,8 @@ class Settings(BaseSettings):
     # Streaming STT settings (client-side streaming)
     elevenlabs_enable_streaming_stt: bool = False  # Enable client-side streaming STT
     # Streaming TTS settings (client-side streaming via WebSocket)
-    elevenlabs_enable_streaming_tts: bool = False  # Enable client-side streaming TTS
-    elevenlabs_streaming_tts_output_format: str = "mp3_44100_128"  # Faster streaming; use pcm_* for read-along alignment
+    elevenlabs_enable_streaming_tts: bool = True  # Enable client-side streaming TTS
+    elevenlabs_streaming_tts_output_format: str = "pcm_24000"  # Raw PCM for lowest-latency progressive playback
     # Enable use of the ElevenLabs Flutter SDK on clients when true
     elevenlabs_client_sdk_enabled: bool = False  # Controlled by backend to toggle client SDK usage
 

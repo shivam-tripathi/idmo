@@ -103,7 +103,11 @@ async def startup_event():
     global ws_handler
 
     logger.info(f"Starting IDMO Backend on {settings.api_host}:{settings.api_port}")
-    logger.info(f"🤖 Using Anthropic API with model {settings.anthropic_model}")
+    logger.info(
+        "🤖 Anthropic model: %s (assessment: %s)",
+        settings.model_name,
+        settings.assessment_model_name,
+    )
 
     # Initialize services
     db = await connect_mongo()

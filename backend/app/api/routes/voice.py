@@ -384,7 +384,7 @@ async def get_streaming_tts_token(
         client = ElevenLabs(api_key=settings.elevenlabs_api_key)
 
         # Generate single-use token for TTS WebSocket
-        token_response = client.tokens.singleUse.create("tts_websocket")
+        token_response = client.tokens.single_use.create("tts_websocket")
 
         if hasattr(token_response, "token"):
             token_str = token_response.token

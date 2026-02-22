@@ -200,7 +200,7 @@ class AnthropicOrchestrationService:
 
     async def _count_turns_since_injection(self, session_id: str, history: List[Dict[str, str]]) -> int:
         """Count turns since latest injected skill attempt."""
-        if self._persistence and getattr(self._persistence, "db", None):
+        if self._persistence is not None and getattr(self._persistence, "db", None) is not None:
             turns = await self._persistence.db.turns.find({"session_id": session_id}).sort("created_at", -1).limit(20).to_list(20)
             turns_since = 0
             for turn in turns:

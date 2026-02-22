@@ -146,12 +146,66 @@ class ProgressiveTtsPlayback {
       AppLogger.i('ProgressivePlayback: PCM drain complete (caller owns disposal)');
     }
 
+    // If we streamed raw PCM chunks, wrap in WAV header for persistence.
+    final rawBytes = bytesBuilder.takeBytes();
+    final persistBytes = (lastAudioFormat == 'wav' && pcmPlayer != null)
+        ? _wrapPcmAsWav(Uint8List.fromList(rawBytes), lastSampleRate)
+        : rawBytes;
+
     return ProgressiveTtsPlaybackResult(
-      audioBytes: bytesBuilder.takeBytes(),
+      audioBytes: persistBytes,
       audioFormat: lastAudioFormat,
       sampleRate: lastSampleRate,
       pcmPlayer: pcmPlayer,
     );
+  }
+
+  /// Wrap raw PCM bytes as a WAV file (16-bit mono).
+  static Uint8List _wrapPcmAsWav(Uint8List pcmData, int sampleRate) {
+    const int numChannels = 1;
+    const int bitsPerSample = 16;
+    final int byteRate = sampleRate * numChannels * (bitsPerSample ~/ 8);
+    const int blockAlign = numChannels * (bitsPerSample ~/ 8);
+    final int dataSize = pcmData.length;
+    final int fileSize = 36 + dataSize;
+
+    final buffer = ByteData(44 + dataSize);
+
+    // RIFF header
+    buffer.setUint8(0, 0x52); // R
+    buffer.setUint8(1, 0x49); // I
+    buffer.setUint8(2, 0x46); // F
+    buffer.setUint8(3, 0x46); // F
+    buffer.setUint32(4, fileSize, Endian.little);
+    buffer.setUint8(8, 0x57); // W
+    buffer.setUint8(9, 0x41); // A
+    buffer.setUint8(10, 0x56); // V
+    buffer.setUint8(11, 0x45); // E
+
+    // fmt chunk
+    buffer.setUint8(12, 0x66); // f
+    buffer.setUint8(13, 0x6D); // m
+    buffer.setUint8(14, 0x74); // t
+    buffer.setUint8(15, 0x20); // (space)
+    buffer.setUint32(16, 16, Endian.little);
+    buffer.setUint16(20, 1, Endian.little);
+    buffer.setUint16(22, numChannels, Endian.little);
+    buffer.setUint32(24, sampleRate, Endian.little);
+    buffer.setUint32(28, byteRate, Endian.little);
+    buffer.setUint16(32, blockAlign, Endian.little);
+    buffer.setUint16(34, bitsPerSample, Endian.little);
+
+    // data chunk
+    buffer.setUint8(36, 0x64); // d
+    buffer.setUint8(37, 0x61); // a
+    buffer.setUint8(38, 0x74); // t
+    buffer.setUint8(39, 0x61); // a
+    buffer.setUint32(40, dataSize, Endian.little);
+
+    final wavBytes = buffer.buffer.asUint8List();
+    wavBytes.setRange(44, 44 + dataSize, pcmData);
+
+    return wavBytes;
   }
 
   /// Play complete audio bytes via a temp file (reliable across all platforms).
@@ -163,7 +217,7 @@ class ProgressiveTtsPlayback {
   ) async {
     final tempDir = await getTemporaryDirectory();
     final extension = audioFormat == 'mp3' ? 'mp3' : 'wav';
-    final tempPath = '${tempDir.path}/_tts_playback.$extension';
+    final tempPath = '${tempDir.path}/_tts_playback_${DateTime.now().microsecondsSinceEpoch}.$extension';
     final tempFile = File(tempPath);
     await tempFile.writeAsBytes(audioBytes, flush: true);
     await audioPlayer.setFilePath(tempPath);

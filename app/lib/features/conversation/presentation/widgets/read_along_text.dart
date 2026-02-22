@@ -54,20 +54,6 @@ class _ReadAlongTextState extends State<ReadAlongText> {
     }
   }
 
-  void _scrollToActiveWord(int index) {
-    if (index >= 0 && index < _wordKeys.length) {
-      final context = _wordKeys[index].currentContext;
-      if (context != null) {
-        Scrollable.ensureVisible(
-          context,
-          duration: const Duration(milliseconds: 300),
-          alignment: 0.5, // Center the word in the scroll view
-          curve: Curves.easeInOut,
-        );
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final alignment = widget.message.metadata?.alignment;
@@ -104,16 +90,28 @@ class _ReadAlongTextState extends State<ReadAlongText> {
         // Auto-scroll when active word changes
         if (activeIndex != -1 && activeIndex != _lastActiveIndex) {
           _lastActiveIndex = activeIndex;
-          // Use addPostFrameCallback to ensure the UI has built before scrolling
+          // Capture current keys length to avoid race with re-init
+          final keysSnapshot = List<GlobalKey>.of(_wordKeys);
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            _scrollToActiveWord(activeIndex);
+            if (activeIndex >= 0 && activeIndex < keysSnapshot.length) {
+              final ctx = keysSnapshot[activeIndex].currentContext;
+              if (ctx != null) {
+                Scrollable.ensureVisible(
+                  ctx,
+                  duration: const Duration(milliseconds: 300),
+                  alignment: 0.5,
+                  curve: Curves.easeInOut,
+                );
+              }
+            }
           });
         }
 
+        final wordCount = alignment.words.length;
         return Wrap(
           alignment: _getWrapAlignment(widget.textAlign),
-          children: List.generate(alignment.words.length, (index) {
-            final isLast = index == alignment.words.length - 1;
+          children: List.generate(wordCount, (index) {
+            final isLast = index == wordCount - 1;
             final isActive = index == activeIndex;
 
             return Padding(

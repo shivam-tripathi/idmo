@@ -132,8 +132,11 @@ class ClaudeService:
             ) as stream:
                 async for text in stream.text_stream:
                     accumulated_text += text
-                    # Don't yield content_delta for structured responses
-                    # to avoid showing raw JSON to user
+                    yield json.dumps({
+                        "type": "content_delta",
+                        "delta": text,
+                        "accumulated": accumulated_text,
+                    })
             
             logger.debug(f"Stream finished for child_id: {child_id}, parsing response")
             
@@ -252,7 +255,7 @@ You MUST respond ONLY with JSON in this exact format:
   },
   "energy_level": 7,
   "should_assess": false,
-  "mode": "free_conversation",
+  "mode": "free_conversation | prepared_module | assessment | safety_redirect | academic_focused",
   "confidence": 0.9,
   "active_skills": ["skill_id_1", "skill_id_2"],
   "academic_assessment": {
@@ -266,6 +269,7 @@ You MUST respond ONLY with JSON in this exact format:
   }
 }
 
+IMPORTANT: "mode" MUST be exactly one of: "free_conversation", "prepared_module", "assessment", "safety_redirect", "academic_focused". No other values are allowed.
 Note: academic_assessment is OPTIONAL and only included when a track is active."""
 
         # 3. Skill & Child Context (The "What")
@@ -352,12 +356,18 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
                     data = json.loads(json_str)
                     extracted_text = data.get("response_text", cleaned_text)
                     logger.info("Extracted response_text from malformed JSON")
+                    # Use the mode from data only if it's a valid enum value;
+                    # otherwise fall back to free_conversation to avoid a
+                    # second ValidationError on the same invalid mode string.
+                    raw_mode = data.get("mode", "free_conversation")
+                    valid_modes = {"free_conversation", "prepared_module", "assessment", "safety_redirect", "academic_focused"}
+                    safe_mode = raw_mode if raw_mode in valid_modes else "free_conversation"
                     return AgentResponse(
                         response_text=extracted_text,
                         energy_level=data.get("energy_level", 5),
                         should_assess=False,
                         safety_flags=SafetyFlags(),
-                        mode=data.get("mode", "free_conversation"),
+                        mode=safe_mode,
                         confidence=0.5,
                         active_skills=child_profile.active_skills if child_profile else []
                     )

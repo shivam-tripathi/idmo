@@ -516,6 +516,47 @@ class _ChatPageState extends State<ChatPage>
     }
   }
 
+  /// Complete a pipelined TTS session: wait for playback drain, persist audio,
+  /// then dispose the controller. Falls back to batch TTS if pipelined
+  /// produced no audio.
+  Future<void> _completePipelinedTts(
+    String finalText,
+    String sessionId,
+    String sourceMessageId,
+  ) async {
+    final controller = _pipelinedTts;
+    _pipelinedTts = null;
+    if (controller == null) return;
+
+    try {
+      final result = await controller.onComplete(finalText);
+
+      if (result != null && result.audioBytes.isNotEmpty) {
+        // Persist audio to storage
+        final tempDir = await getTemporaryDirectory();
+        final messageId = DateTime.now().millisecondsSinceEpoch.toString();
+        final extension = result.audioFormat == 'mp3' ? 'mp3' : 'wav';
+        final ttsPath = '${tempDir.path}/tts_$messageId.$extension';
+        final ttsFile = File(ttsPath);
+        await ttsFile.writeAsBytes(result.audioBytes, flush: true);
+        await _audioStorage.saveAudio(ttsFile, sessionId, 'tts_$messageId');
+        AppLogger.i('ChatPage: Pipelined TTS audio saved (${result.audioBytes.length} bytes)');
+      } else {
+        // Pipelined path produced no audio — fall back to batch TTS
+        AppLogger.w('ChatPage: Pipelined TTS produced no audio, falling back to batch');
+        _synthesizeAndPlayTTS(finalText, sessionId, sourceMessageId);
+      }
+    } catch (e) {
+      AppLogger.e('ChatPage: Pipelined TTS completion failed, falling back to batch', e);
+      _synthesizeAndPlayTTS(finalText, sessionId, sourceMessageId);
+    } finally {
+      if (mounted) {
+        setState(() => _activePcmPlayer = null);
+      }
+      await controller.dispose();
+    }
+  }
+
   WordAlignment? _toWordAlignment(Map<String, dynamic>? raw) {
     if (raw == null) return null;
     final words = (raw['words'] as List<dynamic>?)?.map((e) => e.toString()).toList();
@@ -604,13 +645,18 @@ class _ChatPageState extends State<ChatPage>
                                 if (mounted) setState(() => _isSending = false);
 
                                 if (_pipelinedTts != null && !_pipelinedTts!.failed) {
-                                  // Complete pipelined TTS with final text
-                                  _pipelinedTts!.onComplete(lastResponse.responseText);
-                                  _pipelinedTts = null;
+                                  // Complete pipelined TTS with final text, persist audio
+                                  _completePipelinedTts(
+                                    lastResponse.responseText,
+                                    sessionId,
+                                    sourceMessageId,
+                                  );
                                 } else {
                                   // No pipelined TTS or it failed — fall back to batch
-                                  _pipelinedTts?.dispose();
+                                  final failedController = _pipelinedTts;
                                   _pipelinedTts = null;
+                                  if (mounted) setState(() => _activePcmPlayer = null);
+                                  failedController?.dispose();
                                   _synthesizeAndPlayTTS(
                                     lastResponse.responseText,
                                     sessionId,
