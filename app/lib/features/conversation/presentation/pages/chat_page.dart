@@ -16,6 +16,7 @@ import '../../../../core/storage/audio_storage_service.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../injection_container.dart';
+import '../../data/repositories/voice_config_repository.dart';
 import '../../data/datasources/conversation_local_data_source.dart';
 import '../../domain/entities/message.dart';
 import '../../domain/entities/voice_turn_response.dart';
@@ -106,6 +107,9 @@ class _ChatPageState extends State<ChatPage>
         trackId: widget.trackId,
       ));
     }
+
+    // Load voice config to enable streaming TTS
+    _loadVoiceConfig();
 
     // Pulse animation for avatar
     _pulseController = AnimationController(
@@ -433,6 +437,19 @@ class _ChatPageState extends State<ChatPage>
         AppLogger.w('ChatPage: Voice response timeout after 30s');
       }
     });
+  }
+
+  Future<void> _loadVoiceConfig() async {
+    try {
+      final repo = sl<VoiceConfigRepository>();
+      final config = await repo.getVoiceConfig();
+      sl<TTSService>().updateStreamingAvailability(
+        config.shouldUseStreamingTts,
+      );
+      AppLogger.i('ChatPage: Voice config loaded, streaming TTS: ${config.shouldUseStreamingTts}');
+    } catch (e) {
+      AppLogger.w('ChatPage: Failed to load voice config, using HTTP TTS: $e');
+    }
   }
 
   Future<void> _synthesizeAndPlayTTS(

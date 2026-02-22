@@ -1,0 +1,444 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:web_socket_channel/web_socket_channel.dart';
+import '../../features/conversation/data/repositories/voice_config_repository.dart';
+import '../utils/logger.dart';
+
+/// Connection state for streaming TTS
+enum TTSConnectionState {
+  disconnected,
+  connecting,
+  connected,
+  failed,
+}
+
+/// Audio event emitted when TTS synthesis completes
+class TTSAudioEvent {
+  /// Complete WAV audio bytes
+  final Uint8List audioBytes;
+
+  /// Word-level alignment data compatible with ReadAlongText
+  final Map<String, dynamic>? alignment;
+
+  /// Sample rate of the audio
+  final int sampleRate;
+
+  const TTSAudioEvent({
+    required this.audioBytes,
+    this.alignment,
+    required this.sampleRate,
+  });
+}
+
+/// ElevenLabs streaming TTS service via WebSocket
+///
+/// Connects directly to ElevenLabs WebSocket API using single-use tokens.
+/// Collects all audio chunks then assembles into WAV for playback.
+/// Converts character-level alignment to word-level alignment.
+class StreamingTTSService {
+  static const Duration _synthesisTimeout = Duration(seconds: 30);
+
+  WebSocketChannel? _channel;
+  StreamSubscription? _subscription;
+
+  final _audioController = StreamController<TTSAudioEvent>.broadcast();
+  final _connectionStateController =
+      StreamController<TTSConnectionState>.broadcast();
+
+  TTSConnectionState _connectionState = TTSConnectionState.disconnected;
+  final List<List<int>> _audioChunks = [];
+  int _sampleRate = 24000;
+
+  // Character-level alignment collected across chunks with absolute timing.
+  // ElevenLabs returns per-chunk relative times, so we track a cumulative
+  // offset to convert them to absolute positions across the full audio.
+  final List<String> _alignmentChars = [];
+  final List<double> _alignmentCharStartTimesMs = [];
+  final List<double> _alignmentCharEndTimesMs = [];
+  double _chunkTimeOffsetMs = 0;
+
+  Completer<TTSAudioEvent>? _completionCompleter;
+
+  /// Stream of completed audio events
+  Stream<TTSAudioEvent> get audioStream => _audioController.stream;
+
+  /// Stream of connection state changes
+  Stream<TTSConnectionState> get connectionStateStream =>
+      _connectionStateController.stream;
+
+  /// Current connection state
+  TTSConnectionState get connectionState => _connectionState;
+
+  /// Whether currently connected
+  bool get isConnected => _connectionState == TTSConnectionState.connected;
+
+  /// Connect to ElevenLabs TTS WebSocket and synthesize text.
+  ///
+  /// Returns a Future that completes with the audio event when synthesis is done.
+  /// Times out after 30 seconds if no final response is received.
+  Future<TTSAudioEvent> synthesize(StreamingTTSToken token, String text) async {
+    _reset();
+    _completionCompleter = Completer<TTSAudioEvent>();
+
+    // Parse sample rate from output format (e.g. "pcm_24000" -> 24000)
+    _sampleRate = _parseSampleRate(token.outputFormat);
+
+    try {
+      await _connect(token);
+      _sendText(text);
+      _finish();
+
+      // Wait for complete audio or error, with timeout
+      return await _completionCompleter!.future.timeout(
+        _synthesisTimeout,
+        onTimeout: () {
+          AppLogger.e('StreamingTTS: Synthesis timed out after ${_synthesisTimeout.inSeconds}s');
+          _disconnect();
+          throw TimeoutException(
+            'StreamingTTS synthesis timed out',
+            _synthesisTimeout,
+          );
+        },
+      );
+    } catch (e) {
+      _setConnectionState(TTSConnectionState.failed);
+      _disconnect();
+      rethrow;
+    }
+  }
+
+  /// Connect to ElevenLabs TTS WebSocket
+  Future<void> _connect(StreamingTTSToken token) async {
+    _setConnectionState(TTSConnectionState.connecting);
+    AppLogger.i('StreamingTTS: Connecting to ElevenLabs WebSocket...');
+
+    final uri = Uri.parse(
+      'wss://api.elevenlabs.io/v1/text-to-speech/'
+      '${token.voiceId}/stream-input'
+      '?model_id=${token.modelId}'
+      '&output_format=${token.outputFormat}',
+    );
+
+    _channel = WebSocketChannel.connect(uri);
+
+    // Wait for ready
+    await _channel!.ready;
+
+    // Send initialization message with auth and voice settings
+    _channel!.sink.add(jsonEncode({
+      'text': ' ',
+      'xi_api_key': token.token,
+      'voice_settings': token.voiceSettings,
+      'generation_config': {
+        'chunk_length_schedule': [120, 160, 250, 290],
+      },
+    }));
+
+    _setConnectionState(TTSConnectionState.connected);
+    AppLogger.i('StreamingTTS: Connected successfully');
+
+    // Listen for audio chunks
+    _subscription = _channel!.stream.listen(
+      _handleMessage,
+      onError: (error) {
+        AppLogger.e('StreamingTTS: WebSocket error', error);
+        _setConnectionState(TTSConnectionState.failed);
+        if (_completionCompleter != null && !_completionCompleter!.isCompleted) {
+          _completionCompleter!.completeError(
+            Exception('StreamingTTS WebSocket error: $error'),
+          );
+        }
+      },
+      onDone: () {
+        AppLogger.i('StreamingTTS: WebSocket connection closed');
+        _setConnectionState(TTSConnectionState.disconnected);
+        // If we haven't received isFinal, emit what we have
+        if (_completionCompleter != null && !_completionCompleter!.isCompleted) {
+          if (_audioChunks.isNotEmpty) {
+            _emitComplete();
+          } else {
+            _completionCompleter!.completeError(
+              Exception('StreamingTTS: Connection closed without audio'),
+            );
+          }
+        }
+      },
+    );
+  }
+
+  /// Send text for synthesis
+  void _sendText(String text) {
+    if (_channel == null) return;
+    AppLogger.d('StreamingTTS: Sending text (${text.length} chars)');
+    _channel!.sink.add(jsonEncode({'text': text}));
+  }
+
+  /// Signal end of text input
+  void _finish() {
+    if (_channel == null) return;
+    AppLogger.d('StreamingTTS: Sending finish signal');
+    _channel!.sink.add(jsonEncode({'text': ''}));
+  }
+
+  /// Handle incoming WebSocket messages
+  void _handleMessage(dynamic message) {
+    try {
+      final data = jsonDecode(message as String) as Map<String, dynamic>;
+
+      if (data['audio'] != null) {
+        final audioBase64 = data['audio'] as String;
+        if (audioBase64.isNotEmpty) {
+          final audioBytes = base64Decode(audioBase64);
+          _audioChunks.add(audioBytes);
+          AppLogger.d(
+            'StreamingTTS: Received audio chunk (${audioBytes.length} bytes)',
+          );
+        }
+
+        // Collect character-level alignment if present.
+        // Use normalizedAlignment for best results, fall back to alignment.
+        final alignmentData = data['normalizedAlignment'] ?? data['alignment'];
+        if (alignmentData != null) {
+          _collectAlignment(alignmentData as Map<String, dynamic>);
+        } else {
+          AppLogger.w('StreamingTTS: Alignment data missing in chunk');
+        }
+
+        if (data['isFinal'] == true) {
+          AppLogger.i('StreamingTTS: Received final chunk');
+          _emitComplete();
+          _disconnect();
+        }
+      } else if (data['error'] != null) {
+        final error = data['error'] as String;
+        AppLogger.e('StreamingTTS: Error from server: $error');
+        if (_completionCompleter != null &&
+            !_completionCompleter!.isCompleted) {
+          _completionCompleter!
+              .completeError(Exception('ElevenLabs TTS error: $error'));
+        }
+        _disconnect();
+      }
+    } catch (e) {
+      AppLogger.e('StreamingTTS: Error handling message', e);
+      if (_completionCompleter != null && !_completionCompleter!.isCompleted) {
+        _completionCompleter!.completeError(e);
+      }
+    }
+  }
+
+  /// Collect character-level alignment data from a chunk.
+  ///
+  /// ElevenLabs returns per-chunk fields:
+  ///   chars: ["H","e","l","l","o"]
+  ///   charStartTimesMs: [0, 50, 100, ...]  (relative to this chunk)
+  ///   charDurationsMs:  [50, 50, 60, ...]
+  ///
+  /// We convert to absolute start/end times across all chunks by tracking
+  /// a cumulative time offset.
+  void _collectAlignment(Map<String, dynamic> alignment) {
+    try {
+      final chars = (alignment['chars'] as List?)?.cast<String>() ?? [];
+      final charStartTimesMs =
+          (alignment['charStartTimesMs'] as List?)?.cast<num>() ?? [];
+      final charDurationsMs =
+          (alignment['charDurationsMs'] as List?)?.cast<num>() ?? [];
+
+      if (chars.isEmpty || charStartTimesMs.isEmpty || charDurationsMs.isEmpty) {
+        return;
+      }
+
+      for (int i = 0; i < chars.length; i++) {
+        final startMs = (i < charStartTimesMs.length)
+            ? charStartTimesMs[i].toDouble()
+            : 0.0;
+        final durationMs = (i < charDurationsMs.length)
+            ? charDurationsMs[i].toDouble()
+            : 0.0;
+
+        _alignmentChars.add(chars[i]);
+        _alignmentCharStartTimesMs.add(_chunkTimeOffsetMs + startMs);
+        _alignmentCharEndTimesMs.add(_chunkTimeOffsetMs + startMs + durationMs);
+      }
+
+      // Advance offset: the next chunk's t=0 starts after this chunk ends.
+      // Use the last character's absolute end time as the new offset.
+      if (_alignmentCharEndTimesMs.isNotEmpty) {
+        _chunkTimeOffsetMs = _alignmentCharEndTimesMs.last;
+      }
+    } catch (e) {
+      AppLogger.w('StreamingTTS: Error collecting alignment: $e');
+    }
+  }
+
+  /// Build word-level alignment from collected character-level data
+  Map<String, dynamic>? _buildWordAlignment() {
+    if (_alignmentChars.isEmpty) return null;
+
+    try {
+      final words = <String>[];
+      final wordStartTimesMs = <double>[];
+      final wordEndTimesMs = <double>[];
+
+      final buffer = StringBuffer();
+      int wordStartIdx = 0;
+
+      for (int i = 0; i < _alignmentChars.length; i++) {
+        final char = _alignmentChars[i];
+
+        if (char == ' ' || char == '\n' || char == '\t') {
+          // End of word
+          if (buffer.isNotEmpty) {
+            words.add(buffer.toString());
+            wordStartTimesMs.add(_alignmentCharStartTimesMs[wordStartIdx]);
+            wordEndTimesMs.add(_alignmentCharEndTimesMs[i - 1]);
+            buffer.clear();
+          }
+          wordStartIdx = i + 1;
+        } else {
+          if (buffer.isEmpty) {
+            wordStartIdx = i;
+          }
+          buffer.write(char);
+        }
+      }
+
+      // Flush last word
+      if (buffer.isNotEmpty) {
+        words.add(buffer.toString());
+        wordStartTimesMs.add(_alignmentCharStartTimesMs[wordStartIdx]);
+        wordEndTimesMs.add(_alignmentCharEndTimesMs[_alignmentChars.length - 1]);
+      }
+
+      if (words.isEmpty) return null;
+
+      return {
+        'words': words,
+        'start_times_ms': wordStartTimesMs,
+        'end_times_ms': wordEndTimesMs,
+      };
+    } catch (e) {
+      AppLogger.w('StreamingTTS: Error building word alignment: $e');
+      return null;
+    }
+  }
+
+  /// Emit the complete audio result
+  void _emitComplete() {
+    if (_completionCompleter == null || _completionCompleter!.isCompleted) {
+      return;
+    }
+
+    // Concatenate all PCM chunks
+    final allPcm = _audioChunks.expand((c) => c).toList();
+    AppLogger.i(
+      'StreamingTTS: Assembling ${_audioChunks.length} chunks, '
+      '${allPcm.length} total PCM bytes',
+    );
+
+    // Wrap as WAV
+    final wav = _wrapPcmAsWav(Uint8List.fromList(allPcm), _sampleRate);
+
+    // Build word-level alignment
+    final alignment = _buildWordAlignment();
+
+    final event = TTSAudioEvent(
+      audioBytes: wav,
+      alignment: alignment,
+      sampleRate: _sampleRate,
+    );
+
+    _audioController.add(event);
+    _completionCompleter!.complete(event);
+  }
+
+  /// Wrap raw PCM bytes as a WAV file (16-bit mono)
+  Uint8List _wrapPcmAsWav(Uint8List pcmData, int sampleRate) {
+    const int numChannels = 1;
+    const int bitsPerSample = 16;
+    final int byteRate = sampleRate * numChannels * (bitsPerSample ~/ 8);
+    const int blockAlign = numChannels * (bitsPerSample ~/ 8);
+    final int dataSize = pcmData.length;
+    final int fileSize = 36 + dataSize;
+
+    final buffer = ByteData(44 + dataSize);
+
+    // RIFF header
+    buffer.setUint8(0, 0x52); // R
+    buffer.setUint8(1, 0x49); // I
+    buffer.setUint8(2, 0x46); // F
+    buffer.setUint8(3, 0x46); // F
+    buffer.setUint32(4, fileSize, Endian.little);
+    buffer.setUint8(8, 0x57); // W
+    buffer.setUint8(9, 0x41); // A
+    buffer.setUint8(10, 0x56); // V
+    buffer.setUint8(11, 0x45); // E
+
+    // fmt chunk
+    buffer.setUint8(12, 0x66); // f
+    buffer.setUint8(13, 0x6D); // m
+    buffer.setUint8(14, 0x74); // t
+    buffer.setUint8(15, 0x20); // (space)
+    buffer.setUint32(16, 16, Endian.little); // Subchunk1Size (PCM)
+    buffer.setUint16(20, 1, Endian.little); // AudioFormat (PCM = 1)
+    buffer.setUint16(22, numChannels, Endian.little);
+    buffer.setUint32(24, sampleRate, Endian.little);
+    buffer.setUint32(28, byteRate, Endian.little);
+    buffer.setUint16(32, blockAlign, Endian.little);
+    buffer.setUint16(34, bitsPerSample, Endian.little);
+
+    // data chunk
+    buffer.setUint8(36, 0x64); // d
+    buffer.setUint8(37, 0x61); // a
+    buffer.setUint8(38, 0x74); // t
+    buffer.setUint8(39, 0x61); // a
+    buffer.setUint32(40, dataSize, Endian.little);
+
+    // Copy PCM data
+    final wavBytes = buffer.buffer.asUint8List();
+    wavBytes.setRange(44, 44 + dataSize, pcmData);
+
+    return wavBytes;
+  }
+
+  /// Parse sample rate from ElevenLabs output format string
+  int _parseSampleRate(String outputFormat) {
+    // Formats: pcm_16000, pcm_22050, pcm_24000, pcm_44100
+    final parts = outputFormat.split('_');
+    if (parts.length >= 2) {
+      final rate = int.tryParse(parts.last);
+      if (rate != null) return rate;
+    }
+    return 24000; // Default
+  }
+
+  void _setConnectionState(TTSConnectionState state) {
+    _connectionState = state;
+    _connectionStateController.add(state);
+  }
+
+  void _reset() {
+    _audioChunks.clear();
+    _alignmentChars.clear();
+    _alignmentCharStartTimesMs.clear();
+    _alignmentCharEndTimesMs.clear();
+    _chunkTimeOffsetMs = 0;
+    _completionCompleter = null;
+  }
+
+  void _disconnect() {
+    _subscription?.cancel();
+    _subscription = null;
+    _channel?.sink.close();
+    _channel = null;
+  }
+
+  /// Clean up resources
+  void dispose() {
+    AppLogger.i('StreamingTTS: Disposing service');
+    _disconnect();
+    _audioController.close();
+    _connectionStateController.close();
+  }
+}

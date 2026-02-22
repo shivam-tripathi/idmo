@@ -3,13 +3,13 @@ class ApiConstants {
   // Base URL - update this to your backend URL
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://localhost:8000',
+    defaultValue: 'http://127.0.0.1:8000',
   );
   
   // WebSocket URL
   static const String wsBaseUrl = String.fromEnvironment(
     'WS_BASE_URL',
-    defaultValue: 'ws://localhost:8000',
+    defaultValue: 'ws://127.0.0.1:8000',
   );
   
   // API Endpoints

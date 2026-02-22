@@ -3,9 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import time
 import uuid
-from collections import defaultdict, deque
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
@@ -21,8 +19,6 @@ from app.limiter import limiter
 logger = get_logger(__name__)
 
 router = APIRouter(prefix="/api/v1/voice", tags=["voice"])
-_stt_call_windows: dict[str, deque[float]] = defaultdict(deque)
-_STT_RATE_LIMIT_PER_MINUTE = 30
 
 
 def _unpack_tts_result(result: tuple) -> tuple[bytes, int, dict | None]:
@@ -34,21 +30,6 @@ def _unpack_tts_result(result: tuple) -> tuple[bytes, int, dict | None]:
         wav_bytes, sample_rate = result
         return wav_bytes, sample_rate, None
     raise ValueError("Unexpected TTS result shape")
-
-
-def _enforce_stt_rate_limit(parent_id: str) -> None:
-    """In-process STT rate limiting (30/minute per parent)."""
-    now = time.time()
-    window = _stt_call_windows[parent_id]
-    cutoff = now - 60.0
-    while window and window[0] <= cutoff:
-        window.popleft()
-    if len(window) >= _STT_RATE_LIMIT_PER_MINUTE:
-        raise HTTPException(
-            status_code=429,
-            detail="STT rate limit exceeded (30 requests/minute)",
-        )
-    window.append(now)
 
 
 @router.get("/config")
@@ -68,6 +49,10 @@ async def get_voice_config(
         "streaming_stt_enabled": (
             settings.elevenlabs_enable_streaming_stt
             and settings.stt_provider == "elevenlabs"
+        ),
+        "streaming_tts_enabled": (
+            settings.elevenlabs_enable_streaming_tts
+            and settings.tts_provider == "elevenlabs"
         ),
         "stt_model": (
             "scribe_v2_realtime"
@@ -320,6 +305,88 @@ async def get_streaming_stt_token(
         )
 
 
+@router.get("/streaming-tts-token")
+@limiter.limit("20/minute")
+async def get_streaming_tts_token(
+    parent: dict = Depends(get_current_parent),
+) -> dict:
+    """Generate single-use token for client-side streaming TTS.
+
+    Returns a temporary token that expires in 15 minutes for secure
+    client-side streaming to ElevenLabs WebSocket TTS API.
+
+    Also returns all TTS configuration so the client doesn't need
+    any hardcoded voice settings.
+
+    Only available when:
+    - TTS_PROVIDER=elevenlabs
+    - ELEVENLABS_ENABLE_STREAMING_TTS=true
+    """
+    settings = get_settings()
+
+    if not settings.elevenlabs_enable_streaming_tts:
+        raise HTTPException(
+            status_code=400,
+            detail="Streaming TTS is not enabled. Set ELEVENLABS_ENABLE_STREAMING_TTS=true",
+        )
+
+    if settings.tts_provider != "elevenlabs":
+        raise HTTPException(
+            status_code=400,
+            detail=f"Streaming TTS requires TTS_PROVIDER=elevenlabs, got {settings.tts_provider}",
+        )
+
+    if not settings.elevenlabs_api_key:
+        raise HTTPException(
+            status_code=500,
+            detail="ElevenLabs API key not configured",
+        )
+
+    try:
+        from elevenlabs.client import ElevenLabs
+
+        client = ElevenLabs(api_key=settings.elevenlabs_api_key)
+
+        # Generate single-use token for TTS WebSocket
+        token_response = client.tokens.singleUse.create("tts_websocket")
+
+        if hasattr(token_response, "token"):
+            token_str = token_response.token
+        elif isinstance(token_response, str):
+            token_str = token_response
+        else:
+            token_str = str(token_response)
+
+        logger.info(f"Generated streaming TTS token for parent {parent.get('parent_id')}")
+
+        # Enforce PCM output format for streaming — client wraps as WAV.
+        # If configured format isn't PCM, fall back to pcm_24000.
+        output_format = settings.elevenlabs_tts_output_format
+        if not output_format.startswith("pcm_"):
+            output_format = "pcm_24000"
+
+        return {
+            "token": token_str,
+            "expires_in": 900,
+            "voice_id": settings.elevenlabs_tts_voice_id,
+            "model_id": settings.elevenlabs_tts_model,
+            "output_format": output_format,
+            "voice_settings": {
+                "stability": settings.elevenlabs_tts_stability,
+                "similarity_boost": settings.elevenlabs_tts_similarity_boost,
+                "style": settings.elevenlabs_tts_style,
+                "use_speaker_boost": settings.elevenlabs_tts_use_speaker_boost,
+            },
+        }
+
+    except Exception as e:
+        logger.exception("Failed to generate streaming TTS token")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to generate token: {str(e)}",
+        )
+
+
 @router.post("/tts/synthesize", response_model=None)
 @limiter.limit("20/minute")
 async def synthesize_tts(
@@ -396,6 +463,7 @@ async def synthesize_tts(
 
 
 @router.post("/stt/transcribe", response_model=None)
+@limiter.limit("30/minute")
 async def transcribe_audio(
     child_id: str = Form(...),
     audio: UploadFile = File(...),
@@ -420,7 +488,6 @@ async def transcribe_audio(
     """
     # Verify parent owns this child
     verify_child_ownership(parent, child_id)
-    _enforce_stt_rate_limit(parent.get("parent_id", "unknown"))
 
     # Validate file size (max 10MB)
     audio_bytes = await audio.read()

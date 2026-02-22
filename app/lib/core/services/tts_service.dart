@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import '../api/api_client.dart';
+import '../audio/streaming_tts_service.dart';
 import '../utils/logger.dart';
+import '../../features/conversation/data/repositories/voice_config_repository.dart';
 
 class TtsResult {
   final Uint8List audioBytes;
@@ -31,21 +33,37 @@ abstract class TTSService {
 
   /// Get sample rate of synthesized audio
   int get sampleRate;
+
+  /// Notify the service about streaming TTS availability from voice config.
+  /// Call this after fetching voice config to enable/disable streaming path.
+  void updateStreamingAvailability(bool available);
 }
 
 class TTSServiceImpl implements TTSService {
   final ApiClient apiClient;
+  final VoiceConfigRepository voiceConfigRepository;
 
   String _audioFormat = 'wav';
   int _sampleRate = 24000;
+  bool _streamingAvailable = false;
+  StreamingTTSService? _streamingService;
 
-  TTSServiceImpl({required this.apiClient});
+  TTSServiceImpl({
+    required this.apiClient,
+    required this.voiceConfigRepository,
+  });
 
   @override
   String get audioFormat => _audioFormat;
 
   @override
   int get sampleRate => _sampleRate;
+
+  @override
+  void updateStreamingAvailability(bool available) {
+    _streamingAvailable = available;
+    AppLogger.i('TTS: Streaming availability updated: $available');
+  }
 
   @override
   Future<TtsResult> synthesize(String text, {String? voice}) async {
@@ -58,8 +76,56 @@ class TTSServiceImpl implements TTSService {
       throw Exception('Text too long (max 5000 characters)');
     }
 
+    // Try streaming first if available
+    if (_streamingAvailable) {
+      try {
+        return await _synthesizeViaWebSocket(text);
+      } catch (e) {
+        AppLogger.w('Streaming TTS failed, falling back to HTTP: $e');
+      }
+    }
+
+    // Fallback: existing HTTP batch synthesis
+    return _synthesizeViaHttp(text, voice: voice);
+  }
+
+  /// Synthesize via ElevenLabs WebSocket (streaming path)
+  Future<TtsResult> _synthesizeViaWebSocket(String text) async {
+    AppLogger.d('TTS: Synthesizing via WebSocket for ${text.length} chars');
+
+    // Get a fresh single-use token from the backend
+    final token = await voiceConfigRepository.getStreamingTTSToken();
+
+    // Create a fresh streaming service for this synthesis
+    _streamingService?.dispose();
+    _streamingService = StreamingTTSService();
+
     try {
-      AppLogger.d('Synthesizing TTS for ${text.length} chars');
+      final event = await _streamingService!.synthesize(token, text);
+
+      _audioFormat = 'wav';
+      _sampleRate = event.sampleRate;
+
+      AppLogger.i(
+        'TTS: WebSocket synthesis successful: ${event.audioBytes.length} bytes',
+      );
+
+      return TtsResult(
+        audioBytes: event.audioBytes,
+        alignment: event.alignment,
+        audioFormat: _audioFormat,
+        sampleRate: _sampleRate,
+      );
+    } finally {
+      _streamingService?.dispose();
+      _streamingService = null;
+    }
+  }
+
+  /// Synthesize via HTTP POST to backend (batch path)
+  Future<TtsResult> _synthesizeViaHttp(String text, {String? voice}) async {
+    try {
+      AppLogger.d('TTS: Synthesizing via HTTP for ${text.length} chars');
 
       final formData = FormData.fromMap({
         'text': text,
@@ -88,7 +154,7 @@ class TTSServiceImpl implements TTSService {
         // Decode base64 to bytes
         final audioBytes = base64Decode(audioBase64);
 
-        AppLogger.i('TTS synthesis successful: ${audioBytes.length} bytes');
+        AppLogger.i('TTS: HTTP synthesis successful: ${audioBytes.length} bytes');
 
         return TtsResult(
           audioBytes: audioBytes,
@@ -100,10 +166,10 @@ class TTSServiceImpl implements TTSService {
         throw Exception('TTS synthesis failed: ${response.statusCode}');
       }
     } on Exception catch (e) {
-      AppLogger.e('TTS synthesis error', e);
+      AppLogger.e('TTS HTTP synthesis error', e);
       rethrow;
     } catch (e) {
-      AppLogger.e('Unexpected TTS synthesis error', e);
+      AppLogger.e('Unexpected TTS HTTP synthesis error', e);
       throw Exception('TTS synthesis failed: $e');
     }
   }

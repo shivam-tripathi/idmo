@@ -114,10 +114,15 @@ Future<void> initDependencies() async {
     () => LocalAudioStorageService(),
   );
 
+  // Voice config repository for streaming STT/TTS
+  sl.registerLazySingleton<VoiceConfigRepository>(
+    () => VoiceConfigRepository(dio: sl<ApiClient>().dio),
+  );
+
   AppLogger.d('Registering core services...');
   // Core - Services
   sl.registerLazySingleton<TTSService>(
-    () => TTSServiceImpl(apiClient: sl()),
+    () => TTSServiceImpl(apiClient: sl(), voiceConfigRepository: sl()),
   );
 
   AppLogger.d('Registering Conversation feature...');
@@ -143,11 +148,6 @@ Future<void> initDependencies() async {
   sl.registerLazySingleton(() => LoadHistoryUseCase(sl()));
   sl.registerLazySingleton(() => SendVoiceTurnUseCase(sl()));
   sl.registerLazySingleton(() => SendMessageUseCase(sl()));
-
-  // Voice config repository for streaming STT
-  sl.registerLazySingleton<VoiceConfigRepository>(
-    () => VoiceConfigRepository(dio: sl<ApiClient>().dio),
-  );
 
   // Bloc (Factory for fresh instance per screen)
   sl.registerFactory(() => ConversationBloc(

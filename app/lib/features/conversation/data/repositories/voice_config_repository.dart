@@ -6,6 +6,7 @@ class VoiceConfig {
   final String sttProvider;
   final String ttsProvider;
   final bool streamingSttEnabled;
+  final bool streamingTtsEnabled;
   final String? sttModel;
   final bool clientElevenlabsSdk;
 
@@ -13,6 +14,7 @@ class VoiceConfig {
     required this.sttProvider,
     required this.ttsProvider,
     required this.streamingSttEnabled,
+    this.streamingTtsEnabled = false,
     this.sttModel,
     this.clientElevenlabsSdk = false,
   });
@@ -22,19 +24,25 @@ class VoiceConfig {
       sttProvider: json['stt_provider'] as String,
       ttsProvider: json['tts_provider'] as String,
       streamingSttEnabled: json['streaming_stt_enabled'] as bool,
+      streamingTtsEnabled: (json['streaming_tts_enabled'] as bool?) ?? false,
       sttModel: json['stt_model'] as String?,
       clientElevenlabsSdk: (json['client_elevenlabs_sdk'] as bool?) ?? false,
     );
   }
 
-  /// Check if streaming should be used
+  /// Check if streaming STT should be used
   bool get shouldUseStreaming =>
       streamingSttEnabled && sttProvider == 'elevenlabs';
+
+  /// Check if streaming TTS should be used
+  bool get shouldUseStreamingTts =>
+      streamingTtsEnabled && ttsProvider == 'elevenlabs';
 
   @override
   String toString() {
     return 'VoiceConfig(sttProvider: $sttProvider, ttsProvider: $ttsProvider, '
-        'streamingSttEnabled: $streamingSttEnabled, sttModel: $sttModel, clientElevenlabsSdk: $clientElevenlabsSdk)';
+        'streamingSttEnabled: $streamingSttEnabled, streamingTtsEnabled: $streamingTtsEnabled, '
+        'sttModel: $sttModel, clientElevenlabsSdk: $clientElevenlabsSdk)';
   }
 }
 
@@ -62,6 +70,43 @@ class StreamingToken {
   String toString() {
     return 'StreamingToken(token: ${token.substring(0, 10)}..., '
         'expiresIn: $expiresIn, model: $model)';
+  }
+}
+
+/// Streaming TTS token response with all TTS config from backend
+class StreamingTTSToken {
+  final String token;
+  final int expiresIn;
+  final String voiceId;
+  final String modelId;
+  final String outputFormat;
+  final Map<String, dynamic> voiceSettings;
+
+  StreamingTTSToken({
+    required this.token,
+    required this.expiresIn,
+    required this.voiceId,
+    required this.modelId,
+    required this.outputFormat,
+    required this.voiceSettings,
+  });
+
+  factory StreamingTTSToken.fromJson(Map<String, dynamic> json) {
+    return StreamingTTSToken(
+      token: json['token'] as String,
+      expiresIn: json['expires_in'] as int,
+      voiceId: json['voice_id'] as String,
+      modelId: json['model_id'] as String,
+      outputFormat: json['output_format'] as String,
+      voiceSettings: Map<String, dynamic>.from(json['voice_settings'] as Map),
+    );
+  }
+
+  @override
+  String toString() {
+    return 'StreamingTTSToken(token: ${token.substring(0, 10)}..., '
+        'expiresIn: $expiresIn, voiceId: $voiceId, modelId: $modelId, '
+        'outputFormat: $outputFormat)';
   }
 }
 
@@ -96,7 +141,7 @@ class VoiceConfigRepository {
     }
   }
 
-  /// Get single-use streaming token for ElevenLabs WebSocket
+  /// Get single-use streaming token for ElevenLabs STT WebSocket
   ///
   /// Token expires after 15 minutes
   Future<StreamingToken> getStreamingToken() async {
@@ -119,6 +164,34 @@ class VoiceConfigRepository {
     } catch (e) {
       AppLogger.e('VoiceConfig: Error fetching token', e);
       throw Exception('Error fetching streaming token: $e');
+    }
+  }
+
+  /// Get single-use streaming token for ElevenLabs TTS WebSocket
+  ///
+  /// Returns token + all TTS config (voice, model, format, settings).
+  /// Token expires after 15 minutes but is single-use.
+  Future<StreamingTTSToken> getStreamingTTSToken() async {
+    try {
+      AppLogger.i('VoiceConfig: Fetching streaming TTS token');
+
+      final response = await dio.get('/api/v1/voice/streaming-tts-token');
+
+      if (response.statusCode == 200) {
+        final token = StreamingTTSToken.fromJson(response.data);
+        AppLogger.i('VoiceConfig: Retrieved streaming TTS token: $token');
+        return token;
+      } else {
+        throw Exception(
+            'Failed to get streaming TTS token: ${response.statusCode}');
+      }
+    } on DioException catch (e) {
+      AppLogger.e('VoiceConfig: Dio error fetching TTS token', e);
+      throw Exception(
+          'Network error fetching streaming TTS token: ${e.message}');
+    } catch (e) {
+      AppLogger.e('VoiceConfig: Error fetching TTS token', e);
+      throw Exception('Error fetching streaming TTS token: $e');
     }
   }
 }

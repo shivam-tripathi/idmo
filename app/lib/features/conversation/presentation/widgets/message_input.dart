@@ -94,6 +94,11 @@ class _MessageInputState extends State<MessageInput> {
       final repo = sl<VoiceConfigRepository>();
       _voiceConfig = await repo.getVoiceConfig();
       AppLogger.i('MessageInput: Voice config loaded: $_voiceConfig');
+
+      // Notify TTS service about streaming availability
+      sl<TTSService>().updateStreamingAvailability(
+        _voiceConfig?.shouldUseStreamingTts ?? false,
+      );
     } catch (e) {
       AppLogger.e('MessageInput: Failed to load voice config', e);
       // Continue with batch mode as fallback
