@@ -173,7 +173,7 @@ class AnthropicOrchestrationService:
         history: List[Dict[str, str]],
     ) -> int:
         """Estimate energy from persisted metadata, then profile/history fallback."""
-        if self._persistence and getattr(self._persistence, "db", None):
+        if self._persistence and getattr(self._persistence, "db", None) is not None:
             turns = await self._persistence.db.turns.find({"session_id": session_id}).sort("created_at", -1).limit(1).to_list(1)
             if turns:
                 meta_energy = (turns[0].get("meta") or {}).get("energy_level")
