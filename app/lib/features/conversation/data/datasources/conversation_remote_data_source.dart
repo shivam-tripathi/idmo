@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import '../../../../core/api/api_client.dart';
 import '../../../../core/api/api_constants.dart';
 import '../../../../core/api/websocket_client.dart';
@@ -287,29 +286,60 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
     var i = openQuote + 1;
     while (i < partial.length) {
       final c = partial[i];
-      if (c == '\\' && i + 1 < partial.length) {
+      if (c == '\\') {
+        // Incomplete escape at chunk boundary: keep stable prefix and wait.
+        if (i + 1 >= partial.length) break;
         final next = partial[i + 1];
         switch (next) {
           case '"':
             buf.write('"');
+            i += 2;
             break;
           case '\\':
             buf.write('\\');
+            i += 2;
             break;
           case 'n':
             buf.write('\n');
+            i += 2;
             break;
           case 't':
             buf.write('\t');
+            i += 2;
+            break;
+          case 'r':
+            buf.write('\r');
+            i += 2;
+            break;
+          case 'b':
+            buf.write('\b');
+            i += 2;
+            break;
+          case 'f':
+            buf.write('\f');
+            i += 2;
             break;
           case '/':
             buf.write('/');
+            i += 2;
+            break;
+          case 'u':
+            // \uXXXX sequence
+            if (i + 5 >= partial.length) {
+              return buf.toString();
+            }
+            final hex = partial.substring(i + 2, i + 6);
+            final codePoint = int.tryParse(hex, radix: 16);
+            if (codePoint == null) {
+              return buf.toString();
+            }
+            buf.write(String.fromCharCode(codePoint));
+            i += 6;
             break;
           default:
-            buf.write('\\');
-            buf.write(next);
+            // Unknown escape in partial stream: stop to keep output stable.
+            return buf.toString();
         }
-        i += 2;
         continue;
       }
       if (c == '"') {
