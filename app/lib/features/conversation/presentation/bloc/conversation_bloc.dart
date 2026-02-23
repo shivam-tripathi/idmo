@@ -490,15 +490,21 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     ApplyAlignmentEvent event,
     Emitter<ConversationState> emit,
   ) {
-    if (_currentMessages.isEmpty || _currentSessionId == null || _currentChildId == null) {
+    if (_currentMessages.isEmpty ||
+        _currentSessionId == null ||
+        _currentChildId == null) {
       return;
     }
 
-    int? assistantIndex = _assistantIndexBySourceId[event.sourceMessageId];
-    assistantIndex ??= _currentMessages.lastIndexWhere(
-      (msg) => msg.role == MessageRole.assistant,
-    );
-    if (assistantIndex < 0 || assistantIndex >= _currentMessages.length) return;
+    // Only apply alignment to the assistant message explicitly correlated to
+    // this source message. If the assistant turn has not been finalized/mapped
+    // yet, skip this update to avoid mutating a previous turn.
+    final assistantIndex = _assistantIndexBySourceId[event.sourceMessageId];
+    if (assistantIndex == null ||
+        assistantIndex < 0 ||
+        assistantIndex >= _currentMessages.length) {
+      return;
+    }
 
     final existing = _currentMessages[assistantIndex];
     if (existing.role != MessageRole.assistant) return;
@@ -563,7 +569,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     if (raw == null) return null;
     return SafetyFlags(
       containsPii: (raw['contains_pii'] as bool?) ?? false,
-      requiresParentNotification: (raw['requires_parent_notification'] as bool?) ?? false,
+      requiresParentNotification:
+          (raw['requires_parent_notification'] as bool?) ?? false,
       inappropriateContent: (raw['inappropriate_content'] as bool?) ?? false,
       redirectNeeded: (raw['redirect_needed'] as bool?) ?? false,
       severity: (raw['severity'] as String?) ?? 'none',

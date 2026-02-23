@@ -20,6 +20,7 @@ class PipelinedTtsController {
   bool _finished = false;
   bool _failed = false;
   int _sentLength = 0;
+  String _sentText = '';
   String _latestAccumulatedText = '';
 
   /// Completes when the TTS WebSocket session is ready for input.
@@ -78,7 +79,8 @@ class PipelinedTtsController {
     _finished = true;
 
     // Wait for session to be ready before flushing
-    if (_sessionReadyCompleter != null && !_sessionReadyCompleter!.isCompleted) {
+    if (_sessionReadyCompleter != null &&
+        !_sessionReadyCompleter!.isCompleted) {
       try {
         await _sessionReadyCompleter!.future.timeout(
           const Duration(seconds: 10),
@@ -91,13 +93,23 @@ class PipelinedTtsController {
 
     if (_failed) return null;
 
+    if (_sentText.isNotEmpty && !finalText.startsWith(_sentText)) {
+      _markFailed(
+        'Final text diverged from pipelined prefix '
+        '(sent=$_sentLength, final=${finalText.length})',
+      );
+      return null;
+    }
+
     // Flush any remaining unsent text
     if (_sentLength < finalText.length) {
       final remaining = finalText.substring(_sentLength);
       if (remaining.isNotEmpty) {
         _ttsService?.feedText(remaining);
-        _sentLength = finalText.length;
-        AppLogger.d('PipelinedTts: Flushed remaining ${remaining.length} chars');
+        _sentText += remaining;
+        _sentLength = _sentText.length;
+        AppLogger.d(
+            'PipelinedTts: Flushed remaining ${remaining.length} chars');
       }
     }
 
@@ -140,7 +152,8 @@ class PipelinedTtsController {
     await _pcmPlayer?.dispose();
     _pcmPlayer = null;
     // Complete the session completer if still pending to unblock any waiters
-    if (_sessionReadyCompleter != null && !_sessionReadyCompleter!.isCompleted) {
+    if (_sessionReadyCompleter != null &&
+        !_sessionReadyCompleter!.isCompleted) {
       _sessionReadyCompleter!.completeError(StateError('disposed'));
     }
   }
@@ -164,7 +177,8 @@ class PipelinedTtsController {
         _ttsService?.dispose();
         _ttsService = null;
         _failed = true;
-        if (_sessionReadyCompleter != null && !_sessionReadyCompleter!.isCompleted) {
+        if (_sessionReadyCompleter != null &&
+            !_sessionReadyCompleter!.isCompleted) {
           _sessionReadyCompleter!.completeError(
             StateError('Non-PCM format not supported for pipelined playback'),
           );
@@ -191,7 +205,8 @@ class PipelinedTtsController {
       _failed = true;
       _ttsService?.dispose();
       _ttsService = null;
-      if (_sessionReadyCompleter != null && !_sessionReadyCompleter!.isCompleted) {
+      if (_sessionReadyCompleter != null &&
+          !_sessionReadyCompleter!.isCompleted) {
         _sessionReadyCompleter!.completeError(e);
       }
     }
@@ -212,6 +227,14 @@ class PipelinedTtsController {
 
   void _sendPhrases(String accumulatedText) {
     if (_ttsService == null || _failed) return;
+    if (_sentLength > accumulatedText.length ||
+        (_sentText.isNotEmpty && !accumulatedText.startsWith(_sentText))) {
+      _markFailed(
+        'Streaming text diverged from sent prefix '
+        '(sent=$_sentLength, accumulated=${accumulatedText.length})',
+      );
+      return;
+    }
 
     var unsent = accumulatedText.substring(_sentLength);
     while (unsent.isNotEmpty) {
@@ -220,7 +243,8 @@ class PipelinedTtsController {
       if (match != null) {
         final phrase = unsent.substring(0, match.end);
         _ttsService!.feedText(phrase);
-        _sentLength += phrase.length;
+        _sentText += phrase;
+        _sentLength = _sentText.length;
         AppLogger.d('PipelinedTts: Sent phrase (${phrase.length} chars)');
         unsent = accumulatedText.substring(_sentLength);
         continue;
@@ -232,8 +256,10 @@ class PipelinedTtsController {
         if (lastSpace > 0) {
           final phrase = unsent.substring(0, lastSpace + 1);
           _ttsService!.feedText(phrase);
-          _sentLength += phrase.length;
-          AppLogger.d('PipelinedTts: Sent long phrase (${phrase.length} chars)');
+          _sentText += phrase;
+          _sentLength = _sentText.length;
+          AppLogger.d(
+              'PipelinedTts: Sent long phrase (${phrase.length} chars)');
           unsent = accumulatedText.substring(_sentLength);
           continue;
         }
@@ -242,6 +268,14 @@ class PipelinedTtsController {
       // 3. Wait for more text
       break;
     }
+  }
+
+  void _markFailed(String reason) {
+    if (_failed) return;
+    _failed = true;
+    AppLogger.w('PipelinedTts: $reason; cancelling pipelined session');
+    _ttsService?.cancel();
+    _pcmPlayer?.closeStream();
   }
 
   int _parseSampleRate(String outputFormat) {

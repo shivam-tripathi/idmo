@@ -433,6 +433,8 @@ class _ChatPageState extends State<ChatPage>
       _waitingForVoiceResponse = false;
       _pendingVoiceMessageId = null;
       _voiceResponseTimeout?.cancel();
+      _pipelinedTts?.dispose();
+      _pipelinedTts = null;
       _deleteRecordingFile();
       AppLogger.e('ChatPage: Error sending voice message', e);
       if (mounted) {
@@ -449,7 +451,12 @@ class _ChatPageState extends State<ChatPage>
       if (_waitingForVoiceResponse && _pendingVoiceMessageId == expectedMessageId) {
         _waitingForVoiceResponse = false;
         _pendingVoiceMessageId = null;
-        if (mounted) setState(() => _isSending = false);
+        _pipelinedTts?.dispose();
+        _pipelinedTts = null;
+        if (mounted) setState(() {
+          _isSending = false;
+          _activePcmPlayer = null;
+        });
         AppLogger.w('ChatPage: Voice response timeout after 30s');
       }
     });
@@ -606,30 +613,35 @@ class _ChatPageState extends State<ChatPage>
                           streaming: (sessionId, _, __, streamingText, ___) {
                             if (_waitingForVoiceResponse &&
                                 streamingText.isNotEmpty) {
-                              // Lazily create pipelined TTS controller
-                              _pipelinedTts ??= PipelinedTtsController(
-                                voiceConfigRepo: sl<VoiceConfigRepository>(),
-                                muted: _isMuted,
-                                onAlignment: (rawAlignment) {
-                                  final alignment =
-                                      _toWordAlignment(rawAlignment);
-                                  if (alignment != null &&
-                                      _pendingVoiceMessageId != null) {
-                                    _conversationBloc.add(
-                                      ConversationEvent.applyAlignment(
-                                        sourceMessageId:
-                                            _pendingVoiceMessageId!,
-                                        alignment: alignment,
-                                      ),
-                                    );
-                                  }
-                                },
-                                onPcmPlayerReady: (player) {
-                                  if (mounted) {
-                                    setState(() => _activePcmPlayer = player);
-                                  }
-                                },
-                              );
+                              // Create fresh pipelined TTS controller on
+                              // first streaming text. Dispose any stale one
+                              // from a previous interaction to avoid reusing
+                              // its _sentLength / TTS session.
+                              if (_pipelinedTts == null) {
+                                _pipelinedTts = PipelinedTtsController(
+                                  voiceConfigRepo: sl<VoiceConfigRepository>(),
+                                  muted: _isMuted,
+                                  onAlignment: (rawAlignment) {
+                                    final alignment =
+                                        _toWordAlignment(rawAlignment);
+                                    if (alignment != null &&
+                                        _pendingVoiceMessageId != null) {
+                                      _conversationBloc.add(
+                                        ConversationEvent.applyAlignment(
+                                          sourceMessageId:
+                                              _pendingVoiceMessageId!,
+                                          alignment: alignment,
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  onPcmPlayerReady: (player) {
+                                    if (mounted) {
+                                      setState(() => _activePcmPlayer = player);
+                                    }
+                                  },
+                                );
+                              }
                               _pipelinedTts!.onTextUpdate(streamingText);
                             }
                           },
@@ -676,7 +688,12 @@ class _ChatPageState extends State<ChatPage>
                               _voiceResponseTimeout?.cancel();
                               _waitingForVoiceResponse = false;
                               _pendingVoiceMessageId = null;
-                              if (mounted) setState(() => _isSending = false);
+                              if (mounted) setState(() {
+                                _isSending = false;
+                                _activePcmPlayer = null;
+                              });
+                              _pipelinedTts?.dispose();
+                              _pipelinedTts = null;
                             }
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(content: Text(message)),
