@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from app.config import Settings
 from app.schemas import AgentResponse, ChildProfile, SafetyFlags, AssessmentResult
+from app.services.llm_interface import BaseLLMService
 from app.services.safety_service import SafetyService
 from app.services.character_service import character_service, CharacterService
 from app.services.learning_track_service import learning_track_service
@@ -19,7 +20,7 @@ from app.logger import get_logger
 logger = get_logger(__name__)
 
 
-class ClaudeService:
+class ClaudeService(BaseLLMService):
     """Wrapper for Claude Agent SDK with structured outputs and streaming."""
 
     def __init__(self, settings: Settings, safety_service: SafetyService, char_service: Optional[CharacterService] = None):

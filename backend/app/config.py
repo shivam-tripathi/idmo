@@ -22,12 +22,26 @@ class Settings(BaseSettings):
     # Anthropic API Configuration (for cloud models)
     anthropic_api_key: Optional[str] = None
     anthropic_model: str = Field(
-        default="claude-haiku-4-5-20251001",
+        default="claude-3-5-sonnet-20241022",
         validation_alias=AliasChoices("anthropic_model", "claude_model")
     )
     anthropic_assessment_model: Optional[str] = Field(
-        default=None,
+        default="claude-3-5-haiku-20241022",
         validation_alias=AliasChoices("anthropic_assessment_model", "claude_assessment_model")
+    )
+
+    # Google API Configuration (for Gemini models via ADK)
+    google_api_key: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("google_api_key", "gemini_api_key"),
+    )
+    google_model: str = Field(
+        default="gemini-2.5-flash",
+        validation_alias=AliasChoices("google_model", "gemini_model")
+    )
+    google_assessment_model: Optional[str] = Field(
+        default="gemini-2.5-flash",
+        validation_alias=AliasChoices("google_assessment_model", "gemini_assessment_model")
     )
 
     # Gemini API Configuration (for audio transcription/synthesis)
@@ -111,25 +125,36 @@ class Settings(BaseSettings):
 
     @property
     def client_api_key(self) -> str:
-        """Get API key for Anthropic client"""
+        """Get API key for the active orchestration client"""
+        if self.orchestration_backend == "google_adk":
+            return self.google_api_key or ""
         return self.anthropic_api_key or ""
 
     @property
     def model_name(self) -> str:
-        """Get active model name"""
+        """Get active model name for the orchestration backend"""
+        if self.orchestration_backend == "google_adk":
+            return self.google_model
         return self.anthropic_model
 
     @property
     def assessment_model_name(self) -> str:
         """Get model name for rubric-based assessment."""
+        if self.orchestration_backend == "google_adk":
+            return self.google_assessment_model or self.google_model
         return self.anthropic_assessment_model or self.anthropic_model
 
     @model_validator(mode='after')
     def validate_jwt_secret(self) -> 'Settings':
         if not self.jwt_secret or self.jwt_secret == "change-me-in-production":
             raise ValueError("JWT_SECRET must be set to a strong value in .env")
-        if not self.anthropic_api_key:
-            raise ValueError("ANTHROPIC_API_KEY must be set")
+
+        # Validate Orchestration Backend Keys
+        if self.orchestration_backend == "anthropic" and not self.anthropic_api_key:
+            raise ValueError("ANTHROPIC_API_KEY must be set for anthropic backend")
+        if self.orchestration_backend == "google_adk" and not self.google_api_key:
+            raise ValueError("GOOGLE_API_KEY must be set for google_adk backend")
+
         if not self.mongo_enabled:
             raise ValueError("MONGO must be enabled (mongo_enabled=true)")
         if not self.mongo_uri or not self.mongo_db:

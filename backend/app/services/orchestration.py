@@ -6,6 +6,7 @@ from typing import AsyncGenerator, Optional, Dict, Any, List, Protocol
 from app.config import Settings
 from app.logger import get_logger
 from app.schemas import ChildProfile
+from app.services.llm_interface import BaseLLMService
 from app.services.claude_service import ClaudeService
 from app.services.safety_service import SafetyService
 from app.services.persistence_service import PersistenceService
@@ -52,21 +53,24 @@ class OrchestrationService(Protocol):
         ...
 
 
-class AnthropicOrchestrationService:
-    """Anthropic-backed orchestration adapter."""
+class StandardOrchestrationService:
+    """Provider-agnostic orchestration adapter."""
 
     def __init__(
         self, 
+        delegate: BaseLLMService,
         settings: Settings, 
         safety_service: SafetyService,
         module_router: ModuleRouterService,
         skill_injector: SkillInjectorService,
         persistence_service: Optional[PersistenceService] = None
     ):
-        self._delegate = ClaudeService(settings, safety_service)
+        self._delegate = delegate
         self._module_router = module_router
         self._skill_injector = skill_injector
         self._persistence = persistence_service
+        self.settings = settings
+        self.safety_service = safety_service
 
     async def stream_conversation(
         self,
@@ -275,7 +279,14 @@ class AnthropicOrchestrationService:
         )
 
 
-class OpenAIOrchestrationService(AnthropicOrchestrationService):
+class AnthropicOrchestrationService(StandardOrchestrationService):
+    """Backwards compatibility for AnthropicOrchestrationService."""
+    def __init__(self, settings, safety_service, module_router, skill_injector, persistence_service=None):
+        delegate = ClaudeService(settings, safety_service)
+        super().__init__(delegate, settings, safety_service, module_router, skill_injector, persistence_service)
+
+
+class OpenAIOrchestrationService(StandardOrchestrationService):
     """Placeholder OpenAI orchestration adapter."""
 
     def __init__(
@@ -289,10 +300,11 @@ class OpenAIOrchestrationService(AnthropicOrchestrationService):
         logger.warning(
             "orchestration_backend=openai currently reuses AnthropicOrchestrationService adapter."
         )
-        super().__init__(settings, safety_service, module_router, skill_injector, persistence_service)
+        delegate = ClaudeService(settings, safety_service)
+        super().__init__(delegate, settings, safety_service, module_router, skill_injector, persistence_service)
 
 
-class PiOrchestrationService(AnthropicOrchestrationService):
+class PiOrchestrationService(StandardOrchestrationService):
     """Placeholder pi-agent orchestration adapter."""
 
     def __init__(
@@ -306,7 +318,8 @@ class PiOrchestrationService(AnthropicOrchestrationService):
         logger.warning(
             "orchestration_backend=pi currently reuses AnthropicOrchestrationService adapter."
         )
-        super().__init__(settings, safety_service, module_router, skill_injector, persistence_service)
+        delegate = ClaudeService(settings, safety_service)
+        super().__init__(delegate, settings, safety_service, module_router, skill_injector, persistence_service)
 
 
 def build_orchestration_service(
@@ -318,10 +331,23 @@ def build_orchestration_service(
 ) -> OrchestrationService:
     """Build orchestration service based on configured backend."""
     backend = settings.orchestration_backend.lower().strip()
+    
+    # Factory for the LLM Delegate
     if backend == "anthropic":
-        return AnthropicOrchestrationService(settings, safety_service, module_router, skill_injector, persistence_service)
-    if backend == "openai":
-        return OpenAIOrchestrationService(settings, safety_service, module_router, skill_injector, persistence_service)
-    if backend == "pi":
-        return PiOrchestrationService(settings, safety_service, module_router, skill_injector, persistence_service)
-    raise ValueError(f"Unsupported orchestration backend: {backend}")
+        delegate = ClaudeService(settings, safety_service)
+    elif backend == "google_adk":
+        from app.services.google_adk_service import GoogleADKService
+        delegate = GoogleADKService(settings, safety_service)
+    else:
+        # Fallback to Anthropic for now
+        logger.warning(f"Unsupported backend {backend}, falling back to Anthropic")
+        delegate = ClaudeService(settings, safety_service)
+
+    return StandardOrchestrationService(
+        delegate=delegate,
+        settings=settings,
+        safety_service=safety_service,
+        module_router=module_router,
+        skill_injector=skill_injector,
+        persistence_service=persistence_service
+    )
