@@ -6,7 +6,7 @@ from pathlib import Path
 
 from app.config import Settings
 from app.schemas.structured_outputs import ChildProfile
-from app.services.claude_service import ClaudeService
+from app.services.llm_interface import BaseLLMService
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -15,7 +15,7 @@ logger = get_logger(__name__)
 class ModuleRouterService:
     """Routes to prepared modules when conversation is thin or energy is low."""
 
-    def __init__(self, settings: Settings, claude_service: ClaudeService):
+    def __init__(self, settings: Settings, claude_service: BaseLLMService):
         self.settings = settings
         self.claude_service = claude_service
         self._router_prompt = self._load_router_prompt()
@@ -70,19 +70,18 @@ class ModuleRouterService:
                 "available_modules": available_modules or self._get_default_modules(),
             }
 
-            # Call Claude
+            # Call LLM
             messages = [{"role": "user", "content": json.dumps(router_input)}]
 
-            response = await self.claude_service.client.messages.create(
+            content = await self.claude_service.get_completion(
                 model=self.settings.model_name,
                 max_tokens=1024,
                 temperature=0.3,  # Some creativity but mostly deterministic
-                system=self._router_prompt,
+                system_prompt=self._router_prompt,
                 messages=messages,
             )
 
             # Parse result
-            content = response.content[0].text
             result_data = self._extract_json(content)
 
             if not result_data:

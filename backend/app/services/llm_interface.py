@@ -29,6 +29,17 @@ class BaseLLMService(Protocol):
         """Get a complete conversation response (non-streaming)."""
         ...
 
+    async def get_completion(
+        self,
+        messages: List[Dict[str, str]],
+        system_prompt: Optional[str] = None,
+        max_tokens: Optional[int] = None,
+        temperature: Optional[float] = None,
+        model: Optional[str] = None,
+    ) -> str:
+        """Get a non-streaming raw text completion from the LLM."""
+        ...
+
     async def build_system_prompt(
         self, 
         child_profile: Optional[ChildProfile],

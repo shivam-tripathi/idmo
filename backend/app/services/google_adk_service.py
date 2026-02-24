@@ -1,29 +1,31 @@
-"""Google Agent Development Kit (ADK) service implementation."""
+"""Google GenAI service implementation."""
 import json
 import asyncio
 from typing import AsyncGenerator, Optional, Dict, Any, List
-from google.adk import adk
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 
 from app.config import Settings
 from app.schemas import AgentResponse, ChildProfile, SafetyFlags
 from app.services.llm_interface import BaseLLMService
+from app.services.prompt_library import PromptLibrary
 from app.services.safety_service import SafetyService
 from app.services.character_service import character_service, CharacterService
+from app.services.learning_track_service import learning_track_service
 from app.logger import get_logger
 
 logger = get_logger(__name__)
 
 class GoogleADKService(BaseLLMService):
-    """Implementation of LLM service using Google Agent Development Kit."""
+    """Implementation of LLM service using Google GenAI SDK."""
 
     def __init__(self, settings: Settings, safety_service: SafetyService, char_service: Optional[CharacterService] = None):
         self.settings = settings
         self.safety_service = safety_service
         self.character_service = char_service or character_service
         
-        # Initialize Google GenAI client
-        genai.configure(api_key=settings.google_api_key)
+        # Initialize Google GenAI client (modern SDK)
+        self.client = genai.Client(api_key=settings.google_api_key)
         self.model_name = settings.google_model
         self.assessment_model_name = settings.google_assessment_model
         
@@ -38,13 +40,13 @@ class GoogleADKService(BaseLLMService):
         character_id: Optional[str] = None,
         system_prompt: Optional[str] = None,
     ) -> AsyncGenerator[str, None]:
-        """Stream conversation using Google ADK and Gemini."""
+        """Stream conversation using Google Gemini."""
         
         # 1. Base Prompt Construction
         if system_prompt is None:
             system_prompt = await self.build_system_prompt(child_profile, character_id)
 
-        # 2. Safety Check (Pre-message)
+        # 2. Safety Check
         safety_check = await self.safety_service.pre_message_check(user_message, child_profile)
         if safety_check.get("block", False):
             yield json.dumps({
@@ -54,52 +56,47 @@ class GoogleADKService(BaseLLMService):
             })
             return
 
-        # Redact PII
         llm_user_message = self.safety_service.redact_pii(user_message)
         
-        # 3. Initialize Gemini Model with Structured Output configuration
-        # Gemini supports constrained output via response_mime_type and response_schema
-        model = genai.GenerativeModel(
-            model_name=self.model_name,
-            system_instruction=system_prompt,
-            generation_config={
-                "response_mime_type": "application/json",
-                "temperature": self.settings.temperature,
-                "max_output_tokens": self.settings.max_tokens,
-            }
-        )
-
-        # Convert history to Gemini format
-        chat_history = []
+        # Gemini-style history conversion
+        contents = []
         for msg in conversation_history:
             role = "user" if msg["role"] == "user" else "model"
-            chat_history.append({"role": role, "parts": [msg["content"]]})
+            contents.append(types.Content(role=role, parts=[types.Part(text=msg["content"])]))
+        
+        # Add current user message
+        contents.append(types.Content(role="user", parts=[types.Part(text=llm_user_message)]))
 
-        chat = model.start_chat(history=chat_history)
-
-        # 4. Stream response
+        # 3. Stream response
         try:
             accumulated_text = ""
-            # Note: We use the GenAI SDK directly here as ADK's high-level BidiStreaming 
-            # often wraps this but requires more boilerplate for simple JSON streaming.
-            response = await chat.send_message_async(llm_user_message, stream=True)
-            
-            async for chunk in response:
-                delta = chunk.text
-                accumulated_text += delta
-                yield json.dumps({
-                    "type": "content_delta",
-                    "delta": delta,
-                    "accumulated": accumulated_text,
-                })
+            config = types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                temperature=self.settings.temperature,
+                max_output_tokens=self.settings.max_tokens,
+                response_mime_type="application/json",
+            )
 
-            # 5. Parse and Validate
+            # Use modern SDK streaming
+            async for chunk in self.client.aio.models.generate_content_stream(
+                model=self.model_name,
+                contents=contents,
+                config=config,
+            ):
+                if chunk.text:
+                    delta = chunk.text
+                    accumulated_text += delta
+                    yield json.dumps({
+                        "type": "content_delta",
+                        "delta": delta,
+                        "accumulated": accumulated_text,
+                    })
+
+            # 4. Parse and Validate
             try:
-                # Extract JSON and validate against AgentResponse
                 data = json.loads(accumulated_text)
                 agent_response = AgentResponse(**data)
                 
-                # Post-response safety check
                 post_safety = await self.safety_service.post_message_check(
                     agent_response.response_text,
                     child_profile
@@ -114,8 +111,7 @@ class GoogleADKService(BaseLLMService):
                 })
                 
             except Exception as e:
-                logger.error(f"Failed to parse Google ADK response: {e}")
-                # Fallback
+                logger.error(f"Failed to parse Google response: {e}")
                 yield json.dumps({
                     "type": "parse_error",
                     "message": "Failed to parse structured output",
@@ -123,7 +119,7 @@ class GoogleADKService(BaseLLMService):
                 })
 
         except Exception as e:
-            logger.exception(f"Error in Google ADK stream: {e}")
+            logger.exception(f"Error in Google stream: {e}")
             yield json.dumps({
                 "type": "error",
                 "message": f"Google API error: {str(e)}"
@@ -138,7 +134,6 @@ class GoogleADKService(BaseLLMService):
         character_id: Optional[str] = None,
         system_prompt: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Non-streaming wrapper."""
         async for chunk in self.stream_conversation(
             child_id, user_message, conversation_history, child_profile, character_id, system_prompt
         ):
@@ -147,17 +142,65 @@ class GoogleADKService(BaseLLMService):
                 return data["response"]
         raise RuntimeError("Failed to get complete response")
 
+    async def get_completion(
+        self,
+        messages: List[Dict[str, str]],
+        system_prompt: Optional[str] = None,
+        max_tokens: Optional[int] = None,
+        temperature: Optional[float] = None,
+        model: Optional[str] = None,
+    ) -> str:
+        """Get a non-streaming raw text completion from Google Gemini."""
+        contents = []
+        for msg in messages:
+            role = "user" if msg["role"] == "user" else "model"
+            contents.append(types.Content(role=role, parts=[types.Part(text=msg["content"])]))
+        
+        config = types.GenerateContentConfig(
+            system_instruction=system_prompt,
+            temperature=temperature or self.settings.temperature,
+            max_output_tokens=max_tokens or self.settings.max_tokens,
+            response_mime_type="application/json",
+        )
+
+        response = await self.client.aio.models.generate_content(
+            model=model or self.model_name,
+            contents=contents,
+            config=config,
+        )
+        return response.text or ""
+
     async def build_system_prompt(
         self, 
         child_profile: Optional[ChildProfile],
         character_id: Optional[str] = None
     ) -> str:
-        """Reuse Claude's system prompt logic (could be adapted for Gemini's style)."""
-        # For parity, we'll start by sharing the same construction logic.
-        # We can optimize this later with Gemini-specific prompting techniques.
-        from app.services.claude_service import ClaudeService
-        temp_service = ClaudeService(self.settings, self.safety_service)
-        return await temp_service.build_system_prompt(child_profile, character_id)
+        persona_prompt = None
+        if character_id:
+            character = await self.character_service.get_by_id(character_id)
+            if character:
+                persona_prompt = character.persona_prompt
+        
+        system_prompt = PromptLibrary.build_system_prompt(child_profile, persona_prompt)
+
+        # Layer 2: Academic Objective
+        academic_context = None
+        child_id = child_profile.child_id if child_profile else None
+        if child_id:
+            academic_context = await learning_track_service.get_current_academic_context(child_id)
+
+        if academic_context:
+            academic_section = "\n## ACADEMIC OBJECTIVE (LAYER 2 — ACTIVE TRACK)\n"
+            academic_section += f"Track ID: {academic_context['track_id']}\n"
+            academic_section += f"Track Title: {academic_context['track_title']}\n"
+            academic_section += f"Objective ID: {academic_context['objective_id']}\n"
+            academic_section += f"Objective Title: {academic_context['objective_title']}\n"
+            academic_section += f"Concept: {academic_context['concept']}\n"
+            academic_section += f"Assessment Criteria: {academic_context['assessment_criteria']}\n"
+            academic_section += f"Difficulty: {academic_context['difficulty']}/5\n"
+            system_prompt += academic_section
+
+        return system_prompt
 
     async def run_assessment(
         self,
@@ -166,22 +209,22 @@ class GoogleADKService(BaseLLMService):
         skill_name: str,
         conversation_context: List[Dict[str, str]],
     ) -> Dict[str, Any]:
-        """Run skill assessment using Gemini."""
-        # Reuse Claude's prompt but execute on Gemini
-        from app.services.claude_service import ClaudeService
-        temp_service = ClaudeService(self.settings, self.safety_service)
-        prompt = temp_service._load_assessment_prompt()
+        prompt = PromptLibrary.load_assessment_prompt()
         
         assessment_input = {
             "skill_to_assess": {"skill_id": skill_id, "skill_name": skill_name},
             "conversation_context": conversation_context[-8:]
         }
 
-        model = genai.GenerativeModel(
-            model_name=self.assessment_model_name,
+        config = types.GenerateContentConfig(
             system_instruction=prompt,
-            generation_config={"response_mime_type": "application/json"}
+            response_mime_type="application/json",
+            temperature=0.0
         )
 
-        response = await model.generate_content_async(json.dumps(assessment_input))
+        response = await self.client.aio.models.generate_content(
+            model=self.assessment_model_name,
+            contents=[json.dumps(assessment_input)],
+            config=config
+        )
         return json.loads(response.text)

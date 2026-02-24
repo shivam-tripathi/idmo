@@ -11,7 +11,9 @@ from app.services.orchestration import (
     OrchestrationService,
     build_orchestration_service,
 )
+from app.services.llm_interface import BaseLLMService
 from app.services.claude_service import ClaudeService
+from app.services.google_adk_service import GoogleADKService
 from app.services.persistence_service import PersistenceService
 from app.services.safety_service import SafetyService
 from app.services.assessment_service import AssessmentService
@@ -24,6 +26,19 @@ from app.services.skill_injector_service import SkillInjectorService
 @lru_cache(maxsize=1)
 def get_safety_service() -> SafetyService:
     return SafetyService()
+
+
+@lru_cache(maxsize=1)
+def get_llm_service() -> BaseLLMService:
+    """Get the active LLM service based on configuration."""
+    settings = get_settings()
+    backend = settings.orchestration_backend.lower().strip()
+    
+    if backend == "google_adk":
+        return GoogleADKService(settings, get_safety_service())
+    
+    # Default to Claude
+    return ClaudeService(settings, get_safety_service())
 
 
 @lru_cache(maxsize=1)
@@ -89,11 +104,11 @@ def get_academic_assessment_service():
 def get_module_router_service() -> ModuleRouterService:
     """Get module router service."""
     settings = get_settings()
-    return ModuleRouterService(settings, get_claude_service())
+    return ModuleRouterService(settings, get_llm_service())
 
 
 @lru_cache(maxsize=1)
 def get_skill_injector_service() -> SkillInjectorService:
     """Get skill injector service."""
     settings = get_settings()
-    return SkillInjectorService(settings, get_claude_service())
+    return SkillInjectorService(settings, get_llm_service())

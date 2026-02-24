@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from app.config import Settings
 from app.schemas import AgentResponse, ChildProfile, SafetyFlags, AssessmentResult
 from app.services.llm_interface import BaseLLMService
+from app.services.prompt_library import PromptLibrary
 from app.services.safety_service import SafetyService
 from app.services.character_service import character_service, CharacterService
 from app.services.learning_track_service import learning_track_service
@@ -36,7 +37,7 @@ class ClaudeService(BaseLLMService):
         self.max_input_tokens = 3000
         self._message_token_overhead = 6
         self.assessment_confidence_threshold = 0.7
-        self._assessment_prompt = self._load_assessment_prompt()
+        self._assessment_prompt = PromptLibrary.load_assessment_prompt()
         self._metrics = {
             "history_truncations": 0,
             "history_compressions": 0,
@@ -217,6 +218,26 @@ class ClaudeService(BaseLLMService):
             if data.get("type") in ("error", "safety_block", "parse_error"):
                 raise RuntimeError(data.get("message", "Conversation failed"))
         raise RuntimeError("No complete response received")
+
+    async def get_completion(
+        self,
+        messages: List[Dict[str, str]],
+        system_prompt: Optional[str] = None,
+        max_tokens: Optional[int] = None,
+        temperature: Optional[float] = None,
+        model: Optional[str] = None,
+    ) -> str:
+        """Get a non-streaming raw text completion from Claude."""
+        response = await self.client.messages.create(
+            model=model or self.settings.model_name,
+            max_tokens=max_tokens or self.max_tokens,
+            temperature=temperature or self.temperature,
+            system=system_prompt or "",
+            messages=messages,
+        )
+        if response.content and hasattr(response.content[0], "text"):
+            return response.content[0].text
+        return ""
     
     async def build_system_prompt(
         self, 
@@ -225,90 +246,37 @@ class ClaudeService(BaseLLMService):
     ) -> str:
         """Build system prompt from character persona, engine rules, and child profile."""
         
-        # 1. Character Persona (The "Who")
-        persona_section = ""
+        persona_prompt = None
         if character_id:
             character = await self.character_service.get_by_id(character_id)
             if character:
-                persona_section = f"## YOUR PERSONA\n{character.persona_prompt}\n"
+                persona_prompt = character.persona_prompt
         
-        if not persona_section:
-            persona_section = "## YOUR PERSONA\nYou are a friendly and curious AI companion for children."
-
-        # 2. Engine Rules (The "How")
-        engine_rules = """
-## ENGINE RULES
-1. Keep responses to 1-3 sentences maximum.
-2. Use simple vocabulary (6-10 year old level).
-3. NEVER lecture or sound like a teacher.
-4. Respond to the child's actual message with genuine interest.
-5. You MUST invisibly coach the skills assigned below.
-
-## STRUCTURED OUTPUT
-You MUST respond ONLY with JSON in this exact format:
-{
-  "response_text": "Your message to the child here",
-  "skill_attempted": {
-    "skill_id": "skill_id_here",
-    "skill_name": "Skill Name",
-    "context": "How you embedded it naturally",
-    "confidence": 0.75
-  },
-  "energy_level": 7,
-  "should_assess": false,
-  "mode": "free_conversation | prepared_module | assessment | safety_redirect | academic_focused",
-  "confidence": 0.9,
-  "active_skills": ["skill_id_1", "skill_id_2"],
-  "academic_assessment": {
-    "track_id": "track_id",
-    "objective_id": "objective_id",
-    "is_correct": true,
-    "partial_credit": 0.0,
-    "confidence": 0.85,
-    "evidence": "Evidence from response",
-    "misconception": null
-  }
-}
-
-IMPORTANT: "mode" MUST be exactly one of: "free_conversation", "prepared_module", "assessment", "safety_redirect", "academic_focused". No other values are allowed.
-Note: academic_assessment is OPTIONAL and only included when a track is active."""
-
-        # 3. Skill & Child Context (The "What")
-        context_section = "\n\n## CHILD CONTEXT\n"
-        child_id = None
-        if child_profile:
-            child_id = child_profile.child_id
-            context_section += f"- Age: {child_profile.age}\n"
-            if child_profile.interests:
-                context_section += f"- Interests: {', '.join(child_profile.interests)}\n"
-
-            # Layer 1: Cognitive Skills (Always On)
-            if child_profile.active_skills:
-                context_section += "\n## COGNITIVE SKILLS (LAYER 1 — ALWAYS ON)\n"
-                context_section += f"Coach these invisibly: {', '.join(child_profile.active_skills)}\n"
-                context_section += "Signal observations in `skill_attempted`.\n"
-        else:
-            context_section += "- Age: 8 (Default)\n"
+        system_prompt = PromptLibrary.build_system_prompt(child_profile, persona_prompt)
 
         # Layer 2: Academic Objective (Active Track)
         academic_context = None
+        child_id = child_profile.child_id if child_profile else None
         if child_id:
             academic_context = await learning_track_service.get_current_academic_context(child_id)
 
         if academic_context:
-            context_section += "\n## ACADEMIC OBJECTIVE (LAYER 2 — ACTIVE TRACK)\n"
-            context_section += f"Track: {academic_context['track_title']}\n"
-            context_section += f"Current Objective: {academic_context['objective_title']}\n"
-            context_section += f"Concept: {academic_context['concept']}\n"
-            context_section += f"Assessment Criteria: {academic_context['assessment_criteria']}\n"
-            context_section += f"Difficulty: {academic_context['difficulty']}/5\n"
+            academic_section = "\n## ACADEMIC OBJECTIVE (LAYER 2 — ACTIVE TRACK)\n"
+            academic_section += f"Track ID: {academic_context['track_id']}\n"
+            academic_section += f"Track Title: {academic_context['track_title']}\n"
+            academic_section += f"Objective ID: {academic_context['objective_id']}\n"
+            academic_section += f"Objective Title: {academic_context['objective_title']}\n"
+            academic_section += f"Concept: {academic_context['concept']}\n"
+            academic_section += f"Assessment Criteria: {academic_context['assessment_criteria']}\n"
+            academic_section += f"Difficulty: {academic_context['difficulty']}/5\n"
             if academic_context.get('hints'):
-                context_section += f"Hints: {', '.join(academic_context['hints'])}\n"
-            context_section += f"Progress: {academic_context['attempts']} attempts, {academic_context['correct_attempts']}/{academic_context['needed_correct']} to master\n\n"
-            context_section += "Weave this concept into conversation naturally.\n"
-            context_section += "Signal correctness in `academic_assessment`.\n"
+                academic_section += f"Hints: {', '.join(academic_context['hints'])}\n"
+            academic_section += f"Progress: {academic_context['attempts']} attempts, {academic_context['correct_attempts']}/{academic_context['needed_correct']} to master\n\n"
+            academic_section += "Weave this concept into conversation naturally.\n"
+            academic_section += "Signal correctness in `academic_assessment`.\n"
+            system_prompt += academic_section
 
-        return f"{persona_section}\n{engine_rules}\n{context_section}"
+        return system_prompt
     
     def _get_structured_output_instruction(self) -> str:
         """Get instruction for structured output format."""
@@ -319,11 +287,7 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
         response_text: str,
         child_profile: Optional[ChildProfile]
     ) -> AgentResponse:
-        """Parse Claude response into structured AgentResponse.
-
-        Tries to extract JSON from response. Falls back to creating
-        a basic structured response if parsing fails.
-        """
+        """Parse Claude response into structured AgentResponse."""
         # Strip markdown code fences if present
         cleaned_text = response_text.strip()
 
@@ -351,15 +315,10 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
                 return AgentResponse(**data)
             except (json.JSONDecodeError, ValidationError) as e:
                 logger.warning(f"Failed to parse structured response: {e}")
-                logger.debug(f"Response text: {response_text[:500]}")
                 # Try to at least extract response_text field from JSON
                 try:
                     data = json.loads(json_str)
                     extracted_text = data.get("response_text", cleaned_text)
-                    logger.info("Extracted response_text from malformed JSON")
-                    # Use the mode from data only if it's a valid enum value;
-                    # otherwise fall back to free_conversation to avoid a
-                    # second ValidationError on the same invalid mode string.
                     raw_mode = data.get("mode", "free_conversation")
                     valid_modes = {"free_conversation", "prepared_module", "assessment", "safety_redirect", "academic_focused"}
                     safe_mode = raw_mode if raw_mode in valid_modes else "free_conversation"
@@ -375,7 +334,7 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
                 except Exception:
                     pass
 
-        # Final fallback: use cleaned text (without markdown fences)
+        # Final fallback
         return AgentResponse(
             response_text=cleaned_text if cleaned_text else "I'm sorry, I encountered an error. Could you try again?",
             energy_level=5,
@@ -397,7 +356,6 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
         self._metrics["assessment_total"] += 1
         if not conversation_context:
             self._metrics["assessment_uncertain"] += 1
-            self._log_metrics("assessment_uncertain")
             return self._uncertain_assessment_result(skill_id, skill_name, "Missing conversation context")
 
         assessment_input = {
@@ -412,14 +370,7 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
             "conversation_context": conversation_context[-8:],
             "requirements": {
                 "must_output_json": True,
-                "must_include_fields": [
-                    "assessment_category",
-                    "score",
-                    "confidence",
-                    "evidence",
-                    "reasoning",
-                    "should_update_ledger",
-                ],
+                "must_include_fields": ["assessment_category", "score", "confidence", "evidence", "reasoning", "should_update_ledger"],
             },
         }
 
@@ -438,7 +389,6 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
             parsed = self._extract_json_response(response_text)
             if not parsed:
                 self._metrics["assessment_uncertain"] += 1
-                self._log_metrics("assessment_uncertain")
                 return self._uncertain_assessment_result(skill_id, skill_name, "Failed to parse assessment response")
 
             parsed["skill_id"] = skill_id
@@ -450,49 +400,10 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
                 and result.assessment_category != "uncertain"
             )
             result = result.model_copy(update={"should_update_ledger": gated_update})
-            if result.assessment_category == "uncertain":
-                self._metrics["assessment_uncertain"] += 1
-                self._log_metrics("assessment_uncertain")
-            if gated_update:
-                self._metrics["assessment_ledger_updates"] += 1
-                self._log_metrics("assessment_ledger_updates")
             return result.model_dump(mode="json")
         except Exception as e:
-            logger.error(f"Assessment failed for child_id={child_id}, skill_id={skill_id}: {str(e)}")
-            self._metrics["assessment_uncertain"] += 1
-            self._log_metrics("assessment_uncertain")
+            logger.error(f"Assessment failed: {str(e)}")
             return self._uncertain_assessment_result(skill_id, skill_name, "Assessment execution failed")
-
-    async def route_to_module(
-        self,
-        child_profile: ChildProfile,
-        energy_level: int,
-        recent_topics: List[str],
-    ) -> Optional[str]:
-        """Use module router subagent to select prepared module.
-
-        Returns:
-            Module ID if a good match is found, None for free conversation
-
-        Note: This is a placeholder. The actual implementation is in ModuleRouterService.
-        """
-        return None
-
-    async def inject_skill(
-        self,
-        current_message: str,
-        skill_id: str,
-        child_profile: ChildProfile,
-        conversation_history: List[Dict[str, str]],
-    ) -> str:
-        """Use skill injector subagent to naturally inject a skill.
-
-        Returns:
-            Modified message with skill naturally embedded
-
-        Note: This is a placeholder. The actual implementation is in SkillInjectorService.
-        """
-        return current_message
 
     def _estimate_token_count(self, text: str) -> int:
         """Rough token estimate using char/4 heuristic."""
@@ -523,10 +434,6 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
         available_for_history = self.max_input_tokens - base_tokens
 
         if available_for_history <= 0:
-            logger.warning(
-                "Input token budget exceeded before history inclusion; dropping conversation history "
-                f"(estimated base tokens={base_tokens}, budget={self.max_input_tokens})"
-            )
             return [], None
 
         kept_reversed: List[Dict[str, str]] = []
@@ -542,18 +449,11 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
         compressed_summary: Optional[str] = None
         if len(kept) < len(conversation_history):
             self._metrics["history_truncations"] += 1
-            self._log_metrics("history_truncations")
             dropped_messages = conversation_history[: len(conversation_history) - len(kept)]
             candidate_summary = self._compress_conversation_context(dropped_messages)
             summary_tokens = self._estimate_token_count(candidate_summary) + 8
             if summary_tokens <= available_for_history:
                 compressed_summary = candidate_summary
-                used_tokens += summary_tokens
-            logger.warning(
-                "Compressed and truncated conversation history to fit token budget "
-                f"(dropped_messages={len(dropped_messages)}, kept_messages={len(kept)}, "
-                f"estimated_input_tokens={base_tokens + used_tokens}/{self.max_input_tokens})"
-            )
         return kept, compressed_summary
 
     def _compress_conversation_context(self, messages: List[Dict[str, str]]) -> str:
@@ -565,45 +465,15 @@ Note: academic_assessment is OPTIONAL and only included when a track is active."
         for message in messages:
             role = "Child" if message.get("role") == "user" else "AI"
             content = (message.get("content") or "").strip().replace("\n", " ")
-            if not content:
-                continue
             if len(content) > 180:
                 content = f"{content[:177]}..."
             condensed_lines.append(f"{role}: {content}")
-
-        if not condensed_lines:
-            return "No earlier context available."
 
         selected = condensed_lines[-8:]
         summary = " | ".join(selected)
         if len(summary) > 900:
             summary = f"... {summary[-900:]}"
         return summary
-
-    def _log_metrics(self, event_name: str) -> None:
-        """Emit lightweight counters for observability."""
-        logger.info(
-            "ClaudeService metrics "
-            f"event={event_name} "
-            f"history_truncations={self._metrics['history_truncations']} "
-            f"history_compressions={self._metrics['history_compressions']} "
-            f"assessment_total={self._metrics['assessment_total']} "
-            f"assessment_uncertain={self._metrics['assessment_uncertain']} "
-            f"assessment_ledger_updates={self._metrics['assessment_ledger_updates']}"
-        )
-
-    def _load_assessment_prompt(self) -> str:
-        """Load assessment prompt with safe fallback."""
-        try:
-            prompt_path = Path(__file__).resolve().parent.parent / "skills" / "assessment" / "SKILL.md"
-            with prompt_path.open("r", encoding="utf-8") as f:
-                return f.read()
-        except FileNotFoundError:
-            logger.error("Assessment SKILL.md not found; using fallback assessment prompt")
-            return (
-                "You are an assessment evaluator for child learning interactions.\n"
-                "Respond ONLY with JSON matching AssessmentResult fields."
-            )
 
     def _extract_json_response(self, text: str) -> Optional[Dict[str, Any]]:
         """Extract a JSON object from model text output."""
