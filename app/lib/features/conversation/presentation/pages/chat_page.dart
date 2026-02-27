@@ -140,16 +140,28 @@ class _ChatPageState extends State<ChatPage>
     _recordingTimer?.cancel();
     _voiceResponseTimeout?.cancel();
     _textController.dispose();
+
+    // Dispose TTS and audio resources gracefully
     _pipelinedTts?.dispose();
     _pipelinedTts = null;
     _activePcmPlayer?.dispose();
-    _audioPlayer.stop();
+    _activePcmPlayer = null;
+
+    // Stop and dispose audio player
+    unawaited(_audioPlayer.stop());
     _audioPlayer.dispose();
-    _recorder.stop();
+
+    // Stop and dispose recorder
+    unawaited(_recorder.stop());
     _recorder.dispose();
+
+    // Close conversation bloc
     _conversationBloc.close();
+
+    // Dispose animation controllers
     _pulseController.dispose();
     _recordingPulseController.dispose();
+
     super.dispose();
   }
 
@@ -448,15 +460,17 @@ class _ChatPageState extends State<ChatPage>
   void _startVoiceResponseTimeout(String expectedMessageId) {
     _voiceResponseTimeout?.cancel();
     _voiceResponseTimeout = Timer(const Duration(seconds: 30), () {
-      if (_waitingForVoiceResponse && _pendingVoiceMessageId == expectedMessageId) {
+      if (_waitingForVoiceResponse &&
+          _pendingVoiceMessageId == expectedMessageId) {
         _waitingForVoiceResponse = false;
         _pendingVoiceMessageId = null;
         _pipelinedTts?.dispose();
         _pipelinedTts = null;
-        if (mounted) setState(() {
-          _isSending = false;
-          _activePcmPlayer = null;
-        });
+        if (mounted)
+          setState(() {
+            _isSending = false;
+            _activePcmPlayer = null;
+          });
         AppLogger.w('ChatPage: Voice response timeout after 30s');
       }
     });
@@ -469,7 +483,8 @@ class _ChatPageState extends State<ChatPage>
       sl<TTSService>().updateStreamingAvailability(
         config.shouldUseStreamingTts,
       );
-      AppLogger.i('ChatPage: Voice config loaded, streaming TTS: ${config.shouldUseStreamingTts}');
+      AppLogger.i(
+          'ChatPage: Voice config loaded, streaming TTS: ${config.shouldUseStreamingTts}');
     } catch (e) {
       AppLogger.w('ChatPage: Failed to load voice config, using HTTP TTS: $e');
     }
@@ -547,14 +562,18 @@ class _ChatPageState extends State<ChatPage>
         final ttsFile = File(ttsPath);
         await ttsFile.writeAsBytes(result.audioBytes, flush: true);
         await _audioStorage.saveAudio(ttsFile, sessionId, 'tts_$messageId');
-        AppLogger.i('ChatPage: Pipelined TTS audio saved (${result.audioBytes.length} bytes)');
+        AppLogger.i(
+            'ChatPage: Pipelined TTS audio saved (${result.audioBytes.length} bytes)');
       } else {
         // Pipelined path produced no audio — fall back to batch TTS
-        AppLogger.w('ChatPage: Pipelined TTS produced no audio, falling back to batch');
+        AppLogger.w(
+            'ChatPage: Pipelined TTS produced no audio, falling back to batch');
         _synthesizeAndPlayTTS(finalText, sessionId, sourceMessageId);
       }
     } catch (e) {
-      AppLogger.e('ChatPage: Pipelined TTS completion failed, falling back to batch', e);
+      AppLogger.e(
+          'ChatPage: Pipelined TTS completion failed, falling back to batch',
+          e);
       _synthesizeAndPlayTTS(finalText, sessionId, sourceMessageId);
     } finally {
       if (mounted) {
@@ -566,7 +585,8 @@ class _ChatPageState extends State<ChatPage>
 
   WordAlignment? _toWordAlignment(Map<String, dynamic>? raw) {
     if (raw == null) return null;
-    final words = (raw['words'] as List<dynamic>?)?.map((e) => e.toString()).toList();
+    final words =
+        (raw['words'] as List<dynamic>?)?.map((e) => e.toString()).toList();
     final starts = (raw['start_times_ms'] as List<dynamic>?)
         ?.map((e) => (e as num).toInt())
         .toList();
@@ -574,7 +594,9 @@ class _ChatPageState extends State<ChatPage>
         ?.map((e) => (e as num).toInt())
         .toList();
     if (words == null || starts == null || ends == null) return null;
-    if (words.isEmpty || starts.length != words.length || ends.length != words.length) {
+    if (words.isEmpty ||
+        starts.length != words.length ||
+        ends.length != words.length) {
       return null;
     }
     return WordAlignment(words: words, startTimesMs: starts, endTimesMs: ends);
@@ -611,8 +633,20 @@ class _ChatPageState extends State<ChatPage>
                         _syncLastDisplayedMessageIndex(state);
                         state.maybeWhen(
                           streaming: (sessionId, _, __, streamingText, ___) {
+                            AppLogger.i(
+                              'ChatPage TTS: streaming callback — '
+                              'waitingForVoice=$_waitingForVoiceResponse, '
+                              'pendingId=$_pendingVoiceMessageId, '
+                              'textLen=${streamingText.length}, '
+                              'pipelinedTts=${_pipelinedTts != null}',
+                            );
                             if (_waitingForVoiceResponse &&
                                 streamingText.isNotEmpty) {
+                              if (_pendingVoiceMessageId != null) {
+                                _startVoiceResponseTimeout(
+                                  _pendingVoiceMessageId!,
+                                );
+                              }
                               // Create fresh pipelined TTS controller on
                               // first streaming text. Dispose any stale one
                               // from a previous interaction to avoid reusing
@@ -645,7 +679,19 @@ class _ChatPageState extends State<ChatPage>
                               _pipelinedTts!.onTextUpdate(streamingText);
                             }
                           },
-                          messageSuccess: (sessionId, _, __, lastResponse, sourceMessageId) {
+                          messageSuccess: (sessionId, _, __, lastResponse,
+                              sourceMessageId) {
+                            AppLogger.i(
+                              'ChatPage TTS: messageSuccess callback — '
+                              'waitingForVoice=$_waitingForVoiceResponse, '
+                              'pendingId=$_pendingVoiceMessageId, '
+                              'sourceMessageId=$sourceMessageId, '
+                              'idsMatch=${sourceMessageId == _pendingVoiceMessageId}, '
+                              'hasResponse=${lastResponse != null}, '
+                              'responseText=${lastResponse?.responseText.length ?? 0} chars, '
+                              'pipelinedTts=${_pipelinedTts != null}, '
+                              'pipelinedFailed=${_pipelinedTts?.failed}',
+                            );
                             if (_waitingForVoiceResponse) {
                               if (sourceMessageId != null &&
                                   sourceMessageId == _pendingVoiceMessageId &&
@@ -656,7 +702,8 @@ class _ChatPageState extends State<ChatPage>
                                 _pendingVoiceMessageId = null;
                                 if (mounted) setState(() => _isSending = false);
 
-                                if (_pipelinedTts != null && !_pipelinedTts!.failed) {
+                                if (_pipelinedTts != null &&
+                                    !_pipelinedTts!.failed) {
                                   // Complete pipelined TTS with final text, persist audio
                                   _completePipelinedTts(
                                     lastResponse.responseText,
@@ -667,7 +714,8 @@ class _ChatPageState extends State<ChatPage>
                                   // No pipelined TTS or it failed — fall back to batch
                                   final failedController = _pipelinedTts;
                                   _pipelinedTts = null;
-                                  if (mounted) setState(() => _activePcmPlayer = null);
+                                  if (mounted)
+                                    setState(() => _activePcmPlayer = null);
                                   failedController?.dispose();
                                   _synthesizeAndPlayTTS(
                                     lastResponse.responseText,
@@ -676,9 +724,11 @@ class _ChatPageState extends State<ChatPage>
                                   );
                                 }
                               } else {
-                                if (!(_voiceResponseTimeout?.isActive ?? false) &&
+                                if (!(_voiceResponseTimeout?.isActive ??
+                                        false) &&
                                     _pendingVoiceMessageId != null) {
-                                  _startVoiceResponseTimeout(_pendingVoiceMessageId!);
+                                  _startVoiceResponseTimeout(
+                                      _pendingVoiceMessageId!);
                                 }
                               }
                             }
@@ -688,10 +738,11 @@ class _ChatPageState extends State<ChatPage>
                               _voiceResponseTimeout?.cancel();
                               _waitingForVoiceResponse = false;
                               _pendingVoiceMessageId = null;
-                              if (mounted) setState(() {
-                                _isSending = false;
-                                _activePcmPlayer = null;
-                              });
+                              if (mounted)
+                                setState(() {
+                                  _isSending = false;
+                                  _activePcmPlayer = null;
+                                });
                               _pipelinedTts?.dispose();
                               _pipelinedTts = null;
                             }
@@ -704,7 +755,8 @@ class _ChatPageState extends State<ChatPage>
                       },
                       builder: (context, state) {
                         try {
-                          AppLogger.d('ChatPage: Building with state: ${state.runtimeType}');
+                          AppLogger.d(
+                              'ChatPage: Building with state: ${state.runtimeType}');
                           final messages = state.messages ?? [];
 
                           final streamingText = state.maybeWhen(
@@ -713,8 +765,9 @@ class _ChatPageState extends State<ChatPage>
                           );
 
                           final isLoading = state.isLoading;
-                          
-                          AppLogger.d('ChatPage: messages count=${messages.length}, streamingText length=${streamingText?.length}, isLoading=$isLoading');
+
+                          AppLogger.d(
+                              'ChatPage: messages count=${messages.length}, streamingText length=${streamingText?.length}, isLoading=$isLoading');
 
                           return _buildImmersiveContent(
                             context,
@@ -782,8 +835,8 @@ class _ChatPageState extends State<ChatPage>
     int index,
   ) async {
     try {
-      await _conversationLocalDataSource
-          .cacheLastDisplayedMessageIndex(sessionId, index);
+      await _conversationLocalDataSource.cacheLastDisplayedMessageIndex(
+          sessionId, index);
     } catch (e) {
       AppLogger.w('ChatPage: Failed to save last displayed message index: $e');
     }
@@ -797,9 +850,8 @@ class _ChatPageState extends State<ChatPage>
     // Guard: Don't sync until the saved index has been loaded (prevents race condition)
     if (!_lastDisplayedMessageIndexLoaded) return;
 
-    final assistantMessages = messages
-        .where((m) => m.role == MessageRole.assistant)
-        .toList();
+    final assistantMessages =
+        messages.where((m) => m.role == MessageRole.assistant).toList();
     if (assistantMessages.isEmpty) return;
 
     final latestAssistantIndex = assistantMessages.length - 1;
@@ -812,8 +864,8 @@ class _ChatPageState extends State<ChatPage>
     );
 
     final shouldAdvanceToLatest = !isStreaming &&
-                                   _lastDisplayedMessageIndex != null &&
-                                   _lastDisplayedMessageIndex! < latestAssistantIndex;
+        _lastDisplayedMessageIndex != null &&
+        _lastDisplayedMessageIndex! < latestAssistantIndex;
 
     final boundedIndex = shouldAdvanceToLatest
         ? latestAssistantIndex
@@ -997,11 +1049,10 @@ class _ChatPageState extends State<ChatPage>
   }) {
     String messageToDisplay = streamingText ?? '';
     Message? messageToDisplayObj;
-    
+
     if (messageToDisplay.isEmpty) {
-      final assistantMessages = messages
-          .where((m) => m.role == MessageRole.assistant)
-          .toList();
+      final assistantMessages =
+          messages.where((m) => m.role == MessageRole.assistant).toList();
       if (assistantMessages.isNotEmpty) {
         final latestAssistantIndex = assistantMessages.length - 1;
         final selectedIndex = (_lastDisplayedMessageIndex != null &&
@@ -1013,14 +1064,16 @@ class _ChatPageState extends State<ChatPage>
         messageToDisplay = messageToDisplayObj.content;
       }
     }
-    
+
     // Ensure we never pass an empty string to ValueKey
     if (messageToDisplay.isEmpty) {
       messageToDisplay = character.greetingMessage;
     }
 
-    final isTalking = (streamingText != null && streamingText.isNotEmpty) || isLoading;
-    final isThinking = (isLoading || _isSending) && (streamingText == null || streamingText.isEmpty);
+    final isTalking =
+        (streamingText != null && streamingText.isNotEmpty) || isLoading;
+    final isThinking = (isLoading || _isSending) &&
+        (streamingText == null || streamingText.isEmpty);
     final displayKey = isThinking ? 'thinking' : messageToDisplay;
 
     return Column(
@@ -1036,8 +1089,10 @@ class _ChatPageState extends State<ChatPage>
             if (_isRecording)
               AnimatedContainer(
                 duration: const Duration(milliseconds: 100),
-                width: 220 + (120 * ((_currentAmplitude + 60).clamp(0, 60) / 60)),
-                height: 220 + (120 * ((_currentAmplitude + 60).clamp(0, 60) / 60)),
+                width:
+                    220 + (120 * ((_currentAmplitude + 60).clamp(0, 60) / 60)),
+                height:
+                    220 + (120 * ((_currentAmplitude + 60).clamp(0, 60) / 60)),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
@@ -1048,7 +1103,7 @@ class _ChatPageState extends State<ChatPage>
                   ),
                 ),
               ),
-            
+
             // Character Avatar
             ScaleTransition(
               scale: _pulseAnimation,
@@ -1066,11 +1121,13 @@ class _ChatPageState extends State<ChatPage>
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: isTalking 
-                                ? Colors.white.withOpacity(0.5) 
-                                : Colors.white.withOpacity(0.2),
-                              blurRadius: isTalking ? 80 * _pulseAnimation.value : 40,
-                              spreadRadius: isTalking ? 30 * _pulseAnimation.value : 10,
+                              color: isTalking
+                                  ? Colors.white.withOpacity(0.5)
+                                  : Colors.white.withOpacity(0.2),
+                              blurRadius:
+                                  isTalking ? 80 * _pulseAnimation.value : 40,
+                              spreadRadius:
+                                  isTalking ? 30 * _pulseAnimation.value : 10,
                             ),
                           ],
                         ),
@@ -1084,19 +1141,22 @@ class _ChatPageState extends State<ChatPage>
                       color: Colors.white,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: Colors.white.withOpacity(0.9), 
+                        color: Colors.white.withOpacity(0.9),
                         width: 8,
                       ),
                     ),
                     child: ClipOval(
-                      child: (character.avatarUrl != null && character.avatarUrl!.isNotEmpty)
-                        ? Image.network(
-                            character.avatarUrl!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const Icon(Icons.person, size: 100, color: Colors.grey),
-                          )
-                        : const Icon(Icons.person, size: 100, color: Colors.grey),
+                      child: (character.avatarUrl != null &&
+                              character.avatarUrl!.isNotEmpty)
+                          ? Image.network(
+                              character.avatarUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const Icon(Icons.person,
+                                      size: 100, color: Colors.grey),
+                            )
+                          : const Icon(Icons.person,
+                              size: 100, color: Colors.grey),
                     ),
                   ),
                 ],
@@ -1109,136 +1169,151 @@ class _ChatPageState extends State<ChatPage>
         Flexible(
           flex: 3,
           child: TweenAnimationBuilder<double>(
-          key: ValueKey(displayKey),
-          tween: Tween<double>(begin: 0.8, end: 1.0),
-          duration: const Duration(milliseconds: 400),
-          curve: Curves.easeOutBack,
-          builder: (context, value, child) {
-            return Transform.scale(
-              scale: value,
-              child: Opacity(
-                opacity: ((value - 0.8) / 0.2).clamp(0.0, 1.0),
-                child: child,
-              ),
-            );
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // Bubble Tail
-                Positioned(
-                  top: -15,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Transform.rotate(
-                      angle: 0.785, // 45 degrees
-                      child: Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.95),
-                          borderRadius: BorderRadius.circular(4),
+            key: ValueKey(displayKey),
+            tween: Tween<double>(begin: 0.8, end: 1.0),
+            duration: const Duration(milliseconds: 400),
+            curve: Curves.easeOutBack,
+            builder: (context, value, child) {
+              return Transform.scale(
+                scale: value,
+                child: Opacity(
+                  opacity: ((value - 0.8) / 0.2).clamp(0.0, 1.0),
+                  child: child,
+                ),
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // Bubble Tail
+                  Positioned(
+                    top: -15,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: Transform.rotate(
+                        angle: 0.785, // 45 degrees
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.95),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.95),
-                    borderRadius: BorderRadius.circular(BrandTheme.cornerRadiusLarge + 8),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.15),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: SingleChildScrollView(
-                          child: isThinking
-                              ? Text(
-                                  'Thinking...',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 22,
-                                    color: _primaryColor(character),
-                                    fontWeight: FontWeight.w900,
-                                    height: 1.3,
-                                  ),
-                                )
-                              : (messageToDisplayObj != null
-                                  ? ReadAlongText(
-                                      message: messageToDisplayObj,
-                                      positionStream: _activePcmPlayer?.positionStream
-                                          ?? _audioPlayer.positionStream,
-                                      style: TextStyle(
-                                        fontSize: 22,
-                                        color: _primaryColor(character),
-                                        fontWeight: FontWeight.w900,
-                                        height: 1.3,
-                                      ),
-                                      highlightStyle: TextStyle(
-                                        fontSize: 22,
-                                        color: BrandTheme.primaryPurple,
-                                        backgroundColor: BrandTheme.accentYellow.withOpacity(0.3),
-                                        fontWeight: FontWeight.w900,
-                                        height: 1.3,
-                                      ),
-                                    )
-                                  : Text(
-                                      messageToDisplay,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 22,
-                                        color: _primaryColor(character),
-                                        fontWeight: FontWeight.w900,
-                                        height: 1.3,
-                                      ),
-                                    )),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 24, vertical: 24),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.95),
+                      borderRadius: BorderRadius.circular(
+                          BrandTheme.cornerRadiusLarge + 8),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.15),
+                          blurRadius: 20,
+                          offset: const Offset(0, 10),
                         ),
-                      ),
-                      if (isThinking)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 16),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: List.generate(3, (index) => 
-                              AnimatedBuilder(
-                                animation: _pulseController,
-                                builder: (context, child) {
-                                  final delay = index * 0.2;
-                                  final value = (math.sin((_pulseController.value * 2 * math.pi) - (delay * math.pi)) + 1) / 2;
-                                  return Container(
-                                    margin: const EdgeInsets.symmetric(horizontal: 6),
-                                    width: 12,
-                                    height: 12,
-                                    decoration: BoxDecoration(
-                                      color: _primaryColor(character).withOpacity((0.3 + (0.7 * value)).clamp(0.0, 1.0)),
-                                      shape: BoxShape.circle,
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: SingleChildScrollView(
+                            child: isThinking
+                                ? Text(
+                                    'Thinking...',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 22,
+                                      color: _primaryColor(character),
+                                      fontWeight: FontWeight.w900,
+                                      height: 1.3,
                                     ),
-                                  );
-                                },
+                                  )
+                                : (messageToDisplayObj != null
+                                    ? ReadAlongText(
+                                        message: messageToDisplayObj,
+                                        positionStream:
+                                            _activePcmPlayer?.positionStream ??
+                                                _audioPlayer.positionStream,
+                                        style: TextStyle(
+                                          fontSize: 22,
+                                          color: _primaryColor(character),
+                                          fontWeight: FontWeight.w900,
+                                          height: 1.3,
+                                        ),
+                                        highlightStyle: TextStyle(
+                                          fontSize: 22,
+                                          color: BrandTheme.primaryPurple,
+                                          backgroundColor: BrandTheme
+                                              .accentYellow
+                                              .withOpacity(0.3),
+                                          fontWeight: FontWeight.w900,
+                                          height: 1.3,
+                                        ),
+                                      )
+                                    : Text(
+                                        messageToDisplay,
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 22,
+                                          color: _primaryColor(character),
+                                          fontWeight: FontWeight.w900,
+                                          height: 1.3,
+                                        ),
+                                      )),
+                          ),
+                        ),
+                        if (isThinking)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 16),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: List.generate(
+                                3,
+                                (index) => AnimatedBuilder(
+                                  animation: _pulseController,
+                                  builder: (context, child) {
+                                    final delay = index * 0.2;
+                                    final value = (math.sin(
+                                                (_pulseController.value *
+                                                        2 *
+                                                        math.pi) -
+                                                    (delay * math.pi)) +
+                                            1) /
+                                        2;
+                                    return Container(
+                                      margin: const EdgeInsets.symmetric(
+                                          horizontal: 6),
+                                      width: 12,
+                                      height: 12,
+                                      decoration: BoxDecoration(
+                                        color: _primaryColor(character)
+                                            .withOpacity((0.3 + (0.7 * value))
+                                                .clamp(0.0, 1.0)),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    );
+                                  },
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
         ),
         const Spacer(flex: 1),
       ],
@@ -1311,7 +1386,8 @@ class _ChatPageState extends State<ChatPage>
                   scale: value,
                   child: Container(
                     margin: const EdgeInsets.only(bottom: 24),
-                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 10, horizontal: 20),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(25),
@@ -1375,9 +1451,9 @@ class _ChatPageState extends State<ChatPage>
                 child: AnimatedBuilder(
                   animation: _recordingPulseController,
                   builder: (context, child) {
-                    final scale = _isRecording 
-                      ? 1.0 + (0.1 * _recordingPulseController.value) 
-                      : 1.0;
+                    final scale = _isRecording
+                        ? 1.0 + (0.1 * _recordingPulseController.value)
+                        : 1.0;
                     return Transform.scale(
                       scale: scale,
                       child: Container(
@@ -1398,7 +1474,9 @@ class _ChatPageState extends State<ChatPage>
                         child: Icon(
                           _isRecording ? Icons.stop_rounded : Icons.mic_rounded,
                           size: 65,
-                          color: _isRecording ? Colors.white : _primaryColor(widget.character),
+                          color: _isRecording
+                              ? Colors.white
+                              : _primaryColor(widget.character),
                         ),
                       ),
                     );

@@ -190,13 +190,18 @@ class ConversationWebSocketHandler:
                     child_doc.get("interest_graph", {}).get("core_obsessions", [])
                 )
                 skill_ledger = child_doc.get("skill_ledger", {})
+                active_skills = skill_ledger.get("active_skills", [])
+                if len(active_skills) > 3:
+                    logger.warning(f"Child {child_id} has {len(active_skills)} active skills; truncating to 3")
+                    active_skills = active_skills[:3]
+                
                 child_profile = ChildProfile(
                     child_id=child_id,
                     age=age,
                     interests=interests,
                     skill_ledger=skill_ledger,
                     relationships={},
-                    active_skills=skill_ledger.get("active_skills", []),
+                    active_skills=active_skills,
                     energy_history=[],
                 )
         
@@ -211,6 +216,8 @@ class ConversationWebSocketHandler:
         logger.debug(f"Requesting stream from OrchestrationService for session_id={session_id}, character_id={character_id}")
         chunk_count = 0
         first_token_marked = False
+        stream_start_time = datetime.utcnow()
+        first_token_time = None
         async for chunk in self.orchestration_service.stream_conversation(
             session_id=session_id,
             child_id=child_id,
@@ -231,6 +238,12 @@ class ConversationWebSocketHandler:
             # Mark first token timestamp on first delta.
             if chunk_data.get("type") == "content_delta" and not first_token_marked:
                 first_token_marked = True
+                first_token_time = datetime.utcnow()
+                ttft_ms = int((first_token_time - stream_start_time).total_seconds() * 1000)
+                logger.info(
+                    f"⚡ Time to First Token: {ttft_ms}ms | "
+                    f"session={session_id}, message_id={message_id}"
+                )
                 if self.persistence_service is not None:
                     await self.persistence_service.mark_first_token(message_id)
 
@@ -251,10 +264,23 @@ class ConversationWebSocketHandler:
                     if response_text
                     else "empty"
                 )
-                
+
+                # Log performance metrics
+                stream_end_time = datetime.utcnow()
+                total_time_ms = int((stream_end_time - stream_start_time).total_seconds() * 1000)
+                if first_token_time:
+                    generation_time_ms = int((stream_end_time - first_token_time).total_seconds() * 1000)
+                    tokens_per_sec = (response_len / max(generation_time_ms / 1000, 0.001)) if generation_time_ms > 0 else 0
+                else:
+                    generation_time_ms = total_time_ms
+                    tokens_per_sec = 0
+
                 logger.info(
-                    f"Completed response for session_id={session_id}, child_id={child_id}, "
-                    f"message_id={message_id}, len={response_len}, hash={response_hash}"
+                    f"✅ Stream Complete | session={session_id}, child_id={child_id}, "
+                    f"message_id={message_id} | "
+                    f"total_time={total_time_ms}ms, gen_time={generation_time_ms}ms | "
+                    f"response_len={response_len} chars, chunks={chunk_count} | "
+                    f"throughput={tokens_per_sec:.1f} chars/s | hash={response_hash}"
                 )
 
                 if self.persistence_service is not None:

@@ -3,10 +3,11 @@
 from typing import List, Optional
 from datetime import datetime, timezone
 import hashlib
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Request
 from pydantic import BaseModel, Field
 
 from app.services.orchestration import OrchestrationService
+from app.limiter import limiter
 from app.schemas import (
     AgentResponse,
     ChildProfile,
@@ -58,7 +59,9 @@ async def get_orchestration_service() -> OrchestrationService:
 
 
 @router.post("/message", response_model=AgentResponse)
+@limiter.limit("60/minute")
 async def send_message(
+    http_request: Request,
     request: MessageRequest,
     parent: dict = Depends(get_current_parent),
     orchestration_service: OrchestrationService = Depends(get_orchestration_service),

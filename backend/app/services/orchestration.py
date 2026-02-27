@@ -1,6 +1,7 @@
 """Provider-agnostic orchestration service abstractions."""
 from __future__ import annotations
 
+import asyncio
 from typing import AsyncGenerator, Optional, Dict, Any, List, Protocol
 
 from app.config import Settings
@@ -88,24 +89,39 @@ class StandardOrchestrationService:
         
         if child_profile:
             # Heuristics for coordination, preferring persisted turn metadata.
-            energy_level = await self._estimate_last_energy(
-                session_id=session_id,
-                child_profile=child_profile,
-                history=conversation_history,
-            )
-            turns_since = await self._count_turns_since_injection(
-                session_id=session_id,
-                history=conversation_history,
+            # Parallelize independent DB queries for better performance
+            energy_level, turns_since = await asyncio.gather(
+                self._estimate_last_energy(
+                    session_id=session_id,
+                    child_profile=child_profile,
+                    history=conversation_history,
+                ),
+                self._count_turns_since_injection(
+                    session_id=session_id,
+                    history=conversation_history,
+                ),
             )
             
             # Decide on module routing
-            should_route_module = energy_level < 5 or self._is_conversation_thin(conversation_history)
+            is_thin = self._is_conversation_thin(conversation_history)
+            should_route_module = energy_level < 5 or is_thin
+            logger.info(
+                f"Orchestration: energy={energy_level}, is_thin={is_thin}, "
+                f"should_route={should_route_module}, history_len={len(conversation_history)}"
+            )
             if should_route_module:
-                routing_context = await self._module_router.route_to_module(
-                    child_profile=child_profile,
-                    energy_level=energy_level,
-                    conversation_history=conversation_history
-                )
+                try:
+                    routing_context = await asyncio.wait_for(
+                        self._module_router.route_to_module(
+                            child_profile=child_profile,
+                            energy_level=energy_level,
+                            conversation_history=conversation_history
+                        ),
+                        timeout=20.0,
+                    )
+                except asyncio.TimeoutError:
+                    logger.error("Orchestration: module_router timed out after 20s, skipping")
+                    routing_context = None
                 
                 # Persist module routing decision to session state
                 if routing_context and routing_context.get("selected_module") and self._persistence:
@@ -125,6 +141,9 @@ class StandardOrchestrationService:
                             {"session_id": session_id},
                             {"$set": {"module_context": selected_module}}
                         )
+                        # Invalidate session cache
+                        if hasattr(self._persistence, '_session_cache'):
+                            self._persistence._session_cache.pop(session_id, None)
             
             # Decide on skill injection (only if not routing)
             if not routing_context and turns_since >= 3:

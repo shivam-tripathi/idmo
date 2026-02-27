@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 import hashlib
 import re
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
@@ -45,6 +45,10 @@ class RetentionPolicy:
 class PersistenceService:
     def __init__(self, db: AsyncIOMotorDatabase):
         self.db = db
+        # In-memory cache for frequently accessed data
+        self._child_cache: Dict[str, Tuple[datetime, Dict[str, Any]]] = {}
+        self._session_cache: Dict[str, Tuple[datetime, Dict[str, Any]]] = {}
+        self._cache_ttl = timedelta(minutes=5)
 
     async def ensure_child(self, child_id: str) -> Dict[str, Any]:
         child_id = str(child_id)
@@ -84,12 +88,26 @@ class PersistenceService:
         return child
 
     async def get_child(self, child_id: str) -> Optional[Dict[str, Any]]:
-        return await self.db.children.find_one({"child_id": str(child_id)})
+        child_id = str(child_id)
+
+        # Check cache first
+        if child_id in self._child_cache:
+            cached_time, cached_data = self._child_cache[child_id]
+            if datetime.utcnow() - cached_time < self._cache_ttl:
+                return cached_data
+
+        # Cache miss - fetch from DB
+        doc = await self.db.children.find_one({"child_id": child_id})
+        if doc:
+            self._child_cache[child_id] = (datetime.utcnow(), doc)
+        return doc
 
     async def update_child(self, child_id: str, update: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         child_id = str(child_id)
         update["updated_at"] = datetime.utcnow()
         await self.db.children.update_one({"child_id": child_id}, {"$set": update})
+        # Invalidate cache on update
+        self._child_cache.pop(child_id, None)
         return await self.get_child(child_id)
 
     async def update_memory_policy(
@@ -130,7 +148,19 @@ class PersistenceService:
         return session
 
     async def get_session(self, session_id: str) -> Optional[Dict[str, Any]]:
-        return await self.db.sessions.find_one({"session_id": str(session_id)})
+        session_id = str(session_id)
+
+        # Check cache first
+        if session_id in self._session_cache:
+            cached_time, cached_data = self._session_cache[session_id]
+            if datetime.utcnow() - cached_time < self._cache_ttl:
+                return cached_data
+
+        # Cache miss - fetch from DB
+        doc = await self.db.sessions.find_one({"session_id": session_id})
+        if doc:
+            self._session_cache[session_id] = (datetime.utcnow(), doc)
+        return doc
 
     async def list_sessions_for_child(self, child_id: str, limit: int = 20) -> list[Dict[str, Any]]:
         cursor = (
@@ -180,6 +210,8 @@ class PersistenceService:
             {"session_id": session_id},
             {"$set": {"last_message_at": now}},
         )
+        # Invalidate session cache
+        self._session_cache.pop(session_id, None)
         return doc
 
     async def mark_first_token(self, message_id: str) -> None:
@@ -267,8 +299,12 @@ class PersistenceService:
             recent_attempts = recent_attempts[-5:]
 
         active_skills = ledger.get("active_skills", [])
-        if skill_id and skill_id not in active_skills and len(active_skills) < 3:
+        if skill_id and skill_id not in active_skills:
             active_skills.append(skill_id)
+        
+        # Enforce max 3 active skills by taking the most recent ones if needed
+        if len(active_skills) > 3:
+            active_skills = active_skills[-3:]
 
         await self.update_child(child_id, {
             "skill_ledger": {
@@ -288,10 +324,13 @@ class PersistenceService:
         return await cursor.to_list(length=limit)
 
     async def update_session_summary(self, session_id: str, summary: str) -> None:
+        session_id = str(session_id)
         await self.db.sessions.update_one(
-            {"session_id": str(session_id)},
+            {"session_id": session_id},
             {"$set": {"summary": summary, "updated_at": datetime.utcnow()}},
         )
+        # Invalidate session cache
+        self._session_cache.pop(session_id, None)
 
     def build_simple_summary(self, turns: list[Dict[str, Any]], limit_chars: int = 1000) -> str:
         parts: list[str] = []

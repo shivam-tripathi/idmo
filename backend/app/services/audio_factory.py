@@ -76,11 +76,17 @@ class ElevenLabsTextToSpeechAdapter:
         return self.service.synthesize(text, voice=voice)
 
 
+@lru_cache(maxsize=1)
+def _get_gemini_audio_service() -> GeminiAudioService:
+    """Cache GeminiAudioService instance to avoid recreating client on every call."""
+    return GeminiAudioService(get_settings())
+
+
 @lru_cache(maxsize=3)
 def _build_stt_service(provider: str) -> SpeechToTextService:
     settings = get_settings()
     if provider == "gemini":
-        return GeminiSpeechToTextAdapter(GeminiAudioService(settings))
+        return GeminiSpeechToTextAdapter(_get_gemini_audio_service())
     if provider == "openai":
         return OpenAISpeechToTextAdapter(OpenAISpeechToTextService(settings))
     if provider == "elevenlabs":
@@ -92,7 +98,7 @@ def _build_stt_service(provider: str) -> SpeechToTextService:
 def _build_tts_service(provider: str) -> TextToSpeechService:
     settings = get_settings()
     if provider == "gemini":
-        return GeminiTextToSpeechAdapter(GeminiAudioService(settings))
+        return GeminiTextToSpeechAdapter(_get_gemini_audio_service())
     if provider == "kokoro":
         return KokoroTTSService(settings)
     if provider == "openai":

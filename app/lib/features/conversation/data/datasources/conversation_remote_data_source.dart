@@ -11,7 +11,8 @@ import '../models/voice_turn_response_model.dart';
 
 abstract class ConversationRemoteDataSource {
   /// Create a new conversation session
-  Future<String> createSession(String childId, String? characterId, String? trackId);
+  Future<String> createSession(
+      String childId, String? characterId, String? trackId);
 
   /// Send message via REST API (non-streaming)
   Future<AgentResponseModel> sendMessageRest({
@@ -173,6 +174,7 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
       }
 
       // NOW send message - subscription is active
+      final sendTime = DateTime.now();
       AppLogger.i('[DataSource] Sending message, subscription ready');
       try {
         webSocketClient.sendMessage(message, messageId: messageId);
@@ -188,6 +190,10 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
         webSocketClient.sendMessage(message, messageId: messageId);
       }
 
+      var lastDisplayText = '';
+      DateTime? firstChunkTime;
+      var chunkCount = 0;
+
       // Listen to our buffered stream
       await for (final data in controller.stream) {
         final type = data['type'] as String?;
@@ -196,10 +202,17 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
           continue;
         }
 
+        if (firstChunkTime == null) {
+          firstChunkTime = DateTime.now();
+          final ttfcMs = firstChunkTime.difference(sendTime).inMilliseconds;
+          AppLogger.i('⚡ Time to First Chunk (Flutter): ${ttfcMs}ms');
+        }
+        chunkCount++;
+
         if (type == 'content_delta') {
-          AppLogger.d('[DataSource] Received content_delta chunk');
+          AppLogger.d('[DataSource] Received content_delta chunk #$chunkCount');
         } else {
-          AppLogger.d('[DataSource] Received chunk type: $type');
+          AppLogger.d('[DataSource] Received chunk type: $type (#$chunkCount)');
         }
 
         if (type == 'content_delta') {
@@ -209,6 +222,7 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
           final displayText = _extractResponseText(accumulated);
 
           if (displayText.isNotEmpty) {
+            lastDisplayText = displayText;
             yield AgentResponseModel(
               responseText: displayText,
               energyLevel: 5,
@@ -221,9 +235,15 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
           }
         } else if (type == 'complete') {
           // Complete response
-          AppLogger.i('[DataSource] Got complete response');
+          final completeTime = DateTime.now();
+          final totalMs = completeTime.difference(sendTime).inMilliseconds;
           final responseData = data['response'] as Map<String, dynamic>;
           final model = AgentResponseModel.fromJson(responseData);
+          AppLogger.i(
+            '✅ Stream Complete (Flutter) | '
+            'total=${totalMs}ms, chunks=$chunkCount, '
+            'text_len=${model.responseText.length} chars'
+          );
           // Mark complete responses as high confidence so the bloc finalizes immediately.
           final finalModel = model.confidence >= 0.9
               ? model
@@ -240,6 +260,35 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
                 );
           yield finalModel;
           break; // Done with this message
+        } else if (type == 'parse_error') {
+          final errorMessage =
+              data['message'] as String? ?? 'Failed to parse structured output';
+          final rawResponse = data['raw_response'] as String? ?? '';
+          final parsedText =
+              rawResponse.isNotEmpty ? _extractResponseText(rawResponse) : '';
+          final fallbackText =
+              parsedText.isNotEmpty ? parsedText : lastDisplayText;
+
+          if (fallbackText.isNotEmpty) {
+            AppLogger.w(
+              '[DataSource] parse_error for message_id=$messageId, '
+              'using fallback response_text (${fallbackText.length} chars)',
+            );
+            yield AgentResponseModel(
+              responseText: fallbackText,
+              energyLevel: 5,
+              shouldAssess: false,
+              safetyFlags: SafetyFlagsModel.empty(),
+              mode: 'free_conversation',
+              confidence: 1.0,
+              activeSkills: const [],
+            );
+            break;
+          }
+
+          AppLogger.e('[DataSource] Got parse_error: $errorMessage');
+          await subscription.cancel();
+          throw ServerException('WebSocket parse_error: $errorMessage');
         } else if (type == 'error') {
           final errorMessage = data['message'] as String? ?? 'Unknown error';
           AppLogger.e('[DataSource] Got error: $errorMessage');
@@ -384,8 +433,7 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
           filePath: filePath,
         );
       } else {
-        throw ServerException(
-            'Either filePath or transcript must be provided');
+        throw ServerException('Either filePath or transcript must be provided');
       }
 
       if (response.statusCode == 200) {

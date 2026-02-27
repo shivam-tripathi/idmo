@@ -75,17 +75,19 @@ class ModuleRouterService:
 
             content = await self.claude_service.get_completion(
                 model=self.settings.model_name,
-                max_tokens=1024,
+                max_tokens=2048,
                 temperature=0.3,  # Some creativity but mostly deterministic
                 system_prompt=self._router_prompt,
                 messages=messages,
             )
 
+            logger.info(f"Module router raw LLM response ({len(content)} chars): {content!r}")
+
             # Parse result
             result_data = self._extract_json(content)
 
             if not result_data:
-                logger.error(f"Failed to extract JSON from router response: {content}")
+                logger.error(f"Failed to extract JSON from router response: {content!r}")
                 return None
 
             selected_module = result_data.get("selected_module")
@@ -146,12 +148,41 @@ class ModuleRouterService:
         ]
 
     def _extract_json(self, text: str) -> Optional[Dict[str, Any]]:
-        """Extract JSON from model response text."""
-        start = text.find("{")
-        end = text.rfind("}") + 1
-        if start >= 0 and end > start:
+        """Extract JSON from model response text, stripping markdown fences.
+
+        Handles truncated responses by trying progressively smaller substrings
+        ending at each ``}`` from right to left.
+        """
+        cleaned = text.strip()
+
+        # Strip markdown code fences (```json ... ``` or ``` ... ```)
+        if cleaned.startswith("```"):
+            first_newline = cleaned.find("\n")
+            if first_newline > 0:
+                cleaned = cleaned[first_newline + 1:]
+            if cleaned.endswith("```"):
+                cleaned = cleaned[:-3]
+            cleaned = cleaned.strip()
+
+        start = cleaned.find("{")
+        if start < 0:
+            logger.error(f"_extract_json: no opening brace found | cleaned: {cleaned!r}")
+            return None
+
+        # Try each closing brace from right to left (handles truncated responses)
+        search_from = len(cleaned)
+        while True:
+            end = cleaned.rfind("}", start, search_from)
+            if end < 0:
+                break
+            json_candidate = cleaned[start:end + 1]
             try:
-                return json.loads(text[start:end])
+                return json.loads(json_candidate)
             except json.JSONDecodeError:
-                pass
+                search_from = end  # try the next `}` to the left
+
+        logger.error(
+            f"_extract_json: all parse attempts failed | "
+            f"text ({len(cleaned)} chars): {cleaned!r}"
+        )
         return None

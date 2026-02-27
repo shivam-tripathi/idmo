@@ -570,7 +570,8 @@ class StreamingTTSService {
   /// Clean up resources
   void dispose() {
     AppLogger.i('StreamingTTS: Disposing service');
-    cancel();
+    // Silent cancellation during disposal - don't throw errors
+    _silentCancel();
     _audioController.close();
     _connectionStateController.close();
   }
@@ -579,6 +580,20 @@ class StreamingTTSService {
     if (_completionCompleter != null && !_completionCompleter!.isCompleted) {
       _completionCompleter!
           .completeError(StateError('Streaming TTS synthesis cancelled'));
+    }
+    _disconnect();
+  }
+
+  /// Cancel without throwing errors - used during disposal
+  void _silentCancel() {
+    if (_completionCompleter != null && !_completionCompleter!.isCompleted) {
+      // Don't complete with error during disposal - just cancel silently
+      _completionCompleter!.complete(TTSAudioEvent(
+        audioBytes: Uint8List(0),
+        alignment: null,
+        sampleRate: _sampleRate,
+        audioFormat: _audioFormatName(),
+      ));
     }
     _disconnect();
   }

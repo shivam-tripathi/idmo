@@ -141,8 +141,11 @@ async def voice_turn(
 
     message_id = str(uuid.uuid4())
     character_id = session_doc.get("character_id") if session_doc else None
-    await persistence.ensure_child(child_id)
-    await persistence.ensure_session(session_id, child_id, character_id)
+    # Parallelize independent DB operations for better performance
+    await asyncio.gather(
+        persistence.ensure_child(child_id),
+        persistence.ensure_session(session_id, child_id, character_id),
+    )
 
     # Get transcript (either from audio or directly provided)
     final_transcript: str = ""

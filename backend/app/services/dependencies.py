@@ -72,6 +72,7 @@ def get_assessment_service() -> AssessmentService:
     return AssessmentService(settings, get_claude_service(), persistence)
 
 
+@lru_cache(maxsize=1)
 def get_persistence_service() -> PersistenceService:
     db = get_db()
     if db is None:

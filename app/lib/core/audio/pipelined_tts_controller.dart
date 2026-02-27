@@ -85,8 +85,8 @@ class PipelinedTtsController {
         await _sessionReadyCompleter!.future.timeout(
           const Duration(seconds: 10),
         );
-      } catch (_) {
-        AppLogger.w('PipelinedTts: Session never became ready, giving up');
+      } catch (e) {
+        AppLogger.w('PipelinedTts: Session never became ready: $e');
         return null;
       }
     }
@@ -122,20 +122,27 @@ class PipelinedTtsController {
       AppLogger.i('PipelinedTts: Waiting for PCM drain...');
       try {
         await _pcmPlayer!.done.timeout(const Duration(seconds: 30));
+        AppLogger.i('PipelinedTts: PCM playback completed');
       } catch (e) {
-        AppLogger.w('PipelinedTts: PCM drain wait failed: $e');
+        // This is expected if the page is disposed while playback is ongoing
+        AppLogger.w('PipelinedTts: PCM drain interrupted (likely disposed): $e');
+        // Continue anyway to persist whatever audio was collected
       }
     }
 
     // Build result with collected audio
     final rawBytes = _audioBytes.takeBytes();
-    if (rawBytes.isEmpty) return null;
+    if (rawBytes.isEmpty) {
+      AppLogger.w('PipelinedTts: No audio bytes collected');
+      return null;
+    }
 
     // Wrap raw PCM in WAV header for persistence
     final wavBytes = _outputFormat.startsWith('pcm_')
         ? _wrapPcmAsWav(Uint8List.fromList(rawBytes), _sampleRate)
         : Uint8List.fromList(rawBytes);
 
+    AppLogger.i('PipelinedTts: Completed with ${wavBytes.length} bytes');
     return PipelinedTtsResult(
       audioBytes: wavBytes,
       audioFormat: _outputFormat.startsWith('pcm_') ? 'wav' : 'mp3',
@@ -146,7 +153,7 @@ class PipelinedTtsController {
   /// Dispose all resources. Safe to call multiple times.
   Future<void> dispose() async {
     _finished = true;
-    _ttsService?.cancel();
+    // Don't call cancel() - dispose() handles cleanup without throwing errors
     _ttsService?.dispose();
     _ttsService = null;
     await _pcmPlayer?.dispose();
@@ -154,7 +161,7 @@ class PipelinedTtsController {
     // Complete the session completer if still pending to unblock any waiters
     if (_sessionReadyCompleter != null &&
         !_sessionReadyCompleter!.isCompleted) {
-      _sessionReadyCompleter!.completeError(StateError('disposed'));
+      _sessionReadyCompleter!.complete();
     }
   }
 

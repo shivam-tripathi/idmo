@@ -75,6 +75,7 @@ class GoogleADKService(BaseLLMService):
                 temperature=self.settings.temperature,
                 max_output_tokens=self.settings.max_tokens,
                 response_mime_type="application/json",
+                automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
             )
 
             # Use modern SDK streaming
@@ -93,25 +94,39 @@ class GoogleADKService(BaseLLMService):
                     })
 
             # 4. Parse and Validate
+            logger.info(
+                f"Google stream complete, accumulated_text length: {len(accumulated_text)} chars"
+            )
             try:
-                data = json.loads(accumulated_text)
+                data = json.loads(accumulated_text, strict=False)
                 agent_response = AgentResponse(**data)
-                
+
                 post_safety = await self.safety_service.post_message_check(
                     agent_response.response_text,
                     child_profile
                 )
-                
+
                 if post_safety.get("requires_parent_notification"):
                     agent_response.safety_flags.requires_parent_notification = True
-                
+
                 yield json.dumps({
                     "type": "complete",
                     "response": agent_response.model_dump(mode="json")
                 })
-                
+
+            except json.JSONDecodeError as e:
+                logger.error(
+                    f"Failed to parse Google response (JSONDecodeError): {e} at position {e.pos}"
+                )
+                yield json.dumps({
+                    "type": "parse_error",
+                    "message": "Failed to parse structured output",
+                    "raw_response": accumulated_text
+                })
             except Exception as e:
-                logger.error(f"Failed to parse Google response: {e}")
+                logger.error(
+                    f"Failed to validate Google response: {type(e).__name__}: {e}"
+                )
                 yield json.dumps({
                     "type": "parse_error",
                     "message": "Failed to parse structured output",
@@ -151,24 +166,44 @@ class GoogleADKService(BaseLLMService):
         model: Optional[str] = None,
     ) -> str:
         """Get a non-streaming raw text completion from Google Gemini."""
+        resolved_model = model or self.model_name
         contents = []
         for msg in messages:
             role = "user" if msg["role"] == "user" else "model"
             contents.append(types.Content(role=role, parts=[types.Part(text=msg["content"])]))
-        
+
         config = types.GenerateContentConfig(
             system_instruction=system_prompt,
             temperature=temperature or self.settings.temperature,
             max_output_tokens=max_tokens or self.settings.max_tokens,
             response_mime_type="application/json",
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
 
-        response = await self.client.aio.models.generate_content(
-            model=model or self.model_name,
-            contents=contents,
-            config=config,
+        logger.info(
+            f"get_completion: model={resolved_model}, "
+            f"messages={len(messages)}, max_tokens={max_tokens}, "
+            f"system_prompt_len={len(system_prompt) if system_prompt else 0}"
         )
-        return response.text or ""
+
+        try:
+            response = await asyncio.wait_for(
+                self.client.aio.models.generate_content(
+                    model=resolved_model,
+                    contents=contents,
+                    config=config,
+                ),
+                timeout=30.0,
+            )
+            result = response.text or ""
+            logger.info(f"get_completion: response received ({len(result)} chars)")
+            return result
+        except asyncio.TimeoutError:
+            logger.error(f"get_completion: timed out after 30s (model={resolved_model})")
+            raise
+        except Exception as e:
+            logger.error(f"get_completion: failed: {type(e).__name__}: {e}")
+            raise
 
     async def build_system_prompt(
         self, 
@@ -227,4 +262,4 @@ class GoogleADKService(BaseLLMService):
             contents=[json.dumps(assessment_input)],
             config=config
         )
-        return json.loads(response.text)
+        return json.loads(response.text, strict=False)

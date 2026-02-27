@@ -148,8 +148,9 @@ class PcmStreamPlayer {
     FlutterPcmSound.setFeedCallback(null);
     await FlutterPcmSound.release();
     await _positionController.close();
+    // Complete the done future silently during disposal - don't throw errors
     if (_doneCompleter != null && !_doneCompleter!.isCompleted) {
-      _doneCompleter!.completeError(StateError('PcmStreamPlayer disposed'));
+      _doneCompleter!.complete();
     }
   }
 
