@@ -235,10 +235,76 @@ class GoogleADKService(BaseLLMService):
                 })
 
         except Exception as e:
+            error_text = str(e)
+
+            # SDK edge case: streamed structured output may crash when an
+            # intermediate chunk has text=None and SDK tries json.loads(None).
+            # Recover by retrying once with non-streaming generation.
+            is_stream_none_parse_bug = (
+                isinstance(e, TypeError)
+                and "the JSON object must be str, bytes or bytearray, not NoneType" in error_text
+            )
+
+            if is_stream_none_parse_bug:
+                logger.warning(
+                    "Google stream hit SDK NoneType parse bug; "
+                    "retrying with non-streaming generate_content"
+                )
+                try:
+                    fallback_response = await asyncio.wait_for(
+                        self.client.aio.models.generate_content(
+                            model=self.model_name,
+                            contents=contents,
+                            config=config,
+                        ),
+                        timeout=20.0,
+                    )
+
+                    fallback_text = fallback_response.text or ""
+                    if not fallback_text.strip():
+                        raise RuntimeError("Fallback generate_content returned empty text")
+
+                    data = json.loads(fallback_text, strict=False)
+                    agent_response = AgentResponse(**data)
+
+                    post_safety = await self.safety_service.post_message_check(
+                        agent_response.response_text,
+                        child_profile
+                    )
+
+                    if post_safety.get("requires_parent_notification"):
+                        agent_response.safety_flags.requires_parent_notification = True
+
+                    logger.info(
+                        "Google stream fallback succeeded via non-streaming response "
+                        "(%s chars)",
+                        len(fallback_text),
+                    )
+
+                    yield json.dumps({
+                        "type": "complete",
+                        "response": agent_response.model_dump(mode="json")
+                    })
+                    return
+                except Exception as fallback_error:
+                    logger.exception(
+                        "Google stream fallback generation failed: %s",
+                        fallback_error,
+                    )
+
             logger.exception(f"Error in Google stream: {e}")
+
+            # Friendlier message for quota exhaustion to keep UI actionable.
+            if "RESOURCE_EXHAUSTED" in error_text or "429" in error_text:
+                message = (
+                    "Model quota temporarily exceeded. Please wait ~30 seconds and try again."
+                )
+            else:
+                message = f"Google API error: {error_text}"
+
             yield json.dumps({
                 "type": "error",
-                "message": f"Google API error: {str(e)}"
+                "message": message
             })
 
     async def get_conversation_response(
