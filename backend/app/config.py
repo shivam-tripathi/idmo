@@ -31,10 +31,13 @@ class Settings(BaseSettings):
     )
 
     # Google API Configuration (for Gemini models via ADK)
+    google_api_provider: str = "ai_studio"  # ai_studio | vertex_ai
     google_api_key: Optional[str] = Field(
         default=None,
         validation_alias=AliasChoices("google_api_key", "gemini_api_key"),
     )
+    google_vertex_project: Optional[str] = None
+    google_vertex_location: str = "us-central1"
     google_model: str = Field(
         default="gemini-2.5-flash",
         validation_alias=AliasChoices("google_model", "gemini_model")
@@ -104,6 +107,8 @@ class Settings(BaseSettings):
     kokoro_sample_rate: int = 24000
     stt_provider: str = "elevenlabs"
     tts_provider: str = "elevenlabs"
+    voice_processing_mode: str = "transcript_first"  # transcript_first | llm_audio_passthrough
+    voice_background_transcription: bool = True
 
     # JWT / Auth
     jwt_secret: str
@@ -127,6 +132,8 @@ class Settings(BaseSettings):
     def client_api_key(self) -> str:
         """Get API key for the active orchestration client"""
         if self.orchestration_backend == "google_adk":
+            if self.google_api_provider == "vertex_ai":
+                return ""
             return self.google_api_key or ""
         return self.anthropic_api_key or ""
 
@@ -144,6 +151,11 @@ class Settings(BaseSettings):
             return self.google_assessment_model or self.google_model
         return self.anthropic_assessment_model or self.anthropic_model
 
+    @property
+    def orchestration_supports_audio_input(self) -> bool:
+        """Whether active orchestration backend can accept raw audio input."""
+        return self.orchestration_backend == "google_adk"
+
     @model_validator(mode='after')
     def validate_jwt_secret(self) -> 'Settings':
         if not self.jwt_secret or self.jwt_secret == "change-me-in-production":
@@ -152,8 +164,17 @@ class Settings(BaseSettings):
         # Validate Orchestration Backend Keys
         if self.orchestration_backend == "anthropic" and not self.anthropic_api_key:
             raise ValueError("ANTHROPIC_API_KEY must be set for anthropic backend")
-        if self.orchestration_backend == "google_adk" and not self.google_api_key:
-            raise ValueError("GOOGLE_API_KEY must be set for google_adk backend")
+        if self.google_api_provider not in {"ai_studio", "vertex_ai"}:
+            raise ValueError("GOOGLE_API_PROVIDER must be 'ai_studio' or 'vertex_ai'")
+        if self.orchestration_backend == "google_adk":
+            if self.google_api_provider == "vertex_ai":
+                if not self.google_vertex_project:
+                    raise ValueError(
+                        "GOOGLE_VERTEX_PROJECT must be set when ORCHESTRATION_BACKEND=google_adk "
+                        "and GOOGLE_API_PROVIDER=vertex_ai"
+                    )
+            elif not self.google_api_key:
+                raise ValueError("GOOGLE_API_KEY must be set for google_adk backend")
 
         if not self.mongo_enabled:
             raise ValueError("MONGO must be enabled (mongo_enabled=true)")
@@ -171,16 +192,30 @@ class Settings(BaseSettings):
                 "ELEVENLABS_API_KEY must be set when TTS_PROVIDER=elevenlabs. "
                 "Either provide the API key or change TTS_PROVIDER to 'gemini', 'kokoro', or 'openai'."
             )
-        if self.stt_provider == "gemini" and not self.gemini_api_key:
-            raise ValueError(
-                "GEMINI_API_KEY must be set when STT_PROVIDER=gemini. "
-                "Either provide the API key or change STT_PROVIDER to 'elevenlabs' or 'openai'."
-            )
-        if self.tts_provider == "gemini" and not self.gemini_api_key:
-            raise ValueError(
-                "GEMINI_API_KEY must be set when TTS_PROVIDER=gemini. "
-                "Either provide the API key or change TTS_PROVIDER to 'elevenlabs', 'kokoro', or 'openai'."
-            )
+        if self.stt_provider == "gemini":
+            if self.google_api_provider == "vertex_ai":
+                if not self.google_vertex_project:
+                    raise ValueError(
+                        "GOOGLE_VERTEX_PROJECT must be set when STT_PROVIDER=gemini "
+                        "and GOOGLE_API_PROVIDER=vertex_ai."
+                    )
+            elif not self.gemini_api_key:
+                raise ValueError(
+                    "GEMINI_API_KEY must be set when STT_PROVIDER=gemini. "
+                    "Either provide the API key or change STT_PROVIDER to 'elevenlabs' or 'openai'."
+                )
+        if self.tts_provider == "gemini":
+            if self.google_api_provider == "vertex_ai":
+                if not self.google_vertex_project:
+                    raise ValueError(
+                        "GOOGLE_VERTEX_PROJECT must be set when TTS_PROVIDER=gemini "
+                        "and GOOGLE_API_PROVIDER=vertex_ai."
+                    )
+            elif not self.gemini_api_key:
+                raise ValueError(
+                    "GEMINI_API_KEY must be set when TTS_PROVIDER=gemini. "
+                    "Either provide the API key or change TTS_PROVIDER to 'elevenlabs', 'kokoro', or 'openai'."
+                )
         if self.stt_provider == "openai" and not self.openai_api_key:
             raise ValueError(
                 "OPENAI_API_KEY must be set when STT_PROVIDER=openai. "
@@ -201,6 +236,11 @@ class Settings(BaseSettings):
                 "ELEVENLABS_STREAMING_TTS_OUTPUT_FORMAT must be one of "
                 f"{sorted(SUPPORTED_ELEVENLABS_STREAMING_TTS_OUTPUT_FORMATS)}, "
                 f"got '{self.elevenlabs_streaming_tts_output_format}'."
+            )
+
+        if self.voice_processing_mode not in {"transcript_first", "llm_audio_passthrough"}:
+            raise ValueError(
+                "VOICE_PROCESSING_MODE must be 'transcript_first' or 'llm_audio_passthrough'"
             )
 
         return self
