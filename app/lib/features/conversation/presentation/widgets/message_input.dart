@@ -685,49 +685,88 @@ class _MessageInputState extends State<MessageInput> {
 
       AppLogger.i('MessageInput: Saved audio to storage: $storagePath');
 
-      // Step 1: Transcribe audio to text using STT endpoint
-      AppLogger.i('MessageInput: Transcribing audio via batch STT');
       final repository = sl<ConversationRepository>();
-      final transcriptResult = await repository.transcribeAudio(
-        childId: childId,
-        filePath: recordingPath,
-      );
+      final useAudioPassthrough = _voiceConfig?.shouldUseAudioPassthrough ?? false;
 
-      final transcript = transcriptResult.fold(
-        (failure) {
-          throw Exception(failure.message);
-        },
-        (text) => text,
-      );
+      if (useAudioPassthrough) {
+        AppLogger.i('MessageInput: Sending voice via backend audio passthrough');
+        _voiceResponseTimeout?.cancel();
+        _waitingForVoiceResponse = false;
+        _pendingVoiceMessageId = null;
+        final voiceResult = await repository.sendVoiceTurn(
+          sessionId: sessionId,
+          childId: childId,
+          filePath: recordingPath,
+        );
 
-      AppLogger.i('MessageInput: Transcription successful: $transcript');
+        final voiceResponse = voiceResult.fold(
+          (failure) => throw Exception(failure.message),
+          (response) => response,
+        );
 
-      // Step 2: Send transcript via WebSocket with message ID for correlation
-      final wsMessageId = const Uuid().v4();
-      _pendingVoiceMessageId = wsMessageId;
-      _waitingForVoiceResponse = true;
-
-      // Start timeout to clear state if response never arrives (30 seconds)
-      _voiceResponseTimeout?.cancel();
-      _voiceResponseTimeout = Timer(const Duration(seconds: 30), () {
-        if (_waitingForVoiceResponse && _pendingVoiceMessageId == wsMessageId) {
-          AppLogger.w('MessageInput: Voice response timeout after 30s, clearing state');
-          if (mounted) {
-            setState(() {
-              _waitingForVoiceResponse = false;
-              _pendingVoiceMessageId = null;
-            });
-          }
+        if (mounted) {
+          context.read<ConversationBloc>().add(
+                ConversationEvent.voiceResponseReceived(
+                  transcript: voiceResponse.transcript,
+                  responseText: voiceResponse.responseText,
+                  mode: voiceResponse.mode,
+                  energyLevel: voiceResponse.energyLevel,
+                  shouldAssess: voiceResponse.shouldAssess,
+                  activeSkills: voiceResponse.activeSkills,
+                  skillAttempted: voiceResponse.skillAttempted,
+                  safetyFlags: voiceResponse.safetyFlags,
+                  alignment: voiceResponse.alignment,
+                ),
+              );
         }
-      });
 
-      if (mounted) {
-        context.read<ConversationBloc>().add(
-              ConversationEvent.sendMessage(
-                message: transcript,
-                messageId: wsMessageId,
-              ),
-            );
+        if (voiceResponse.responseText.isNotEmpty) {
+          _synthesizeAndPlayTTS(voiceResponse.responseText, sessionId);
+        }
+      } else {
+        // Transcript-first path: transcribe then stream text response
+        AppLogger.i('MessageInput: Transcribing audio via batch STT');
+        final transcriptResult = await repository.transcribeAudio(
+          childId: childId,
+          filePath: recordingPath,
+        );
+
+        final transcript = transcriptResult.fold(
+          (failure) {
+            throw Exception(failure.message);
+          },
+          (text) => text,
+        );
+
+        AppLogger.i('MessageInput: Transcription successful: $transcript');
+
+        // Step 2: Send transcript via WebSocket with message ID for correlation
+        final wsMessageId = const Uuid().v4();
+        _pendingVoiceMessageId = wsMessageId;
+        _waitingForVoiceResponse = true;
+
+        // Start timeout to clear state if response never arrives (30 seconds)
+        _voiceResponseTimeout?.cancel();
+        _voiceResponseTimeout = Timer(const Duration(seconds: 30), () {
+          if (_waitingForVoiceResponse && _pendingVoiceMessageId == wsMessageId) {
+            AppLogger.w('MessageInput: Voice response timeout after 30s, clearing state');
+            if (mounted) {
+              setState(() {
+                _waitingForVoiceResponse = false;
+                _pendingVoiceMessageId = null;
+              });
+            }
+          }
+        });
+
+        if (mounted) {
+          context.read<ConversationBloc>().add(
+                ConversationEvent.sendMessage(
+                  message: transcript,
+                  messageId: wsMessageId,
+                ),
+              );
+        }
       }
 
       // Delete temp recording file after successful transcription

@@ -510,6 +510,11 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     if (existing.role != MessageRole.assistant) return;
 
     final oldMetadata = existing.metadata;
+    final existingAlignment = oldMetadata?.alignment;
+    if (existingAlignment == event.alignment) {
+      // Avoid re-emitting identical state for duplicate alignment payloads.
+      return;
+    }
     final metadata = MessageMetadata(
       skillAttemptId: oldMetadata?.skillAttemptId,
       energyLevel: oldMetadata?.energyLevel,

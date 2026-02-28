@@ -7,24 +7,22 @@ import 'api_constants.dart';
 import 'session_manager.dart';
 
 /// Interceptor to add JWT token to requests and handle token refresh.
-/// 
-/// Uses a specialized RefreshToken use case to handle the logic of 
+///
+/// Uses a specialized RefreshToken use case to handle the logic of
 /// refreshing and caching tokens without re-entering the main ApiClient.
 class AuthInterceptor extends Interceptor {
   AuthInterceptor();
+
+  static const int _maxRetries = 3;
 
   AuthLocalDataSource? get _localDataSource =>
       GetIt.I.isRegistered<AuthLocalDataSource>()
           ? GetIt.I<AuthLocalDataSource>()
           : null;
   SessionManager? get _sessionManager =>
-      GetIt.I.isRegistered<SessionManager>()
-          ? GetIt.I<SessionManager>()
-          : null;
+      GetIt.I.isRegistered<SessionManager>() ? GetIt.I<SessionManager>() : null;
   RefreshToken? get _refreshTokenUseCase =>
-      GetIt.I.isRegistered<RefreshToken>()
-          ? GetIt.I<RefreshToken>()
-          : null;
+      GetIt.I.isRegistered<RefreshToken>() ? GetIt.I<RefreshToken>() : null;
 
   /// Reference to the main Dio instance for retries.
   /// Set by ApiClient after construction to avoid DI cycles.
@@ -53,11 +51,11 @@ class AuthInterceptor extends Interceptor {
     }
 
     final tokenModel = await localDataSource.getLastAuthToken();
-    
+
     if (tokenModel != null) {
       options.headers['Authorization'] = 'Bearer ${tokenModel.accessToken}';
     }
-    
+
     return handler.next(options);
   }
 
@@ -71,17 +69,24 @@ class AuthInterceptor extends Interceptor {
     }
 
     if (err.response?.statusCode == 401) {
-      AppLogger.w('AuthInterceptor: 401 Unauthorized detected on ${err.requestOptions.path}');
-      
-      // Don't retry if we've already retried this request once
-      if (err.requestOptions.extra['isRetry'] == true) {
-        AppLogger.e('AuthInterceptor: 401 on retry, forcing logout');
+      AppLogger.w(
+          'AuthInterceptor: 401 Unauthorized detected on ${err.requestOptions.path}');
+
+      // Get current retry count
+      int retryCount = err.requestOptions.extra['retryCount'] ?? 0;
+
+      if (retryCount >= _maxRetries) {
+        AppLogger.e(
+            'AuthInterceptor: Max retries ($_maxRetries) reached for 401, forcing logout');
         _sessionManager?.sessionExpired();
         return handler.next(err);
       }
 
       if (_isRefreshing) {
-        // If already refreshing, fail this request
+        // If already refreshing, wait for it or just fail this request and let subsequent ones retry
+        // Better to just fail and let the next one retry with the new token
+        AppLogger.d(
+            'AuthInterceptor: Refresh already in progress, failing request ${err.requestOptions.path}');
         return handler.next(err);
       }
 
@@ -98,36 +103,43 @@ class AuthInterceptor extends Interceptor {
       final tokenModel = await localDataSource.getLastAuthToken();
       if (tokenModel != null && tokenModel.refreshToken.isNotEmpty) {
         _isRefreshing = true;
-        
+
         try {
-          AppLogger.i('AuthInterceptor: Attempting token refresh via use case...');
-          
+          AppLogger.i(
+              'AuthInterceptor: Attempting token refresh (attempt ${retryCount + 1})...');
+
           final result = await refreshTokenUseCase(tokenModel.refreshToken);
-          
+
           _isRefreshing = false;
 
           await result.fold(
             (failure) async {
-              AppLogger.e('AuthInterceptor: Token refresh use case failed: ${failure.message}');
+              AppLogger.e(
+                  'AuthInterceptor: Token refresh use case failed: ${failure.message}');
               _sessionManager?.sessionExpired();
               return handler.next(err);
             },
             (newToken) async {
               AppLogger.i('AuthInterceptor: Token refreshed successfully');
-              
-              // Mark this request as a retry to avoid infinite loops
-              err.requestOptions.extra['isRetry'] = true;
-              
+
+              // Increment retry count
+              err.requestOptions.extra['retryCount'] = retryCount + 1;
+
               // Update the Authorization header for the immediate retry
-              err.requestOptions.headers['Authorization'] = 'Bearer ${newToken.accessToken}';
-              
+              err.requestOptions.headers['Authorization'] =
+                  'Bearer ${newToken.accessToken}';
+
               // Execute the original request again via the provided main Dio
               final dioToUse = _mainDio;
               if (dioToUse != null) {
                 try {
-                  final retryResponse = await dioToUse.fetch(err.requestOptions);
+                  AppLogger.d(
+                      'AuthInterceptor: Retrying request ${err.requestOptions.path}');
+                  final retryResponse =
+                      await dioToUse.fetch(err.requestOptions);
                   return handler.resolve(retryResponse);
                 } on DioException catch (retryErr) {
+                  // Recursively handles 401 on the retry if needed
                   return handler.next(retryErr);
                 }
               } else {
@@ -142,11 +154,13 @@ class AuthInterceptor extends Interceptor {
           return;
         } catch (e) {
           _isRefreshing = false;
-          AppLogger.e('AuthInterceptor: Unexpected error during refresh flow: $e');
+          AppLogger.e(
+              'AuthInterceptor: Unexpected error during refresh flow: $e');
           _sessionManager?.sessionExpired();
         }
       } else {
-        AppLogger.w('AuthInterceptor: No refresh token available, forcing logout');
+        AppLogger.w(
+            'AuthInterceptor: No refresh token available, forcing logout');
         _sessionManager?.sessionExpired();
       }
     }
