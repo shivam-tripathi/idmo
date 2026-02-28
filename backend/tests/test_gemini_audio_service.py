@@ -78,3 +78,26 @@ class TestGeminiAudioService:
 
         with pytest.raises(Exception, match="API Error"):
             gemini_audio_service.synthesize("Hello world")
+
+    def test_init_vertex_ai_mode(self):
+        """GeminiAudioService should support Vertex AI client init."""
+        with patch("app.services.gemini_audio_service.genai") as mock_genai:
+            mock_client = MagicMock()
+            mock_genai.Client.return_value = mock_client
+            settings = SimpleNamespace(
+                google_api_provider="vertex_ai",
+                google_vertex_project="demo-project",
+                google_vertex_location="us-central1",
+                gemini_api_key=None,
+                gemini_audio_model="test-audio-model",
+                gemini_tts_model="test-tts-model",
+                gemini_tts_voice="test-voice",
+                gemini_tts_sample_rate=24000,
+            )
+            service = GeminiAudioService(settings=settings)
+            assert service.client is mock_client
+            mock_genai.Client.assert_called_once_with(
+                vertexai=True,
+                project="demo-project",
+                location="us-central1",
+            )

@@ -70,6 +70,43 @@ class FakeOrchestration:
             "active_skills": [{"skill_id": "compare-sets"}],
         }
 
+    async def get_conversation_response_from_audio(
+        self,
+        *,
+        session_id: str,
+        child_id: str,
+        audio_bytes: bytes,
+        audio_mime_type: str,
+        audio_filename: str | None,
+        conversation_history: list[dict],
+        child_profile: dict | None,
+        character_id: str | None,
+    ) -> dict:
+        return {
+            "response_text": "Echo from audio",
+            "mode": "guided",
+            "energy_level": 5,
+            "should_assess": False,
+            "skill_attempted": None,
+            "active_skills": [],
+        }
+
+
+class FailingAudioOrchestration(FakeOrchestration):
+    async def get_conversation_response_from_audio(
+        self,
+        *,
+        session_id: str,
+        child_id: str,
+        audio_bytes: bytes,
+        audio_mime_type: str,
+        audio_filename: str | None,
+        conversation_history: list[dict],
+        child_profile: dict | None,
+        character_id: str | None,
+    ) -> dict:
+        raise RuntimeError("429 RESOURCE_EXHAUSTED")
+
 
 class FakeTTS:
     def __init__(self):
@@ -94,6 +131,9 @@ def base_settings():
         tts_enabled=True,
         kokoro_sample_rate=24000,
         elevenlabs_api_key="eleven-key",
+        voice_processing_mode="transcript_first",
+        voice_background_transcription=True,
+        orchestration_supports_audio_input=False,
     )
 
 
@@ -117,6 +157,18 @@ async def test_get_voice_config_disables_streaming_when_off(base_settings):
 
     assert config["streaming_stt_enabled"] is False
     assert config["stt_model"] is None
+
+
+@pytest.mark.asyncio
+async def test_get_voice_config_disables_streaming_in_audio_passthrough_mode(base_settings):
+    base_settings.voice_processing_mode = "llm_audio_passthrough"
+    base_settings.orchestration_supports_audio_input = True
+    with patch("app.api.routes.voice.get_settings", return_value=base_settings):
+        config = await get_voice_config(parent={"parent_id": "p"})
+
+    assert config["streaming_stt_enabled"] is False
+    assert config["llm_audio_passthrough_enabled"] is True
+    assert config["voice_processing_mode"] == "llm_audio_passthrough"
 
 
 @pytest.mark.asyncio
@@ -162,6 +214,148 @@ async def test_voice_turn_streaming_persists_metadata(base_settings):
     assert response["audio_base64"] is not None
     assert persistence.skill_record[1] == "compare-sets"
     assert tts.calls == ["Echo: hello voice"]
+
+
+@pytest.mark.asyncio
+async def test_voice_turn_audio_passthrough_logs_transcript_and_uses_audio_delegate(base_settings):
+    base_settings.voice_processing_mode = "llm_audio_passthrough"
+    base_settings.orchestration_supports_audio_input = True
+    persistence = FakePersistence()
+    orchestration = FakeOrchestration()
+    tts = FakeTTS()
+    mock_stt = MagicMock()
+    mock_stt.transcribe.return_value = "background transcript"
+
+    audio = SimpleNamespace(
+        filename="sample.wav",
+        content_type="audio/wav",
+        read=AsyncMock(return_value=b"\x01\x02"),
+    )
+
+    verify_called = AsyncMock(
+        return_value={"session_id": "sess", "child_id": "child", "character_id": "sparky"}
+    )
+    with patch("app.api.routes.voice.get_settings", return_value=base_settings), patch(
+        "app.api.routes.voice.verify_session_child",
+        verify_called,
+    ), patch(
+        "app.api.routes.voice.get_tts_service",
+        return_value=tts,
+    ), patch(
+        "app.api.routes.voice.get_stt_service",
+        return_value=mock_stt,
+    ), patch(
+        "app.api.routes.voice.run_in_threadpool",
+        new=run_in_threadpool_sync,
+    ):
+        response = await voice_turn(
+            child_id="child",
+            session_id="sess",
+            transcript=None,
+            audio=audio,
+            parent={"parent_id": "p"},
+            persistence=persistence,
+            orchestration_service=orchestration,
+        )
+
+    assert response["transcript"] == "background transcript"
+    assert response["response_text"] == "Echo from audio"
+    assert persistence.last_created_turn["user_text"] == "background transcript"
+    assert persistence.complete_turn_meta["voice_processing_mode"] == "llm_audio_passthrough"
+
+
+@pytest.mark.asyncio
+async def test_voice_turn_passthrough_mode_falls_back_when_backend_unsupported(base_settings):
+    base_settings.voice_processing_mode = "llm_audio_passthrough"
+    base_settings.orchestration_supports_audio_input = False
+    persistence = FakePersistence()
+    orchestration = FakeOrchestration()
+    tts = FakeTTS()
+    mock_stt = MagicMock()
+    mock_stt.transcribe.return_value = "fallback transcript"
+
+    audio = SimpleNamespace(
+        filename="sample.wav",
+        content_type="audio/wav",
+        read=AsyncMock(return_value=b"\x01\x02"),
+    )
+
+    verify_called = AsyncMock(
+        return_value={"session_id": "sess", "child_id": "child", "character_id": "sparky"}
+    )
+    with patch("app.api.routes.voice.get_settings", return_value=base_settings), patch(
+        "app.api.routes.voice.verify_session_child",
+        verify_called,
+    ), patch(
+        "app.api.routes.voice.get_tts_service",
+        return_value=tts,
+    ), patch(
+        "app.api.routes.voice.get_stt_service",
+        return_value=mock_stt,
+    ), patch(
+        "app.api.routes.voice.run_in_threadpool",
+        new=run_in_threadpool_sync,
+    ):
+        response = await voice_turn(
+            child_id="child",
+            session_id="sess",
+            transcript=None,
+            audio=audio,
+            parent={"parent_id": "p"},
+            persistence=persistence,
+            orchestration_service=orchestration,
+        )
+
+    assert response["transcript"] == "fallback transcript"
+    assert response["response_text"] == "Echo: fallback transcript"
+    assert persistence.last_created_turn["user_text"] == "fallback transcript"
+
+
+@pytest.mark.asyncio
+async def test_voice_turn_passthrough_runtime_failure_falls_back_to_transcript_flow(base_settings):
+    base_settings.voice_processing_mode = "llm_audio_passthrough"
+    base_settings.orchestration_supports_audio_input = True
+    persistence = FakePersistence()
+    orchestration = FailingAudioOrchestration()
+    tts = FakeTTS()
+    mock_stt = MagicMock()
+    mock_stt.transcribe.return_value = "fallback after 429"
+
+    audio = SimpleNamespace(
+        filename="sample.wav",
+        content_type="audio/wav",
+        read=AsyncMock(return_value=b"\x01\x02"),
+    )
+
+    verify_called = AsyncMock(
+        return_value={"session_id": "sess", "child_id": "child", "character_id": "sparky"}
+    )
+    with patch("app.api.routes.voice.get_settings", return_value=base_settings), patch(
+        "app.api.routes.voice.verify_session_child",
+        verify_called,
+    ), patch(
+        "app.api.routes.voice.get_tts_service",
+        return_value=tts,
+    ), patch(
+        "app.api.routes.voice.get_stt_service",
+        return_value=mock_stt,
+    ), patch(
+        "app.api.routes.voice.run_in_threadpool",
+        new=run_in_threadpool_sync,
+    ):
+        response = await voice_turn(
+            child_id="child",
+            session_id="sess",
+            transcript=None,
+            audio=audio,
+            parent={"parent_id": "p"},
+            persistence=persistence,
+            orchestration_service=orchestration,
+        )
+
+    assert response["transcript"] == "fallback after 429"
+    assert response["response_text"] == "Echo: fallback after 429"
+    assert persistence.last_created_turn["user_text"] == "fallback after 429"
 
 
 @pytest.mark.asyncio

@@ -85,7 +85,8 @@ void main() {
 
     testWidgets('displays loading state', (tester) async {
       // Arrange
-      when(mockBloc.state).thenReturn(const ConversationState.creatingSession());
+      when(mockBloc.state)
+          .thenReturn(const ConversationState.creatingSession());
 
       // Act
       await tester.pumpWidget(createWidgetUnderTest());

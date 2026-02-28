@@ -112,7 +112,8 @@ void main() {
 
     testWidgets('shows appropriate hint text based on state', (tester) async {
       // Arrange - Loading state
-      when(mockBloc.state).thenReturn(const ConversationState.creatingSession());
+      when(mockBloc.state)
+          .thenReturn(const ConversationState.creatingSession());
 
       // Act
       await tester.pumpWidget(createWidgetUnderTest());
