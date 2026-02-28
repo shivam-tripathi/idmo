@@ -89,6 +89,7 @@ class _ChatPageState extends State<ChatPage>
   bool? _lastRecordingUiActiveLogged;
   bool _pttPointerDown = false;
   bool _pttReleaseRequestedWhileStarting = false;
+  Future<void>? _prewarmFuture;
 
   // Animations
   late AnimationController _pulseController;
@@ -123,6 +124,12 @@ class _ChatPageState extends State<ChatPage>
 
     // Load voice config to enable streaming TTS
     _loadVoiceConfig();
+    unawaited(
+      Future<void>.delayed(
+        const Duration(milliseconds: 600),
+        () => _prewarmRecorder(reason: 'init'),
+      ),
+    );
 
     // Pulse animation for avatar
     _pulseController = AnimationController(
@@ -280,6 +287,10 @@ class _ChatPageState extends State<ChatPage>
     required DateTime tapAt,
   }) async {
     try {
+      if (_prewarmFuture != null) {
+        AppLogger.i('🎙️ MicTap#$tapId: waiting for recorder prewarm');
+        await _prewarmFuture;
+      }
       AppLogger.i('🎙️ MicTap#$tapId: startRecording begin');
       // Interruption: stop existing audio if character is talking
       if (_audioPlayer.playing) {
@@ -604,6 +615,8 @@ class _ChatPageState extends State<ChatPage>
           SnackBar(content: Text('Error sending voice message: $e')),
         );
       }
+    } finally {
+      unawaited(_prewarmRecorder(reason: 'post_send'));
     }
   }
 
@@ -689,6 +702,8 @@ class _ChatPageState extends State<ChatPage>
       await _audioStorage.saveAudio(ttsFile, sessionId, 'tts_$messageId');
     } catch (e) {
       AppLogger.e('ChatPage: TTS playback failed', e);
+    } finally {
+      unawaited(_prewarmRecorder(reason: 'post_tts_batch'));
     }
   }
 
@@ -744,6 +759,54 @@ class _ChatPageState extends State<ChatPage>
         setState(() => _activePcmPlayer = null);
       }
       await controller.dispose();
+      unawaited(_prewarmRecorder(reason: 'post_tts_pipelined'));
+    }
+  }
+
+  Future<void> _prewarmRecorder({required String reason}) async {
+    if (_prewarmFuture != null) {
+      return _prewarmFuture;
+    }
+    _prewarmFuture = _doPrewarmRecorder(reason: reason);
+    try {
+      await _prewarmFuture;
+    } finally {
+      _prewarmFuture = null;
+    }
+  }
+
+  Future<void> _doPrewarmRecorder({required String reason}) async {
+    if (!mounted || _isRecording || _isStopping) return;
+    if (_audioPlayer.playing) return;
+
+    try {
+      final hasPermission = await _recorder.hasPermission();
+      if (!hasPermission) return;
+
+      final tempDir = await getTemporaryDirectory();
+      final warmPath =
+          '${tempDir.path}/warmup_${DateTime.now().millisecondsSinceEpoch}.m4a';
+
+      final startedAt = DateTime.now();
+      await _recorder.start(
+        const RecordConfig(
+          encoder: AudioEncoder.aacLc,
+          sampleRate: 16000,
+          bitRate: 64000,
+        ),
+        path: warmPath,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      await _recorder.stop();
+      try {
+        await File(warmPath).delete();
+      } catch (_) {}
+      AppLogger.i(
+        '🎙️ Recorder prewarm ($reason) took '
+        '${DateTime.now().difference(startedAt).inMilliseconds}ms',
+      );
+    } catch (e) {
+      AppLogger.w('🎙️ Recorder prewarm failed ($reason): $e');
     }
   }
 
