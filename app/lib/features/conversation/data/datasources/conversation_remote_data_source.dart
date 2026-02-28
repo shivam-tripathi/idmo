@@ -156,22 +156,44 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
 
       // Create a buffered controller and subscribe BEFORE sending
       final controller = StreamController<Map<String, dynamic>>();
+      bool streamTerminal = false;
+      StreamSubscription<Map<String, dynamic>>? subscription;
 
-      final subscription = webSocketClient.stream?.listen(
-        (data) {
-          AppLogger.d('[DataSource] Forwarding ${data['type']} to controller');
-          controller.add(data);
-        },
-        onError: (error) => controller.addError(error),
-        onDone: () {
-          AppLogger.d('[DataSource] WebSocket stream done, closing controller');
-          controller.close();
-        },
-      );
-
-      if (subscription == null) {
-        throw ServerException('Failed to subscribe to WebSocket stream');
+      StreamSubscription<Map<String, dynamic>> _attachSubscription() {
+        final wsStream = webSocketClient.stream;
+        if (wsStream == null) {
+          throw ServerException('Failed to subscribe to WebSocket stream');
+        }
+        return wsStream.listen(
+          (data) {
+            AppLogger.d(
+                '[DataSource] Forwarding ${data['type']} to controller');
+            if (!controller.isClosed) {
+              controller.add(data);
+            }
+          },
+          onError: (error) {
+            if (!controller.isClosed) {
+              controller.addError(error);
+            }
+          },
+          onDone: () {
+            if (!streamTerminal) {
+              AppLogger.w(
+                '[DataSource] WebSocket stream closed before terminal message; awaiting reconnect/terminal',
+              );
+              return;
+            }
+            if (!controller.isClosed) {
+              AppLogger.d(
+                  '[DataSource] WebSocket stream done, closing controller');
+              controller.close();
+            }
+          },
+        );
       }
+
+      subscription = _attachSubscription();
 
       // NOW send message - subscription is active
       final sendTime = DateTime.now();
@@ -180,6 +202,7 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
         webSocketClient.sendMessage(message, messageId: messageId);
       } catch (e) {
         AppLogger.w('[DataSource] Send failed, retrying connect: $e');
+        await subscription.cancel();
         await webSocketClient.connect(
           sessionId,
           childId,
@@ -187,6 +210,7 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
           authToken: authToken,
         );
         await Future.delayed(const Duration(milliseconds: 300));
+        subscription = _attachSubscription();
         webSocketClient.sendMessage(message, messageId: messageId);
       }
 
@@ -234,16 +258,15 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
             );
           }
         } else if (type == 'complete') {
+          streamTerminal = true;
           // Complete response
           final completeTime = DateTime.now();
           final totalMs = completeTime.difference(sendTime).inMilliseconds;
           final responseData = data['response'] as Map<String, dynamic>;
           final model = AgentResponseModel.fromJson(responseData);
-          AppLogger.i(
-            '✅ Stream Complete (Flutter) | '
-            'total=${totalMs}ms, chunks=$chunkCount, '
-            'text_len=${model.responseText.length} chars'
-          );
+          AppLogger.i('✅ Stream Complete (Flutter) | '
+              'total=${totalMs}ms, chunks=$chunkCount, '
+              'text_len=${model.responseText.length} chars');
           // Mark complete responses as high confidence so the bloc finalizes immediately.
           final finalModel = model.confidence >= 0.9
               ? model
@@ -261,6 +284,7 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
           yield finalModel;
           break; // Done with this message
         } else if (type == 'parse_error') {
+          streamTerminal = true;
           final errorMessage =
               data['message'] as String? ?? 'Failed to parse structured output';
           final rawResponse = data['raw_response'] as String? ?? '';
@@ -290,11 +314,13 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
           await subscription.cancel();
           throw ServerException('WebSocket parse_error: $errorMessage');
         } else if (type == 'error') {
+          streamTerminal = true;
           final errorMessage = data['message'] as String? ?? 'Unknown error';
           AppLogger.e('[DataSource] Got error: $errorMessage');
           await subscription.cancel();
           throw ServerException('WebSocket error: $errorMessage');
         } else if (type == 'safety_block') {
+          streamTerminal = true;
           final errorMessage =
               data['message'] as String? ?? 'Message blocked for safety';
           AppLogger.w('[DataSource] Safety block: $errorMessage');
@@ -306,7 +332,9 @@ class ConversationRemoteDataSourceImpl implements ConversationRemoteDataSource {
       // Clean up subscription
       AppLogger.i('[DataSource] Stream complete, cleaning up');
       await subscription.cancel();
-      await controller.close();
+      if (!controller.isClosed) {
+        await controller.close();
+      }
       AppLogger.i('[DataSource] Cleanup done');
     } catch (e) {
       AppLogger.e('[DataSource] Stream error: $e');
