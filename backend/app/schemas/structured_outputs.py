@@ -89,7 +89,7 @@ class AgentResponse(BaseModel):
     
     # Safety
     safety_flags: SafetyFlags = Field(
-        default_factory=SafetyFlags,
+        ...,
         description="Safety monitoring results"
     )
     
