@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import uuid
+from typing import Any
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from limits import RateLimitItemPerMinute
 from starlette.concurrency import run_in_threadpool
@@ -11,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from app.config import get_settings
 from app.logger import get_logger
 from app.services.audio_factory import get_stt_service, get_tts_service
+from app.services.character_service import character_service
 from app.services.persistence_service import PersistenceService
 from app.services.orchestration import OrchestrationService
 from app.services.dependencies import get_orchestration_service, get_persistence_service
@@ -67,6 +69,27 @@ def _enforce_stt_rate_limit(parent_id: str) -> None:
         )
 
 
+def _voice_processing_mode(settings: Any) -> str:
+    mode = getattr(settings, "voice_processing_mode", "transcript_first")
+    if mode not in {"transcript_first", "llm_audio_passthrough"}:
+        return "transcript_first"
+    return mode
+
+
+async def _transcribe_audio_bytes(
+    audio_bytes: bytes,
+    mime_type: str,
+    filename: str,
+) -> str:
+    stt = get_stt_service()
+    return await run_in_threadpool(
+        stt.transcribe,
+        audio_bytes,
+        mime_type=mime_type,
+        filename=filename,
+    )
+
+
 @router.get("/config")
 async def get_voice_config(
     parent: dict = Depends(get_current_parent),
@@ -77,11 +100,15 @@ async def get_voice_config(
     streaming STT or batch mode.
     """
     settings = get_settings()
+    voice_processing_mode = _voice_processing_mode(settings)
+    passthrough_supported = bool(getattr(settings, "orchestration_supports_audio_input", False))
 
     return {
         "stt_provider": settings.stt_provider,
         "tts_provider": settings.tts_provider,
         "streaming_stt_enabled": (
+            voice_processing_mode == "transcript_first"
+            and
             settings.elevenlabs_enable_streaming_stt
             and settings.stt_provider == "elevenlabs"
         ),
@@ -97,6 +124,10 @@ async def get_voice_config(
         ),
         # Toggle for client to use native ElevenLabs Flutter SDK when available
         "client_elevenlabs_sdk": bool(getattr(settings, "elevenlabs_client_sdk_enabled", False)),
+        "voice_processing_mode": voice_processing_mode,
+        "llm_audio_passthrough_enabled": (
+            voice_processing_mode == "llm_audio_passthrough" and passthrough_supported
+        ),
     }
 
 @router.post("/turn", deprecated=True)
@@ -147,34 +178,108 @@ async def voice_turn(
         persistence.ensure_session(session_id, child_id, character_id),
     )
 
+    voice_processing_mode = _voice_processing_mode(settings)
+    response: dict[str, Any] | None = None
+
     # Get transcript (either from audio or directly provided)
     final_transcript: str = ""
-
     if transcript:
         # Streaming mode: transcript already provided by client
         final_transcript = transcript.strip()
         logger.info(f"Voice turn (streaming mode): transcript length={len(final_transcript)}")
     else:
-        # Batch mode: transcribe audio file
+        # Audio mode
         audio_bytes = await audio.read()
         if not audio_bytes:
             raise HTTPException(status_code=400, detail="Empty audio file")
 
         mime_type = audio.content_type or "audio/wav"
+        filename = audio.filename or "audio"
 
-        try:
-            stt = get_stt_service()
-            # Run blocking STT in threadpool to avoid blocking event loop
-            final_transcript = await run_in_threadpool(
-                stt.transcribe,
-                audio_bytes,
-                mime_type=mime_type,
-                filename=audio.filename or "audio",
-            )
-            logger.info(f"Voice turn (batch mode): transcription successful")
-        except Exception as e:
-            logger.exception("STT Transcription failed")
-            raise HTTPException(status_code=500, detail="Failed to process audio")
+        passthrough_supported = bool(getattr(settings, "orchestration_supports_audio_input", False))
+        if voice_processing_mode == "llm_audio_passthrough" and passthrough_supported:
+            from datetime import datetime
+            history = await persistence.get_recent_conversation_history(session_id=session_id, limit=10)
+
+            transcription_task: asyncio.Task[str] | None = None
+            if getattr(settings, "voice_background_transcription", True):
+                transcription_task = asyncio.create_task(
+                    _transcribe_audio_bytes(
+                        audio_bytes=audio_bytes,
+                        mime_type=mime_type,
+                        filename=filename,
+                    )
+                )
+
+            audio_start = datetime.utcnow()
+            try:
+                response = await orchestration_service.get_conversation_response_from_audio(
+                    session_id=session_id,
+                    child_id=child_id,
+                    audio_bytes=audio_bytes,
+                    audio_mime_type=mime_type,
+                    audio_filename=filename,
+                    conversation_history=history,
+                    child_profile=None,
+                    character_id=character_id,
+                )
+                audio_elapsed_ms = int((datetime.utcnow() - audio_start).total_seconds() * 1000)
+                logger.info(
+                    f"🎤 Audio Passthrough Complete | "
+                    f"elapsed={audio_elapsed_ms}ms, "
+                    f"audio_bytes={len(audio_bytes)}, "
+                    f"response_chars={len(response.get('response_text', ''))}"
+                )
+            except Exception:
+                # Graceful degradation: if passthrough fails (e.g., provider quota),
+                # fall back to transcript-first orchestration in the same request.
+                logger.exception(
+                    "Voice passthrough conversation failed; falling back to transcript-first mode"
+                )
+                response = None
+
+            if transcription_task is not None:
+                try:
+                    final_transcript = (await transcription_task).strip()
+                except Exception:
+                    logger.exception("Background transcription failed in passthrough mode")
+
+            if not final_transcript:
+                # Keep turn logging consistent even when background transcription fails.
+                final_transcript = "[audio_passthrough_untranscribed]"
+
+            if response is None:
+                # Passthrough failed; require a real transcript for transcript-first fallback.
+                if final_transcript == "[audio_passthrough_untranscribed]":
+                    try:
+                        final_transcript = await _transcribe_audio_bytes(
+                            audio_bytes=audio_bytes,
+                            mime_type=mime_type,
+                            filename=filename,
+                        )
+                    except Exception:
+                        logger.exception(
+                            "Fallback STT failed after passthrough error; returning upstream failure"
+                        )
+                        raise HTTPException(status_code=500, detail="Failed to process voice audio")
+        else:
+            # Transcript-first mode: transcribe before orchestration
+            if voice_processing_mode == "llm_audio_passthrough" and not passthrough_supported:
+                logger.warning(
+                    "Voice passthrough requested but unsupported for backend=%s; "
+                    "falling back to transcript_first mode",
+                    getattr(settings, "orchestration_backend", "unknown"),
+                )
+            try:
+                final_transcript = await _transcribe_audio_bytes(
+                    audio_bytes=audio_bytes,
+                    mime_type=mime_type,
+                    filename=filename,
+                )
+                logger.info(f"Voice turn (batch mode): transcription successful")
+            except Exception:
+                logger.exception("STT Transcription failed")
+                raise HTTPException(status_code=500, detail="Failed to process audio")
 
     if not final_transcript:
         # Tailor error message based on mode
@@ -192,16 +297,18 @@ async def voice_turn(
         user_text=final_transcript,
     )
 
-    # Claude response
-    history = await persistence.get_recent_conversation_history(session_id=session_id, limit=10)
-    response = await orchestration_service.get_conversation_response(
-        session_id=session_id,
-        child_id=child_id,
-        user_message=final_transcript,
-        conversation_history=history,
-        child_profile=None,
-        character_id=character_id,
-    )
+    if response is None:
+        # Transcript-based orchestration
+        history = await persistence.get_recent_conversation_history(session_id=session_id, limit=10)
+        response = await orchestration_service.get_conversation_response(
+            session_id=session_id,
+            child_id=child_id,
+            user_message=final_transcript,
+            conversation_history=history,
+            child_profile=None,
+            character_id=character_id,
+        )
+
     response_text = response.get("response_text", "")
 
     # Persist turn completion + assessment
@@ -209,6 +316,7 @@ async def voice_turn(
         message_id=message_id,
         response_text=response_text,
         meta={
+            "voice_processing_mode": voice_processing_mode,
             "mode": response.get("mode"),
             "energy_level": response.get("energy_level"),
             "should_assess": response.get("should_assess"),
@@ -240,11 +348,21 @@ async def voice_turn(
     sample_rate = settings.kokoro_sample_rate
     if settings.tts_enabled:
         try:
+            # Get character-specific voice settings
+            char_voice_id = None
+            if character_id:
+                char = await character_service.get_by_id(character_id)
+                if char:
+                    char_voice_id = char.voice_id
+                    if settings.log_level.upper() == "DEBUG":
+                        logger.debug(f"Character {character_id} using voice_id: {char_voice_id}")
+
             tts = get_tts_service()
             # Run blocking TTS in threadpool to avoid blocking event loop
             tts_result = await run_in_threadpool(
                 tts.synthesize,
                 response_text,
+                char_voice_id
             )
             wav_bytes, sample_rate, alignment = _unpack_tts_result(tts_result)
             audio_b64 = base64.b64encode(wav_bytes).decode("ascii")
@@ -347,6 +465,7 @@ async def get_streaming_stt_token(
 @limiter.limit("20/minute")
 async def get_streaming_tts_token(
     request: Request,
+    character_id: str | None = None,
     parent: dict = Depends(get_current_parent),
 ) -> dict:
     """Generate single-use token for client-side streaming TTS.
@@ -362,6 +481,11 @@ async def get_streaming_tts_token(
     - ELEVENLABS_ENABLE_STREAMING_TTS=true
     """
     settings = get_settings()
+    logger.info(
+        "[VOICE_TTS_TOKEN_V3] Request received parent=%s character_id=%s",
+        parent.get("parent_id"),
+        character_id,
+    )
 
     if not getattr(settings, "elevenlabs_enable_streaming_tts", False):
         raise HTTPException(
@@ -384,7 +508,46 @@ async def get_streaming_tts_token(
     try:
         from elevenlabs.client import ElevenLabs
 
+        # Determine desired voice_id: prefer character-specific if provided
+        voice_id_source = "default"
+        voice_id = settings.elevenlabs_tts_voice_id
+        if character_id:
+            char = await character_service.get_by_id(character_id)
+            if char and char.voice_id:
+                voice_id = char.voice_id
+                voice_id_source = f"character:{character_id}"
+                raw_voice_id = str(voice_id)
+                trimmed_voice_id = raw_voice_id.strip()
+                has_whitespace = raw_voice_id != trimmed_voice_id
+                if has_whitespace:
+                    voice_id = trimmed_voice_id
+                logger.info(
+                    "Using character-specific voice_id=%s for character=%s "
+                    "(name=%s, len=%s, has_whitespace=%s)",
+                    voice_id,
+                    character_id,
+                    getattr(char, "name", None),
+                    len(str(voice_id)),
+                    has_whitespace,
+                )
+                if has_whitespace:
+                    logger.warning(
+                        "Character voice_id contains leading/trailing whitespace. "
+                        "raw=%r trimmed=%r",
+                        raw_voice_id,
+                        trimmed_voice_id,
+                    )
+            else:
+                logger.warning(
+                    "Character %s not found or has no voice_id; falling back to default voice_id=%s",
+                    character_id,
+                    voice_id,
+                )
+
         client = ElevenLabs(api_key=settings.elevenlabs_api_key)
+
+        # Do not call voices.get_all() here to avoid requiring voices_read permission.
+        # We trust configured/seeded voice IDs and pass them through directly.
 
         # Generate single-use token for TTS WebSocket
         token_response = client.tokens.single_use.create("tts_websocket")
@@ -396,8 +559,6 @@ async def get_streaming_tts_token(
         else:
             token_str = str(token_response)
 
-        logger.info(f"Generated streaming TTS token for parent {parent.get('parent_id')}")
-
         output_format = _validated_streaming_output_format(
             getattr(
                 settings,
@@ -406,10 +567,21 @@ async def get_streaming_tts_token(
             )
         )
 
+        logger.info(
+            "Generated streaming TTS token for parent=%s voice_id=%s source=%s "
+            "(len=%s, output_format=%s, model=%s)",
+            parent.get("parent_id"),
+            voice_id,
+            voice_id_source,
+            len(str(voice_id)),
+            output_format,
+            settings.elevenlabs_tts_model,
+        )
+
         return {
             "token": token_str,
             "expires_in": 900,
-            "voice_id": settings.elevenlabs_tts_voice_id,
+            "voice_id": voice_id,
             "model_id": settings.elevenlabs_tts_model,
             "output_format": output_format,
             "alignment_supported": output_format.startswith("pcm_"),
