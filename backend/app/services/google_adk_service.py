@@ -6,7 +6,8 @@ from google import genai
 from google.genai import types
 
 from app.config import Settings
-from app.schemas import AgentResponse, ChildProfile, SafetyFlags
+from app.schemas.structured_outputs import AgentResponse
+from app.schemas import ChildProfile, SafetyFlags
 from app.services.llm_interface import BaseLLMService
 from app.services.prompt_library import PromptLibrary
 from app.services.safety_service import SafetyService
@@ -23,13 +24,26 @@ class GoogleADKService(BaseLLMService):
         self.settings = settings
         self.safety_service = safety_service
         self.character_service = char_service or character_service
-        
-        # Initialize Google GenAI client (modern SDK)
-        self.client = genai.Client(api_key=settings.google_api_key)
+
+        # Initialize Google GenAI client (AI Studio API key or Vertex AI).
+        provider = getattr(settings, "google_api_provider", "ai_studio")
+        if provider == "vertex_ai":
+            self.client = genai.Client(
+                vertexai=True,
+                project=settings.google_vertex_project,
+                location=settings.google_vertex_location,
+            )
+        else:
+            self.client = genai.Client(api_key=settings.google_api_key)
         self.model_name = settings.google_model
         self.assessment_model_name = settings.google_assessment_model
-        
-        logger.info(f"🚀 Initializing GoogleADKService with model: {self.model_name}")
+
+        logger.info(
+            "🚀 Initializing GoogleADKService with model=%s provider=%s location=%s",
+            self.model_name,
+            provider,
+            getattr(settings, "google_vertex_location", "n/a"),
+        )
 
     async def stream_conversation(
         self,
@@ -41,7 +55,7 @@ class GoogleADKService(BaseLLMService):
         system_prompt: Optional[str] = None,
     ) -> AsyncGenerator[str, None]:
         """Stream conversation using Google Gemini."""
-        
+
         # 1. Base Prompt Construction
         if system_prompt is None:
             system_prompt = await self.build_system_prompt(child_profile, character_id)
@@ -57,24 +71,87 @@ class GoogleADKService(BaseLLMService):
             return
 
         llm_user_message = self.safety_service.redact_pii(user_message)
-        
+
         # Gemini-style history conversion
         contents = []
         for msg in conversation_history:
             role = "user" if msg["role"] == "user" else "model"
             contents.append(types.Content(role=role, parts=[types.Part(text=msg["content"])]))
-        
+
         # Add current user message
         contents.append(types.Content(role="user", parts=[types.Part(text=llm_user_message)]))
 
         # 3. Stream response
         try:
+            from datetime import datetime
+            stream_start_time = datetime.utcnow()
+            # DEBUG logging for full prompt context
+            if self.settings.log_level.upper() == "DEBUG":
+                history_summary = "\n".join([f"  {m['role']}: {m['content'][:50]}..." for m in conversation_history])
+                logger.debug(
+                    "\n" + "="*50 +
+                    "\nGEMINI STREAM PROMPT" +
+                    f"\nModel: {self.model_name}" +
+                    f"\nSystem Instruction Length: {len(system_prompt)}" +
+                    f"\nHistory Turns: {len(conversation_history)}" +
+                    f"\n{history_summary}" +
+                    f"\nCurrent Message: {llm_user_message}" +
+                    "\n" + "="*50
+                )
+
             accumulated_text = ""
+            # Gemini's structured output does not support JSON Schema $ref or $defs.
+            # We must provide a flattened schema.
+            def _flatten_schema(schema: dict, defs: dict) -> dict:
+                # Resolve $ref
+                if "$ref" in schema:
+                    ref_name = schema["$ref"].split("/")[-1]
+                    # Create a copy to avoid mutating defs
+                    return _flatten_schema(dict(defs[ref_name]), defs)
+
+                # Copy for safety
+                new_schema = dict(schema)
+
+                # Remove Pydantic-specific fields not in Gemini spec
+                new_schema.pop("default", None)
+                new_schema.pop("description", None)
+
+                # Handle anyOf (must be filtered since Gemini doesn't support 'null' type in anyOf)
+                if "anyOf" in new_schema:
+                    # Filter out null/None types and flatten the rest
+                    sub_schemas = [
+                        _flatten_schema(s, defs) for s in new_schema["anyOf"]
+                        if s.get("type") != "null"
+                    ]
+                    # If only one remains, just use that
+                    if len(sub_schemas) == 1:
+                        return sub_schemas[0]
+                    new_schema["anyOf"] = sub_schemas
+
+                # Recurse through properties
+                if "properties" in new_schema:
+                    new_props = {}
+                    for k, v in new_schema["properties"].items():
+                        new_props[k] = _flatten_schema(v, defs)
+                    new_schema["properties"] = new_props
+
+                # Recurse through array items
+                if "items" in new_schema:
+                    new_schema["items"] = _flatten_schema(new_schema["items"], defs)
+
+                # Gemini doesn't like $defs at the root if we've already flattened
+                new_schema.pop("$defs", None)
+                return new_schema
+
+            raw_schema = AgentResponse.model_json_schema()
+            response_schema = _flatten_schema(raw_schema, raw_schema.get("$defs", {}))
+
             config = types.GenerateContentConfig(
                 system_instruction=system_prompt,
                 temperature=self.settings.temperature,
                 max_output_tokens=self.settings.max_tokens,
                 response_mime_type="application/json",
+                response_schema=response_schema,
                 automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
             )
 
@@ -84,7 +161,8 @@ class GoogleADKService(BaseLLMService):
                 contents=contents,
                 config=config,
             ):
-                if chunk.text:
+                # Check for candidates and parts specifically to avoid SSE parsing issues in the SDK
+                if hasattr(chunk, 'text') and chunk.text:
                     delta = chunk.text
                     accumulated_text += delta
                     yield json.dumps({
@@ -92,10 +170,33 @@ class GoogleADKService(BaseLLMService):
                         "delta": delta,
                         "accumulated": accumulated_text,
                     })
+                elif hasattr(chunk, 'candidates') and chunk.candidates:
+                    # Fallback for some SDK versions or response types
+                    part = chunk.candidates[0].content.parts[0]
+                    if hasattr(part, 'text') and part.text:
+                        delta = part.text
+                        accumulated_text += delta
+                        yield json.dumps({
+                            "type": "content_delta",
+                            "delta": delta,
+                            "accumulated": accumulated_text,
+                        })
 
             # 4. Parse and Validate
+            stream_elapsed_ms = int((datetime.utcnow() - stream_start_time).total_seconds() * 1000)
+            if self.settings.log_level.upper() == "DEBUG":
+                logger.debug(
+                    "\n" + "="*50 +
+                    "\nGEMINI STREAM COMPLETE" +
+                    f"\nModel: {self.model_name}" +
+                    f"\nElapsed: {stream_elapsed_ms}ms" +
+                    f"\nResponse Characters: {len(accumulated_text)}" +
+                    f"\nRaw JSON Content:\n{accumulated_text}" +
+                    "\n" + "="*50
+                )
+
             logger.info(
-                f"Google stream complete, accumulated_text length: {len(accumulated_text)} chars"
+                f"Google stream complete, model={self.model_name}, elapsed={stream_elapsed_ms}ms, accumulated_text length: {len(accumulated_text)} chars"
             )
             try:
                 data = json.loads(accumulated_text, strict=False)
@@ -157,6 +258,150 @@ class GoogleADKService(BaseLLMService):
                 return data["response"]
         raise RuntimeError("Failed to get complete response")
 
+    async def get_conversation_response_from_audio(
+        self,
+        child_id: str,
+        audio_bytes: bytes,
+        audio_mime_type: str,
+        audio_filename: str | None,
+        conversation_history: List[Dict[str, str]],
+        child_profile: Optional[ChildProfile] = None,
+        character_id: Optional[str] = None,
+        system_prompt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Get structured response directly from audio input."""
+        if system_prompt is None:
+            system_prompt = await self.build_system_prompt(child_profile, character_id)
+
+        contents: List[types.Content] = []
+        for msg in conversation_history[-10:]:
+            role = "user" if msg.get("role") == "user" else "model"
+            contents.append(
+                types.Content(
+                    role=role,
+                    parts=[types.Part(text=msg.get("content", ""))]
+                )
+            )
+
+        contents.append(
+            types.Content(
+                role="user",
+                parts=[
+                    types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime_type),
+                    types.Part(text="The user provided spoken audio. Respond with JSON only."),
+                ],
+            )
+        )
+
+        # Gemini's structured output does not support JSON Schema $ref or $defs.
+        # We must provide a flattened schema.
+        def _flatten_schema_audio(schema: dict, defs: dict) -> dict:
+            # Resolve $ref
+            if "$ref" in schema:
+                ref_name = schema["$ref"].split("/")[-1]
+                # Create a copy to avoid mutating defs
+                return _flatten_schema_audio(dict(defs[ref_name]), defs)
+
+            # Copy for safety
+            new_schema = dict(schema)
+
+            # Remove Pydantic-specific fields not in Gemini spec
+            new_schema.pop("default", None)
+            new_schema.pop("description", None)
+
+            # Handle anyOf (must be filtered since Gemini doesn't support 'null' type in anyOf)
+            if "anyOf" in new_schema:
+                # Filter out null/None types and flatten the rest
+                sub_schemas = [
+                    _flatten_schema_audio(s, defs) for s in new_schema["anyOf"]
+                    if s.get("type") != "null"
+                ]
+                # If only one remains, just use that
+                if len(sub_schemas) == 1:
+                    return sub_schemas[0]
+                new_schema["anyOf"] = sub_schemas
+
+            # Recurse through properties
+            if "properties" in new_schema:
+                new_props = {}
+                for k, v in new_schema["properties"].items():
+                    new_props[k] = _flatten_schema_audio(v, defs)
+                new_schema["properties"] = new_props
+
+            # Recurse through array items
+            if "items" in new_schema:
+                new_schema["items"] = _flatten_schema_audio(new_schema["items"], defs)
+
+            # Gemini doesn't like $defs at the root if we've already flattened
+            new_schema.pop("$defs", None)
+            return new_schema
+
+        raw_schema = AgentResponse.model_json_schema()
+        response_schema = _flatten_schema_audio(raw_schema, raw_schema.get("$defs", {}))
+
+        config = types.GenerateContentConfig(
+            system_instruction=system_prompt,
+            temperature=self.settings.temperature,
+            max_output_tokens=self.settings.max_tokens,
+            response_mime_type="application/json",
+            response_schema=response_schema,
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+        )
+
+        try:
+            from datetime import datetime
+            audio_start_time = datetime.utcnow()
+            if self.settings.log_level.upper() == "DEBUG":
+                history_summary = "\n".join([f"  {m.get('role')}: {m.get('content', '')[:50]}..." for m in conversation_history[-10:]])
+                logger.debug(
+                    "\n" + "="*50 +
+                    "\nGEMINI AUDIO PASSTHROUGH PROMPT" +
+                    f"\nModel: {self.model_name}" +
+                    f"\nAudio: {len(audio_bytes)} bytes ({audio_mime_type})" +
+                    f"\nSystem Prompt Length: {len(system_prompt)}" +
+                    f"\nContext Window:\n{history_summary}" +
+                    "\n" + "="*50
+                )
+
+            logger.info(
+                f"Google audio conversation: sending {len(audio_bytes)} bytes, "
+                f"mime={audio_mime_type}, history={len(conversation_history)} msgs"
+            )
+            response = await asyncio.wait_for(
+                self.client.aio.models.generate_content(
+                    model=self.model_name,
+                    contents=contents,
+                    config=config,
+                ),
+                timeout=15.0,  # Multimodal may be slower than text
+            )
+            audio_elapsed_ms = int((datetime.utcnow() - audio_start_time).total_seconds() * 1000)
+            response_text = response.text or ""
+            if self.settings.log_level.upper() == "DEBUG":
+                logger.debug(
+                    "\n" + "="*50 +
+                    "\nGEMINI AUDIO RESPONSE" +
+                    f"\nModel: {self.model_name}" +
+                    f"\nElapsed: {audio_elapsed_ms}ms" +
+                    f"\nContent: {response_text}" +
+                    "\n" + "="*50
+                )
+            logger.info(
+                f"Google audio conversation complete: {len(response_text)} chars ({audio_elapsed_ms}ms) model={self.model_name}"
+            )
+            data = json.loads(response_text, strict=False)
+            agent_response = AgentResponse(**data)
+            post_safety = await self.safety_service.post_message_check(
+                agent_response.response_text,
+                child_profile
+            )
+            if post_safety.get("requires_parent_notification"):
+                agent_response.safety_flags.requires_parent_notification = True
+            return agent_response.model_dump(mode="json")
+        except Exception as e:
+            logger.exception(f"Google audio conversation failed: {e}")
+            raise RuntimeError(f"Google audio conversation failed: {str(e)}")
+
     async def get_completion(
         self,
         messages: List[Dict[str, str]],
@@ -206,7 +451,7 @@ class GoogleADKService(BaseLLMService):
             raise
 
     async def build_system_prompt(
-        self, 
+        self,
         child_profile: Optional[ChildProfile],
         character_id: Optional[str] = None
     ) -> str:
@@ -215,7 +460,7 @@ class GoogleADKService(BaseLLMService):
             character = await self.character_service.get_by_id(character_id)
             if character:
                 persona_prompt = character.persona_prompt
-        
+
         system_prompt = PromptLibrary.build_system_prompt(child_profile, persona_prompt)
 
         # Layer 2: Academic Objective
@@ -245,7 +490,7 @@ class GoogleADKService(BaseLLMService):
         conversation_context: List[Dict[str, str]],
     ) -> Dict[str, Any]:
         prompt = PromptLibrary.load_assessment_prompt()
-        
+
         assessment_input = {
             "skill_to_assess": {"skill_id": skill_id, "skill_name": skill_name},
             "conversation_context": conversation_context[-8:]
