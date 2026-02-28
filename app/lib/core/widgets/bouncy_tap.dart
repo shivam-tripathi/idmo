@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 class BouncyTap extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
+  final VoidCallback? onPressStart;
+  final VoidCallback? onPressEnd;
+  final bool invokeOnTapDown;
   final double scaleFactor;
   final Duration duration;
 
@@ -12,6 +15,9 @@ class BouncyTap extends StatefulWidget {
     super.key,
     required this.child,
     this.onTap,
+    this.onPressStart,
+    this.onPressEnd,
+    this.invokeOnTapDown = false,
     this.scaleFactor = 0.95,
     this.duration = const Duration(milliseconds: 100),
   });
@@ -43,21 +49,27 @@ class _BouncyTapState extends State<BouncyTap> with SingleTickerProviderStateMix
   }
 
   void _handleTapDown(TapDownDetails details) {
-    if (widget.onTap != null) {
+    if (widget.onTap != null || widget.onPressStart != null) {
       _controller.forward();
       HapticFeedback.lightImpact();
+      widget.onPressStart?.call();
+      if (widget.invokeOnTapDown) {
+        widget.onTap!.call();
+      }
     }
   }
 
   void _handleTapUp(TapUpDetails details) {
-    if (widget.onTap != null) {
+    if (widget.onTap != null || widget.onPressEnd != null) {
       _controller.reverse();
+      widget.onPressEnd?.call();
     }
   }
 
   void _handleTapCancel() {
-    if (widget.onTap != null) {
+    if (widget.onTap != null || widget.onPressEnd != null) {
       _controller.reverse();
+      widget.onPressEnd?.call();
     }
   }
 
@@ -67,7 +79,7 @@ class _BouncyTapState extends State<BouncyTap> with SingleTickerProviderStateMix
       onTapDown: _handleTapDown,
       onTapUp: _handleTapUp,
       onTapCancel: _handleTapCancel,
-      onTap: widget.onTap,
+      onTap: widget.invokeOnTapDown ? null : widget.onTap,
       behavior: HitTestBehavior.opaque,
       child: ScaleTransition(
         scale: _scaleAnimation,

@@ -85,6 +85,10 @@ class _ChatPageState extends State<ChatPage>
   VoiceConfig? _voiceConfig;
   String? _lastBuildLogSignature;
   DateTime? _lastBuildLogAt;
+  int _recordTapSeq = 0;
+  bool? _lastRecordingUiActiveLogged;
+  bool _pttPointerDown = false;
+  bool _pttReleaseRequestedWhileStarting = false;
 
   // Animations
   late AnimationController _pulseController;
@@ -223,32 +227,60 @@ class _ChatPageState extends State<ChatPage>
     _recordingTimer = null;
   }
 
-  /// Toggle recording on/off
-  Future<void> _toggleRecording() async {
-    if (_isRecordButtonPending) return;
+  /// Begin press-to-talk recording on press down.
+  Future<void> _beginPressToTalk() async {
+    if (_isRecording || _isRecordButtonPending || _isStopping) return;
+    final tapId = ++_recordTapSeq;
+    final tapAt = DateTime.now();
+    AppLogger.i(
+      '🎙️ MicTap#$tapId: entered toggle '
+      '(isRecording=$_isRecording, pending=$_isRecordButtonPending, isStopping=$_isStopping)',
+    );
+
     HapticFeedback.lightImpact();
-    if (_isRecording) {
-      setState(() => _isRecordButtonPending = true);
-      try {
-        await _stopRecording();
-      } finally {
-        if (mounted) {
-          setState(() => _isRecordButtonPending = false);
-        } else {
-          _isRecordButtonPending = false;
-        }
-      }
+    _pttReleaseRequestedWhileStarting = false;
+    setState(() => _isRecordButtonPending = true);
+    _recordingPulseController.repeat(reverse: true);
+    AppLogger.i('🎙️ MicTap#$tapId: pending=true set in UI');
+    await _startRecording(tapId: tapId, tapAt: tapAt);
+  }
+
+  /// End press-to-talk recording on release/cancel.
+  Future<void> _endPressToTalk() async {
+    if (_isRecordButtonPending && !_isRecording) {
+      // Recorder start is in-flight; stop as soon as it becomes active.
+      _pttReleaseRequestedWhileStarting = true;
+      AppLogger.i('🎙️ PTT: release while start pending, will stop after start');
       return;
     }
 
-    // Optimistic UI feedback so microphone looks active immediately on tap.
+    if (!_isRecording || _isStopping) return;
+    final tapId = ++_recordTapSeq;
+    final tapAt = DateTime.now();
     setState(() => _isRecordButtonPending = true);
-    await _startRecording();
+    AppLogger.i('🎙️ MicTap#$tapId: stop requested on press release');
+    try {
+      await _stopRecording();
+    } finally {
+      if (mounted) {
+        setState(() => _isRecordButtonPending = false);
+      } else {
+        _isRecordButtonPending = false;
+      }
+      AppLogger.i(
+        '🎙️ MicTap#$tapId: stop flow finished in '
+        '${DateTime.now().difference(tapAt).inMilliseconds}ms',
+      );
+    }
   }
 
   /// Start voice recording
-  Future<void> _startRecording() async {
+  Future<void> _startRecording({
+    required int tapId,
+    required DateTime tapAt,
+  }) async {
     try {
+      AppLogger.i('🎙️ MicTap#$tapId: startRecording begin');
       // Interruption: stop existing audio if character is talking
       if (_audioPlayer.playing) {
         await _audioPlayer.stop();
@@ -263,12 +295,17 @@ class _ChatPageState extends State<ChatPage>
       }
 
       final hasPermission = await _recorder.hasPermission();
+      AppLogger.i(
+        '🎙️ MicTap#$tapId: hasPermission=$hasPermission '
+        'at +${DateTime.now().difference(tapAt).inMilliseconds}ms',
+      );
       if (!hasPermission) {
         if (mounted) {
           setState(() => _isRecordButtonPending = false);
         } else {
           _isRecordButtonPending = false;
         }
+        _recordingPulseController.stop();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Microphone permission denied')),
@@ -280,6 +317,10 @@ class _ChatPageState extends State<ChatPage>
       final tempDir = await getTemporaryDirectory();
       final filename = 'voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
       _currentRecordingPath = '${tempDir.path}/$filename';
+      AppLogger.i(
+        '🎙️ MicTap#$tapId: invoking recorder.start '
+        'at +${DateTime.now().difference(tapAt).inMilliseconds}ms',
+      );
 
       await _recorder.start(
         const RecordConfig(
@@ -288,6 +329,10 @@ class _ChatPageState extends State<ChatPage>
           bitRate: 64000,
         ),
         path: _currentRecordingPath,
+      );
+      AppLogger.i(
+        '🎙️ MicTap#$tapId: recorder.start returned '
+        'at +${DateTime.now().difference(tapAt).inMilliseconds}ms',
       );
 
       // Haptic confirmation
@@ -298,6 +343,10 @@ class _ChatPageState extends State<ChatPage>
         _isRecordButtonPending = false;
         _currentAmplitude = -40.0;
       });
+      AppLogger.i(
+        '🎙️ MicTap#$tapId: setState recording=true '
+        'at +${DateTime.now().difference(tapAt).inMilliseconds}ms',
+      );
       _recordingPulseController.repeat(reverse: true);
       _startRecordingTimer();
 
@@ -321,8 +370,17 @@ class _ChatPageState extends State<ChatPage>
       });
 
       AppLogger.i('ChatPage: Started recording to $_currentRecordingPath');
+      if (_pttReleaseRequestedWhileStarting) {
+        _pttReleaseRequestedWhileStarting = false;
+        AppLogger.i('🎙️ PTT: auto-stopping immediately after delayed start');
+        unawaited(_endPressToTalk());
+      }
     } catch (e) {
       AppLogger.e('ChatPage: Error starting recording', e);
+      AppLogger.e(
+        '🎙️ MicTap#$tapId: startRecording failed '
+        'at +${DateTime.now().difference(tapAt).inMilliseconds}ms',
+      );
       if (mounted) {
         setState(() {
           _isRecording = false;
@@ -332,6 +390,7 @@ class _ChatPageState extends State<ChatPage>
         _isRecording = false;
         _isRecordButtonPending = false;
       }
+      _recordingPulseController.stop();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error starting recording: $e')),
@@ -1502,6 +1561,13 @@ class _ChatPageState extends State<ChatPage>
 
   Widget _buildVoiceControls(BuildContext context) {
     final recordingUiActive = _isRecording || _isRecordButtonPending;
+    if (_lastRecordingUiActiveLogged != recordingUiActive) {
+      _lastRecordingUiActiveLogged = recordingUiActive;
+      AppLogger.i(
+        '🎙️ MicUI: recordingUiActive=$recordingUiActive '
+        '(isRecording=$_isRecording, pending=$_isRecordButtonPending)',
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 40),
       child: Column(
@@ -1534,7 +1600,13 @@ class _ChatPageState extends State<ChatPage>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.mic, color: Colors.red, size: 24),
+                        Icon(
+                          _isRecording
+                              ? Icons.mic_rounded
+                              : Icons.hourglass_top_rounded,
+                          color: Colors.red,
+                          size: 24,
+                        ),
                         const SizedBox(width: 12),
                         Text(
                           _isRecording ? 'LISTENING...' : 'STARTING...',
@@ -1579,7 +1651,16 @@ class _ChatPageState extends State<ChatPage>
                 () => setState(() => _showTextInput = !_showTextInput),
               ),
               BouncyTap(
-                onTap: _toggleRecording,
+                onPressStart: () {
+                  if (_pttPointerDown) return;
+                  _pttPointerDown = true;
+                  unawaited(_beginPressToTalk());
+                },
+                onPressEnd: () {
+                  if (!_pttPointerDown) return;
+                  _pttPointerDown = false;
+                  unawaited(_endPressToTalk());
+                },
                 child: AnimatedBuilder(
                   animation: _recordingPulseController,
                   builder: (context, child) {
@@ -1604,7 +1685,11 @@ class _ChatPageState extends State<ChatPage>
                           ],
                         ),
                         child: Icon(
-                          _isRecording ? Icons.stop_rounded : Icons.mic_rounded,
+                          recordingUiActive
+                              ? (_isRecording
+                                  ? Icons.stop_rounded
+                                  : Icons.hourglass_top_rounded)
+                              : Icons.mic_rounded,
                           size: 65,
                           color: recordingUiActive
                               ? Colors.white
