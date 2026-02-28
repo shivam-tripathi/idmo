@@ -63,6 +63,7 @@ class _ChatPageState extends State<ChatPage>
   StreamSubscription? _amplitudeSubscription;
 
   bool _isRecording = false;
+  bool _isRecordButtonPending = false;
   bool _isStopping = false;
   bool _isSending = false;
   double _currentAmplitude = -40.0;
@@ -81,6 +82,9 @@ class _ChatPageState extends State<ChatPage>
   bool _lastDisplayedMessageIndexLoaded = false;
   PcmStreamPlayer? _activePcmPlayer;
   PipelinedTtsController? _pipelinedTts;
+  VoiceConfig? _voiceConfig;
+  String? _lastBuildLogSignature;
+  DateTime? _lastBuildLogAt;
 
   // Animations
   late AnimationController _pulseController;
@@ -221,12 +225,24 @@ class _ChatPageState extends State<ChatPage>
 
   /// Toggle recording on/off
   Future<void> _toggleRecording() async {
+    if (_isRecordButtonPending) return;
     HapticFeedback.lightImpact();
     if (_isRecording) {
-      await _stopRecording();
+      setState(() => _isRecordButtonPending = true);
+      try {
+        await _stopRecording();
+      } finally {
+        if (mounted) {
+          setState(() => _isRecordButtonPending = false);
+        } else {
+          _isRecordButtonPending = false;
+        }
+      }
       return;
     }
 
+    // Optimistic UI feedback so microphone looks active immediately on tap.
+    setState(() => _isRecordButtonPending = true);
     await _startRecording();
   }
 
@@ -248,6 +264,11 @@ class _ChatPageState extends State<ChatPage>
 
       final hasPermission = await _recorder.hasPermission();
       if (!hasPermission) {
+        if (mounted) {
+          setState(() => _isRecordButtonPending = false);
+        } else {
+          _isRecordButtonPending = false;
+        }
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Microphone permission denied')),
@@ -274,6 +295,7 @@ class _ChatPageState extends State<ChatPage>
 
       setState(() {
         _isRecording = true;
+        _isRecordButtonPending = false;
         _currentAmplitude = -40.0;
       });
       _recordingPulseController.repeat(reverse: true);
@@ -301,6 +323,15 @@ class _ChatPageState extends State<ChatPage>
       AppLogger.i('ChatPage: Started recording to $_currentRecordingPath');
     } catch (e) {
       AppLogger.e('ChatPage: Error starting recording', e);
+      if (mounted) {
+        setState(() {
+          _isRecording = false;
+          _isRecordButtonPending = false;
+        });
+      } else {
+        _isRecording = false;
+        _isRecordButtonPending = false;
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error starting recording: $e')),
@@ -347,6 +378,7 @@ class _ChatPageState extends State<ChatPage>
 
       setState(() {
         _isRecording = false;
+        _isRecordButtonPending = false;
         _currentAmplitude = -40.0;
       });
       _recordingPulseController.stop();
@@ -374,7 +406,10 @@ class _ChatPageState extends State<ChatPage>
       }
     } catch (e) {
       AppLogger.e('ChatPage: Error stopping recording', e);
-      setState(() => _isRecording = false);
+      setState(() {
+        _isRecording = false;
+        _isRecordButtonPending = false;
+      });
       _recordingPulseController.stop();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -415,29 +450,85 @@ class _ChatPageState extends State<ChatPage>
       AppLogger.i('ChatPage: Saved audio to storage: $storagePath');
 
       final repository = sl<ConversationRepository>();
-      final transcriptResult = await repository.transcribeAudio(
-        childId: childId,
-        filePath: recordingPath,
-      );
+      final useAudioPassthrough =
+          _voiceConfig?.shouldUseAudioPassthrough ?? false;
 
-      final transcript = transcriptResult.fold(
-        (failure) {
-          throw Exception(failure.message);
-        },
-        (text) => text,
-      );
+      if (useAudioPassthrough) {
+        AppLogger.i('ChatPage: Sending voice via backend audio passthrough');
+        _voiceResponseTimeout?.cancel();
+        _waitingForVoiceResponse = false;
+        _pendingVoiceMessageId = null;
 
-      final wsMessageId = DateTime.now().microsecondsSinceEpoch.toString();
-      _pendingVoiceMessageId = wsMessageId;
-      _waitingForVoiceResponse = true;
-      _startVoiceResponseTimeout(wsMessageId);
+        final passthroughStart = DateTime.now();
+        final voiceResult = await repository.sendVoiceTurn(
+          sessionId: sessionId,
+          childId: childId,
+          filePath: recordingPath,
+        );
+        final voiceResponse = voiceResult.fold(
+          (failure) => throw Exception(failure.message),
+          (response) => response,
+        );
 
-      _conversationBloc.add(
-        ConversationEvent.sendMessage(
-          message: transcript,
-          messageId: wsMessageId,
-        ),
-      );
+        final passthroughElapsed = DateTime.now().difference(passthroughStart);
+        final transcriptPreview = voiceResponse.transcript.substring(
+          0,
+          math.min(50, voiceResponse.transcript.length),
+        );
+        AppLogger.i(
+          '🎤 Audio Passthrough (Flutter): ${passthroughElapsed.inMilliseconds}ms | '
+          'transcript="$transcriptPreview", '
+          'response_len=${voiceResponse.responseText.length} chars',
+        );
+
+        _conversationBloc.add(
+          ConversationEvent.voiceResponseReceived(
+            transcript: voiceResponse.transcript,
+            responseText: voiceResponse.responseText,
+            mode: voiceResponse.mode,
+            energyLevel: voiceResponse.energyLevel,
+            shouldAssess: voiceResponse.shouldAssess,
+            activeSkills: voiceResponse.activeSkills,
+            skillAttempted: voiceResponse.skillAttempted,
+            safetyFlags: voiceResponse.safetyFlags,
+            alignment: voiceResponse.alignment,
+          ),
+        );
+
+        if (voiceResponse.responseText.isNotEmpty) {
+          await _synthesizeAndPlayTTS(
+            voiceResponse.responseText,
+            sessionId,
+            messageId,
+            voice: widget.character.voiceId,
+          );
+        }
+        if (mounted) setState(() => _isSending = false);
+      } else {
+        final transcriptResult = await repository.transcribeAudio(
+          childId: childId,
+          filePath: recordingPath,
+        );
+
+        final transcript = transcriptResult.fold(
+          (failure) {
+            throw Exception(failure.message);
+          },
+          (text) => text,
+        );
+
+        final wsMessageId = DateTime.now().microsecondsSinceEpoch.toString();
+        _pendingVoiceMessageId = wsMessageId;
+        _waitingForVoiceResponse = true;
+        _startVoiceResponseTimeout(wsMessageId);
+
+        _conversationBloc.add(
+          ConversationEvent.sendMessage(
+            message: transcript,
+            messageId: wsMessageId,
+          ),
+        );
+      }
 
       _deleteRecordingFile();
     } catch (e) {
@@ -480,6 +571,7 @@ class _ChatPageState extends State<ChatPage>
     try {
       final repo = sl<VoiceConfigRepository>();
       final config = await repo.getVoiceConfig();
+      _voiceConfig = config;
       sl<TTSService>().updateStreamingAvailability(
         config.shouldUseStreamingTts,
       );
@@ -493,8 +585,9 @@ class _ChatPageState extends State<ChatPage>
   Future<void> _synthesizeAndPlayTTS(
     String text,
     String sessionId,
-    String sourceMessageId,
-  ) async {
+    String sourceMessageId, {
+    String? voice,
+  }) async {
     try {
       final ttsService = sl<TTSService>();
       // Dispose previous PCM player before starting a new one.
@@ -506,6 +599,8 @@ class _ChatPageState extends State<ChatPage>
         audioPlayer: _audioPlayer,
         text: text,
         muted: _isMuted,
+        voice: voice,
+        characterId: widget.character.id,
         onAlignment: (rawAlignment) {
           final alignment = _toWordAlignment(rawAlignment);
           if (alignment != null) {
@@ -568,13 +663,23 @@ class _ChatPageState extends State<ChatPage>
         // Pipelined path produced no audio — fall back to batch TTS
         AppLogger.w(
             'ChatPage: Pipelined TTS produced no audio, falling back to batch');
-        _synthesizeAndPlayTTS(finalText, sessionId, sourceMessageId);
+        _synthesizeAndPlayTTS(
+          finalText,
+          sessionId,
+          sourceMessageId,
+          voice: widget.character.voiceId,
+        );
       }
     } catch (e) {
       AppLogger.e(
           'ChatPage: Pipelined TTS completion failed, falling back to batch',
           e);
-      _synthesizeAndPlayTTS(finalText, sessionId, sourceMessageId);
+      _synthesizeAndPlayTTS(
+        finalText,
+        sessionId,
+        sourceMessageId,
+        voice: widget.character.voiceId,
+      );
     } finally {
       if (mounted) {
         setState(() => _activePcmPlayer = null);
@@ -654,6 +759,7 @@ class _ChatPageState extends State<ChatPage>
                               if (_pipelinedTts == null) {
                                 _pipelinedTts = PipelinedTtsController(
                                   voiceConfigRepo: sl<VoiceConfigRepository>(),
+                                  characterId: widget.character.id,
                                   muted: _isMuted,
                                   onAlignment: (rawAlignment) {
                                     final alignment =
@@ -721,6 +827,7 @@ class _ChatPageState extends State<ChatPage>
                                     lastResponse.responseText,
                                     sessionId,
                                     sourceMessageId,
+                                    voice: widget.character.voiceId,
                                   );
                                 }
                               } else {
@@ -755,8 +862,6 @@ class _ChatPageState extends State<ChatPage>
                       },
                       builder: (context, state) {
                         try {
-                          AppLogger.d(
-                              'ChatPage: Building with state: ${state.runtimeType}');
                           final messages = state.messages ?? [];
 
                           final streamingText = state.maybeWhen(
@@ -765,9 +870,12 @@ class _ChatPageState extends State<ChatPage>
                           );
 
                           final isLoading = state.isLoading;
-
-                          AppLogger.d(
-                              'ChatPage: messages count=${messages.length}, streamingText length=${streamingText?.length}, isLoading=$isLoading');
+                          _logBuildState(
+                            state,
+                            messages,
+                            streamingText,
+                            isLoading,
+                          );
 
                           return _buildImmersiveContent(
                             context,
@@ -895,6 +1003,29 @@ class _ChatPageState extends State<ChatPage>
 
   Color _secondaryColor(Character character) {
     return _parseHexColor(character.uiSecondaryColor, Colors.indigo.shade800);
+  }
+
+  void _logBuildState(
+    ConversationState state,
+    List<Message> messages,
+    String? streamingText,
+    bool isLoading,
+  ) {
+    final signature =
+        '${state.runtimeType}|${messages.length}|${streamingText?.length}|$isLoading';
+    final now = DateTime.now();
+    final shouldLog = _lastBuildLogSignature != signature ||
+        _lastBuildLogAt == null ||
+        now.difference(_lastBuildLogAt!).inSeconds >= 2;
+    if (!shouldLog) return;
+
+    _lastBuildLogSignature = signature;
+    _lastBuildLogAt = now;
+    AppLogger.d('ChatPage: Building with state: ${state.runtimeType}');
+    AppLogger.d(
+      'ChatPage: messages count=${messages.length}, '
+      'streamingText length=${streamingText?.length}, isLoading=$isLoading',
+    );
   }
 
   Widget _buildHeader(BuildContext context, Character character) {
@@ -1370,13 +1501,14 @@ class _ChatPageState extends State<ChatPage>
   }
 
   Widget _buildVoiceControls(BuildContext context) {
+    final recordingUiActive = _isRecording || _isRecordButtonPending;
     return Padding(
       padding: const EdgeInsets.only(bottom: 40),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // Recording indicator (shown during recording)
-          if (_isRecording)
+          if (recordingUiActive)
             TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: 0.0, end: 1.0),
               duration: const Duration(milliseconds: 300),
@@ -1404,9 +1536,9 @@ class _ChatPageState extends State<ChatPage>
                       children: [
                         const Icon(Icons.mic, color: Colors.red, size: 24),
                         const SizedBox(width: 12),
-                        const Text(
-                          'LISTENING...',
-                          style: TextStyle(
+                        Text(
+                          _isRecording ? 'LISTENING...' : 'STARTING...',
+                          style: const TextStyle(
                             color: Colors.red,
                             fontWeight: FontWeight.w900,
                             fontSize: 16,
@@ -1451,7 +1583,7 @@ class _ChatPageState extends State<ChatPage>
                 child: AnimatedBuilder(
                   animation: _recordingPulseController,
                   builder: (context, child) {
-                    final scale = _isRecording
+                    final scale = recordingUiActive
                         ? 1.0 + (0.1 * _recordingPulseController.value)
                         : 1.0;
                     return Transform.scale(
@@ -1460,21 +1592,21 @@ class _ChatPageState extends State<ChatPage>
                         width: 110,
                         height: 110,
                         decoration: BoxDecoration(
-                          color: _isRecording ? Colors.red : Colors.white,
+                          color: recordingUiActive ? Colors.red : Colors.white,
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: (_isRecording ? Colors.red : Colors.white)
+                              color: (recordingUiActive ? Colors.red : Colors.white)
                                   .withOpacity(0.4),
-                              blurRadius: _isRecording ? 40 : 25,
-                              spreadRadius: _isRecording ? 15 : 5,
+                              blurRadius: recordingUiActive ? 40 : 25,
+                              spreadRadius: recordingUiActive ? 15 : 5,
                             ),
                           ],
                         ),
                         child: Icon(
                           _isRecording ? Icons.stop_rounded : Icons.mic_rounded,
                           size: 65,
-                          color: _isRecording
+                          color: recordingUiActive
                               ? Colors.white
                               : _primaryColor(widget.character),
                         ),

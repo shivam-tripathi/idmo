@@ -56,7 +56,8 @@ abstract class TTSService {
   void updateStreamingAvailability(bool available);
 
   /// Synthesize and emit audio progressively when streaming is available.
-  Stream<TtsStreamEvent> synthesizeStream(String text, {String? voice});
+  Stream<TtsStreamEvent> synthesizeStream(String text,
+      {String? voice, String? characterId});
 }
 
 class TTSServiceImpl implements TTSService {
@@ -86,7 +87,8 @@ class TTSServiceImpl implements TTSService {
   }
 
   @override
-  Future<TtsResult> synthesize(String text, {String? voice}) async {
+  Future<TtsResult> synthesize(String text,
+      {String? voice, String? characterId}) async {
     // Validate text length on client side to avoid unnecessary API calls
     if (text.isEmpty) {
       throw Exception('Text cannot be empty');
@@ -99,8 +101,22 @@ class TTSServiceImpl implements TTSService {
     // Try streaming first if available
     if (_streamingAvailable) {
       try {
-        return await _synthesizeViaWebSocket(text);
+        return await _synthesizeViaWebSocket(text, characterId: characterId);
       } catch (e) {
+        if (characterId != null && _isVoiceNotFoundError(e)) {
+          AppLogger.w(
+            'Streaming TTS voice for characterId=$characterId not available; '
+            'retrying with default backend voice',
+          );
+          try {
+            return await _synthesizeViaWebSocket(text, characterId: null);
+          } catch (retryError) {
+            AppLogger.w(
+              'Streaming TTS retry with default voice failed, falling back to HTTP: '
+              '$retryError',
+            );
+          }
+        }
         AppLogger.w('Streaming TTS failed, falling back to HTTP: $e');
       }
     }
@@ -110,10 +126,30 @@ class TTSServiceImpl implements TTSService {
   }
 
   @override
-  Stream<TtsStreamEvent> synthesizeStream(String text, {String? voice}) async* {
+  Stream<TtsStreamEvent> synthesizeStream(String text,
+      {String? voice, String? characterId}) async* {
     if (_streamingAvailable) {
-      yield* _synthesizeStreamViaWebSocket(text);
-      return;
+      try {
+        yield* _synthesizeStreamViaWebSocket(text, characterId: characterId);
+        return;
+      } catch (e) {
+        if (characterId != null && _isVoiceNotFoundError(e)) {
+          AppLogger.w(
+            'Streaming TTS voice for characterId=$characterId not available; '
+            'retrying stream with default backend voice',
+          );
+          try {
+            yield* _synthesizeStreamViaWebSocket(text, characterId: null);
+            return;
+          } catch (retryError) {
+            AppLogger.w(
+              'Streaming TTS retry stream with default voice failed, '
+              'falling back to HTTP: $retryError',
+            );
+          }
+        }
+        AppLogger.w('Streaming TTS stream failed, falling back to HTTP: $e');
+      }
     }
 
     final result = await _synthesizeViaHttp(text, voice: voice);
@@ -126,12 +162,19 @@ class TTSServiceImpl implements TTSService {
     );
   }
 
+  bool _isVoiceNotFoundError(Object error) {
+    final text = error.toString();
+    return text.contains('voice_id_does_not_exist');
+  }
+
   /// Synthesize via ElevenLabs WebSocket (streaming path)
-  Future<TtsResult> _synthesizeViaWebSocket(String text) async {
+  Future<TtsResult> _synthesizeViaWebSocket(String text,
+      {String? characterId}) async {
     AppLogger.d('TTS: Synthesizing via WebSocket for ${text.length} chars');
 
     // Get a fresh single-use token from the backend
-    final token = await voiceConfigRepository.getStreamingTTSToken();
+    final token = await voiceConfigRepository.getStreamingTTSToken(
+        characterId: characterId);
 
     // Create a fresh streaming service for this synthesis
     _streamingService?.dispose();
@@ -159,14 +202,17 @@ class TTSServiceImpl implements TTSService {
     }
   }
 
-  Stream<TtsStreamEvent> _synthesizeStreamViaWebSocket(String text) {
+  Stream<TtsStreamEvent> _synthesizeStreamViaWebSocket(String text,
+      {String? characterId}) {
     late final StreamController<TtsStreamEvent> controller;
     bool sentFinal = false;
     bool sentAudioChunk = false;
 
     Future<void> runSynthesis() async {
       try {
-        final token = await voiceConfigRepository.getStreamingTTSToken();
+        final token = await voiceConfigRepository.getStreamingTTSToken(
+            characterId: characterId);
+
         _streamingService?.dispose();
         _streamingService = StreamingTTSService();
 
@@ -270,7 +316,8 @@ class TTSServiceImpl implements TTSService {
         // Decode base64 to bytes
         final audioBytes = base64Decode(audioBase64);
 
-        AppLogger.i('TTS: HTTP synthesis successful: ${audioBytes.length} bytes');
+        AppLogger.i(
+            'TTS: HTTP synthesis successful: ${audioBytes.length} bytes');
 
         return TtsResult(
           audioBytes: audioBytes,
@@ -281,6 +328,22 @@ class TTSServiceImpl implements TTSService {
       } else {
         throw Exception('TTS synthesis failed: ${response.statusCode}');
       }
+    } on DioException catch (e) {
+      final detail = e.response?.data;
+      final detailText = detail?.toString() ?? e.message ?? '';
+      final shouldRetryWithoutVoice =
+          voice != null && detailText.contains('voice_id_does_not_exist');
+
+      if (shouldRetryWithoutVoice) {
+        AppLogger.w(
+          'TTS: Voice $voice not found for current ElevenLabs account; '
+          'retrying HTTP synthesis with default backend voice',
+        );
+        return _synthesizeViaHttp(text, voice: null);
+      }
+
+      AppLogger.e('TTS HTTP synthesis error', e);
+      rethrow;
     } on Exception catch (e) {
       AppLogger.e('TTS HTTP synthesis error', e);
       rethrow;

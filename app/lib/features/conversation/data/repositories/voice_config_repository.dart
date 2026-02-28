@@ -9,6 +9,8 @@ class VoiceConfig {
   final bool streamingTtsEnabled;
   final String? sttModel;
   final bool clientElevenlabsSdk;
+  final String voiceProcessingMode;
+  final bool llmAudioPassthroughEnabled;
 
   VoiceConfig({
     required this.sttProvider,
@@ -17,6 +19,8 @@ class VoiceConfig {
     this.streamingTtsEnabled = false,
     this.sttModel,
     this.clientElevenlabsSdk = false,
+    this.voiceProcessingMode = 'transcript_first',
+    this.llmAudioPassthroughEnabled = false,
   });
 
   factory VoiceConfig.fromJson(Map<String, dynamic> json) {
@@ -27,6 +31,10 @@ class VoiceConfig {
       streamingTtsEnabled: (json['streaming_tts_enabled'] as bool?) ?? false,
       sttModel: json['stt_model'] as String?,
       clientElevenlabsSdk: (json['client_elevenlabs_sdk'] as bool?) ?? false,
+      voiceProcessingMode:
+          (json['voice_processing_mode'] as String?) ?? 'transcript_first',
+      llmAudioPassthroughEnabled:
+          (json['llm_audio_passthrough_enabled'] as bool?) ?? false,
     );
   }
 
@@ -38,11 +46,18 @@ class VoiceConfig {
   bool get shouldUseStreamingTts =>
       streamingTtsEnabled && ttsProvider == 'elevenlabs';
 
+  /// Check if voice audio should be forwarded to backend/provider directly.
+  bool get shouldUseAudioPassthrough =>
+      llmAudioPassthroughEnabled ||
+      voiceProcessingMode == 'llm_audio_passthrough';
+
   @override
   String toString() {
     return 'VoiceConfig(sttProvider: $sttProvider, ttsProvider: $ttsProvider, '
         'streamingSttEnabled: $streamingSttEnabled, streamingTtsEnabled: $streamingTtsEnabled, '
-        'sttModel: $sttModel, clientElevenlabsSdk: $clientElevenlabsSdk)';
+        'sttModel: $sttModel, clientElevenlabsSdk: $clientElevenlabsSdk, '
+        'voiceProcessingMode: $voiceProcessingMode, '
+        'llmAudioPassthroughEnabled: $llmAudioPassthroughEnabled)';
   }
 }
 
@@ -175,15 +190,38 @@ class VoiceConfigRepository {
   ///
   /// Returns token + all TTS config (voice, model, format, settings).
   /// Token expires after 15 minutes but is single-use.
-  Future<StreamingTTSToken> getStreamingTTSToken() async {
+  Future<StreamingTTSToken> getStreamingTTSToken({String? characterId}) async {
     try {
-      AppLogger.i('VoiceConfig: Fetching streaming TTS token');
+      AppLogger.i(
+        'VoiceConfig: Fetching streaming TTS token '
+        '(characterId=$characterId)',
+      );
 
-      final response = await dio.get('/api/v1/voice/streaming-tts-token');
+      final queryParams = {
+        if (characterId != null) 'character_id': characterId,
+      };
+
+      final response = await dio.get(
+        '/api/v1/voice/streaming-tts-token',
+        queryParameters: queryParams,
+      );
 
       if (response.statusCode == 200) {
+        final rawVoiceId = response.data['voice_id'] as String?;
+        final trimmedRawVoiceId = rawVoiceId?.trim();
+        AppLogger.i(
+          'VoiceConfig: Raw streaming TTS token voice_id '
+          '(raw=$rawVoiceId, len=${rawVoiceId?.length}, '
+          'trimmed=$trimmedRawVoiceId, '
+          'hasWhitespace=${rawVoiceId != null && rawVoiceId != trimmedRawVoiceId})',
+        );
+
         final token = StreamingTTSToken.fromJson(response.data);
-        AppLogger.i('VoiceConfig: Retrieved streaming TTS token: $token');
+        AppLogger.i(
+          'VoiceConfig: Retrieved streaming TTS token: $token '
+          '(characterId=$characterId, tokenVoiceId=${token.voiceId}, '
+          'tokenVoiceIdLen=${token.voiceId.length})',
+        );
         if (!token.alignmentSupported) {
           AppLogger.i(
             'VoiceConfig: Read-along alignment disabled for output format ${token.outputFormat}',
