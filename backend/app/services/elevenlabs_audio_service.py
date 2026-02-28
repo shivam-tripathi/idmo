@@ -71,6 +71,9 @@ class ElevenLabsSpeechToTextService:
                 f"diarize={self.diarize}, tag_events={self.tag_audio_events}"
             )
 
+            from datetime import datetime
+            stt_start_time = datetime.utcnow()
+
             # Call ElevenLabs API using official SDK
             transcription = self.client.speech_to_text.convert(
                 file=audio_file,
@@ -79,6 +82,8 @@ class ElevenLabsSpeechToTextService:
                 tag_audio_events=self.tag_audio_events,
                 diarize=self.diarize,
             )
+
+            stt_elapsed_ms = int((datetime.utcnow() - stt_start_time).total_seconds() * 1000)
 
             # Extract text from response
             # The SDK returns a transcription object with .text attribute
@@ -94,8 +99,18 @@ class ElevenLabsSpeechToTextService:
                 logger.warning("ElevenLabs returned empty transcription")
                 return ""
 
+            if self.settings.log_level.upper() == "DEBUG":
+                logger.debug(
+                    "\n" + "-"*50 +
+                    "\nELEVENLABS STT (BACKGROUND)" +
+                    f"\nModel: {self.model}" +
+                    f"\nElapsed: {stt_elapsed_ms}ms" +
+                    f"\nTranscript: \"{transcript}\"" +
+                    "\n" + "-"*50
+                )
+
             logger.info(
-                f"ElevenLabs transcription successful: {len(transcript)} chars"
+                f"ElevenLabs transcription successful: {len(transcript)} chars ({stt_elapsed_ms}ms) model={self.model}"
             )
             return transcript
 

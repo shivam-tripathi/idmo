@@ -2,6 +2,7 @@
 
 import json
 import asyncio
+import base64
 from pathlib import Path
 from datetime import datetime
 from typing import AsyncGenerator, Optional, Dict, Any, List, Tuple
@@ -218,6 +219,79 @@ class ClaudeService(BaseLLMService):
             if data.get("type") in ("error", "safety_block", "parse_error"):
                 raise RuntimeError(data.get("message", "Conversation failed"))
         raise RuntimeError("No complete response received")
+
+    async def get_conversation_response_from_audio(
+        self,
+        child_id: str,
+        audio_bytes: bytes,
+        audio_mime_type: str,
+        audio_filename: str | None,
+        conversation_history: List[Dict[str, str]],
+        child_profile: Optional[ChildProfile] = None,
+        character_id: Optional[str] = None,
+        system_prompt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Get structured response directly from audio input."""
+        if system_prompt is None:
+            system_prompt = await self.build_system_prompt(child_profile, character_id)
+        system_prompt += self._get_structured_output_instruction()
+
+        llm_conversation_history = self._redact_history_for_llm(conversation_history)
+        messages: List[Dict[str, Any]] = []
+        for msg in llm_conversation_history[-10:]:
+            role = msg.get("role", "user")
+            content = msg.get("content", "")
+            if role not in {"user", "assistant"}:
+                role = "user"
+            messages.append({"role": role, "content": content})
+
+        audio_b64 = base64.b64encode(audio_bytes).decode("ascii")
+        messages.append(
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "input_audio",
+                        "source": {
+                            "type": "base64",
+                            "media_type": audio_mime_type,
+                            "data": audio_b64,
+                        },
+                    },
+                    {
+                        "type": "text",
+                        "text": "The user provided a voice message. Respond as valid JSON only.",
+                    },
+                ],
+            }
+        )
+
+        try:
+            response = await self.client.messages.create(
+                model=self.settings.model_name,
+                max_tokens=self.max_tokens,
+                temperature=self.temperature,
+                system=system_prompt,
+                messages=messages,
+            )
+
+            response_text = ""
+            for block in response.content or []:
+                if hasattr(block, "text") and block.text:
+                    response_text += block.text
+
+            agent_response = self._parse_structured_response(response_text, child_profile)
+            post_safety = await self.safety_service.post_message_check(
+                agent_response.response_text,
+                child_profile
+            )
+            if post_safety.get("requires_parent_notification"):
+                agent_response.safety_flags.requires_parent_notification = True
+                agent_response.safety_flags.severity = post_safety.get("severity", "low")
+            return agent_response.model_dump(mode="json")
+        except Exception as e:
+            logger.exception("Claude audio conversation failed")
+            raise RuntimeError(f"Claude audio conversation failed: {str(e)}")
 
     async def get_completion(
         self,

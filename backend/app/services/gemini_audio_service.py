@@ -22,10 +22,20 @@ class GeminiAudioService:
     def __init__(self, settings: Settings):
         if genai is None:
             raise RuntimeError("google-genai is not installed")
-        if not settings.gemini_api_key:
-            raise RuntimeError("Gemini API key not configured")
         self.settings = settings
-        self.client = genai.Client(api_key=settings.gemini_api_key)
+        provider = getattr(settings, "google_api_provider", "ai_studio")
+        if provider == "vertex_ai":
+            if not settings.google_vertex_project:
+                raise RuntimeError("Google Vertex project not configured")
+            self.client = genai.Client(
+                vertexai=True,
+                project=settings.google_vertex_project,
+                location=settings.google_vertex_location,
+            )
+        else:
+            if not settings.gemini_api_key:
+                raise RuntimeError("Gemini API key not configured")
+            self.client = genai.Client(api_key=settings.gemini_api_key)
 
     def transcribe(self, audio_bytes: bytes, mime_type: str) -> str:
         prompt = "Transcribe the audio to text. Return only the transcript."
