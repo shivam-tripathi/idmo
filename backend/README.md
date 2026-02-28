@@ -18,6 +18,20 @@ cp .env.example .env
 uvicorn app.main:app --reload
 ```
 
+## Gemini via Vertex AI
+
+For Gemini on Vertex AI (instead of API key mode), set:
+
+```bash
+GOOGLE_API_PROVIDER=vertex_ai
+GOOGLE_VERTEX_PROJECT=<your-gcp-project-id>
+GOOGLE_VERTEX_LOCATION=us-central1
+ORCHESTRATION_BACKEND=google_adk
+```
+
+Ensure Application Default Credentials are configured in the runtime
+environment (for example via `gcloud auth application-default login`).
+
 ## Character Data Requirement
 
 Character records are fully DB-driven and are not auto-seeded at startup.  

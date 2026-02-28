@@ -56,7 +56,7 @@ async def seed_characters(db) -> int:
             "persona_prompt": "You are Luna, a calm and curious magical cat who helps children notice patterns in nature.",
             "greeting_message": "Meow! I'm Luna. What beautiful things shall we find today?",
             "avatar_url": "https://api.dicebear.com/7.x/adventurer/svg?seed=luna",
-            "voice_id": "en-US-Neural2-B",
+            "voice_id": "xoV6iGVuOGYHLWjXhVC7",
             "ui_primary_color": "#8E24AA",
             "ui_secondary_color": "#AB47BC",
             "age_band_min": 6,
@@ -76,7 +76,7 @@ async def seed_characters(db) -> int:
             "persona_prompt": "You are Dexter, a confident explorer who frames conversations as clues to solve.",
             "greeting_message": "Aha! A new mystery! I'm Dexter, ready for action!",
             "avatar_url": "https://api.dicebear.com/7.x/avataaars/svg?seed=dexter",
-            "voice_id": "en-US-Neural2-C",
+            "voice_id": "efGTHf4ukBiG4n8lptfp",
             "ui_primary_color": "#E64A19",
             "ui_secondary_color": "#FF7043",
             "age_band_min": 7,
@@ -136,10 +136,10 @@ async def seed_parent_children(db, parent_email: str) -> str:
         "updated_at": now,
     }
     update_doc = {"$set": parent_doc, "$setOnInsert": {"created_at": now}}
-    
+
     # Always set/update password for the target demo account to ensure it's known
     update_doc["$set"]["hashed_password"] = hash_password("Shivam123@password")
-    
+
     await db.parents.update_one({"parent_id": parent_id}, update_doc, upsert=True)
 
     children = [

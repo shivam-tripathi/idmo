@@ -53,9 +53,9 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         # Remove "Value error, " prefix if present (added by Pydantic validators)
         if error_msg.startswith("Value error, "):
             error_msg = error_msg.replace("Value error, ", "")
-        
+
         msg = f"{field}: {error_msg}" if field else error_msg
-    
+
     logger.warning(f"Validation error on {request.method} {request.url}: {msg}")
     return JSONResponse(
         status_code=422,
@@ -104,7 +104,8 @@ async def startup_event():
 
     logger.info(f"Starting IDMO Backend on {settings.api_host}:{settings.api_port}")
     logger.info(
-        "🤖 Anthropic model: %s (assessment: %s)",
+        "🤖 %s model: %s (assessment: %s)",
+        settings.orchestration_backend,
         settings.model_name,
         settings.assessment_model_name,
     )
