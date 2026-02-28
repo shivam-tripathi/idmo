@@ -32,6 +32,8 @@ class ProgressiveTtsPlayback {
     required AudioPlayer audioPlayer,
     required String text,
     required bool muted,
+    String? voice,
+    String? characterId,
     void Function(Map<String, dynamic> alignment)? onAlignment,
     void Function(PcmStreamPlayer player)? onPcmPlayerReady,
   }) async {
@@ -43,10 +45,17 @@ class ProgressiveTtsPlayback {
     int chunkCount = 0;
     int totalBytes = 0;
 
-    AppLogger.i('ProgressivePlayback: Starting synthesis, muted=$muted');
+    AppLogger.i(
+      'ProgressivePlayback: Starting synthesis, muted=$muted, '
+      'characterId=$characterId, voice=$voice',
+    );
 
     try {
-      await for (final event in ttsService.synthesizeStream(text)) {
+      await for (final event in ttsService.synthesizeStream(
+        text,
+        voice: voice,
+        characterId: characterId,
+      )) {
         lastAudioFormat = event.audioFormat;
         lastSampleRate = event.sampleRate;
 
@@ -69,7 +78,10 @@ class ProgressiveTtsPlayback {
               '${audioBytes.length} bytes, format=$lastAudioFormat',
             );
             await _playFromBytes(
-              audioPlayer, audioBytes, lastAudioFormat, muted,
+              audioPlayer,
+              audioBytes,
+              lastAudioFormat,
+              muted,
             );
             playbackStarted = true;
             continue;
@@ -109,7 +121,10 @@ class ProgressiveTtsPlayback {
                 '${audioBytes.length} bytes, format=$lastAudioFormat',
               );
               await _playFromBytes(
-                audioPlayer, audioBytes, lastAudioFormat, muted,
+                audioPlayer,
+                audioBytes,
+                lastAudioFormat,
+                muted,
               );
               playbackStarted = true;
             }
@@ -143,7 +158,8 @@ class ProgressiveTtsPlayback {
       } catch (e) {
         AppLogger.w('ProgressivePlayback: PCM drain wait failed: $e');
       }
-      AppLogger.i('ProgressivePlayback: PCM drain complete (caller owns disposal)');
+      AppLogger.i(
+          'ProgressivePlayback: PCM drain complete (caller owns disposal)');
     }
 
     // If we streamed raw PCM chunks, wrap in WAV header for persistence.
@@ -217,7 +233,8 @@ class ProgressiveTtsPlayback {
   ) async {
     final tempDir = await getTemporaryDirectory();
     final extension = audioFormat == 'mp3' ? 'mp3' : 'wav';
-    final tempPath = '${tempDir.path}/_tts_playback_${DateTime.now().microsecondsSinceEpoch}.$extension';
+    final tempPath =
+        '${tempDir.path}/_tts_playback_${DateTime.now().microsecondsSinceEpoch}.$extension';
     final tempFile = File(tempPath);
     await tempFile.writeAsBytes(audioBytes, flush: true);
     await audioPlayer.setFilePath(tempPath);

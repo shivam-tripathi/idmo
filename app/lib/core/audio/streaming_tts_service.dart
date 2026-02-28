@@ -94,6 +94,10 @@ class StreamingTTSService {
   /// Whether currently connected
   bool get isConnected => _connectionState == TTSConnectionState.connected;
 
+  /// Completion future for the active synthesis session (if any).
+  /// Useful for callers that drive the session manually via startSession/feedText.
+  Future<TTSAudioEvent>? get completionFuture => _completionCompleter?.future;
+
   /// Connect to ElevenLabs TTS WebSocket and synthesize text.
   ///
   /// Returns a Future that completes with the audio event when synthesis is done.
@@ -112,7 +116,8 @@ class StreamingTTSService {
       return await _completionCompleter!.future.timeout(
         _synthesisTimeout,
         onTimeout: () {
-          AppLogger.e('StreamingTTS: Synthesis timed out after ${_synthesisTimeout.inSeconds}s');
+          AppLogger.e(
+              'StreamingTTS: Synthesis timed out after ${_synthesisTimeout.inSeconds}s');
           _disconnect();
           throw TimeoutException(
             'StreamingTTS synthesis timed out',
@@ -157,6 +162,23 @@ class StreamingTTSService {
     _setConnectionState(TTSConnectionState.connecting);
     AppLogger.i('StreamingTTS: Connecting to ElevenLabs WebSocket...');
 
+    final rawVoiceId = token.voiceId;
+    final trimmedVoiceId = rawVoiceId.trim();
+    final hasWhitespace = rawVoiceId != trimmedVoiceId;
+    final hasUppercase = rawVoiceId != rawVoiceId.toLowerCase();
+    AppLogger.i(
+      'StreamingTTS: voiceId diagnostics '
+      '(raw=$rawVoiceId, len=${rawVoiceId.length}, '
+      'trimmed=$trimmedVoiceId, hasWhitespace=$hasWhitespace, '
+      'hasUppercase=$hasUppercase)',
+    );
+    if (hasWhitespace) {
+      AppLogger.w(
+        'StreamingTTS: voiceId contains leading/trailing whitespace. '
+        'Using raw value as-is for URI path.',
+      );
+    }
+
     final uri = Uri.parse(
       'wss://api.elevenlabs.io/v1/text-to-speech/'
       '${token.voiceId}/stream-input'
@@ -198,7 +220,8 @@ class StreamingTTSService {
       onError: (error) {
         AppLogger.e('StreamingTTS: WebSocket error', error);
         _setConnectionState(TTSConnectionState.failed);
-        if (_completionCompleter != null && !_completionCompleter!.isCompleted) {
+        if (_completionCompleter != null &&
+            !_completionCompleter!.isCompleted) {
           _completionCompleter!.completeError(
             Exception('StreamingTTS WebSocket error: $error'),
           );
@@ -208,7 +231,8 @@ class StreamingTTSService {
         AppLogger.i('StreamingTTS: WebSocket connection closed');
         _setConnectionState(TTSConnectionState.disconnected);
         // If we haven't received isFinal, emit what we have
-        if (_completionCompleter != null && !_completionCompleter!.isCompleted) {
+        if (_completionCompleter != null &&
+            !_completionCompleter!.isCompleted) {
           if (_audioChunks.isNotEmpty) {
             _emitComplete();
           } else {
@@ -346,7 +370,9 @@ class StreamingTTSService {
       final charDurationsMs =
           (alignment['charDurationsMs'] as List?)?.cast<num>() ?? [];
 
-      if (chars.isEmpty || charStartTimesMs.isEmpty || charDurationsMs.isEmpty) {
+      if (chars.isEmpty ||
+          charStartTimesMs.isEmpty ||
+          charDurationsMs.isEmpty) {
         return;
       }
       if (_alignmentChars.isNotEmpty &&
@@ -361,9 +387,8 @@ class StreamingTTSService {
         final startMs = (i < charStartTimesMs.length)
             ? charStartTimesMs[i].toDouble()
             : 0.0;
-        final durationMs = (i < charDurationsMs.length)
-            ? charDurationsMs[i].toDouble()
-            : 0.0;
+        final durationMs =
+            (i < charDurationsMs.length) ? charDurationsMs[i].toDouble() : 0.0;
 
         _alignmentChars.add(chars[i]);
         _alignmentCharStartTimesMs.add(_chunkTimeOffsetMs + startMs);
@@ -416,7 +441,8 @@ class StreamingTTSService {
       if (buffer.isNotEmpty) {
         words.add(buffer.toString());
         wordStartTimesMs.add(_alignmentCharStartTimesMs[wordStartIdx]);
-        wordEndTimesMs.add(_alignmentCharEndTimesMs[_alignmentChars.length - 1]);
+        wordEndTimesMs
+            .add(_alignmentCharEndTimesMs[_alignmentChars.length - 1]);
       }
 
       if (words.isEmpty) return null;
@@ -553,10 +579,29 @@ class StreamingTTSService {
   }
 
   void _disconnect() {
-    _subscription?.cancel();
+    final subscription = _subscription;
     _subscription = null;
-    _channel?.sink.close();
+    if (subscription != null) {
+      unawaited(
+        subscription.cancel().catchError((error, stackTrace) {
+          AppLogger.w('StreamingTTS: Subscription cancel warning: $error');
+        }),
+      );
+    }
+
+    final channel = _channel;
     _channel = null;
+    if (channel != null) {
+      try {
+        unawaited(
+          channel.sink.close().catchError((error, stackTrace) {
+            AppLogger.w('StreamingTTS: Socket close warning: $error');
+          }),
+        );
+      } catch (error) {
+        AppLogger.w('StreamingTTS: Socket close threw synchronously: $error');
+      }
+    }
   }
 
   void pause() {

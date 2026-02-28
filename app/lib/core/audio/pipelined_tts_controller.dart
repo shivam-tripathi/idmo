@@ -10,6 +10,7 @@ import 'streaming_tts_service.dart';
 /// of waiting for the full LLM response.
 class PipelinedTtsController {
   final VoiceConfigRepository _voiceConfigRepo;
+  final String? _characterId;
   final bool muted;
   final void Function(Map<String, dynamic>? alignment)? onAlignment;
   final void Function(PcmStreamPlayer player)? onPcmPlayerReady;
@@ -39,10 +40,12 @@ class PipelinedTtsController {
 
   PipelinedTtsController({
     required VoiceConfigRepository voiceConfigRepo,
+    String? characterId,
     this.muted = false,
     this.onAlignment,
     this.onPcmPlayerReady,
-  }) : _voiceConfigRepo = voiceConfigRepo;
+  })  : _voiceConfigRepo = voiceConfigRepo,
+        _characterId = characterId;
 
   /// Called on each streaming state update with the full accumulated text.
   void onTextUpdate(String accumulatedText) {
@@ -125,7 +128,8 @@ class PipelinedTtsController {
         AppLogger.i('PipelinedTts: PCM playback completed');
       } catch (e) {
         // This is expected if the page is disposed while playback is ongoing
-        AppLogger.w('PipelinedTts: PCM drain interrupted (likely disposed): $e');
+        AppLogger.w(
+            'PipelinedTts: PCM drain interrupted (likely disposed): $e');
         // Continue anyway to persist whatever audio was collected
       }
     }
@@ -169,7 +173,9 @@ class PipelinedTtsController {
 
   Future<void> _startSession() async {
     try {
-      final token = await _voiceConfigRepo.getStreamingTTSToken();
+      final token = await _voiceConfigRepo.getStreamingTTSToken(
+        characterId: _characterId,
+      );
       _ttsService = StreamingTTSService();
       _outputFormat = token.outputFormat;
       _sampleRate = _parseSampleRate(token.outputFormat);
@@ -197,6 +203,23 @@ class PipelinedTtsController {
         token,
         onChunk: _onChunk,
       );
+
+      // Consume asynchronous completion errors so they don't become unhandled
+      // zone exceptions in pipelined mode (we don't await completion directly).
+      final completionFuture = _ttsService!.completionFuture;
+      if (completionFuture != null) {
+        unawaited(
+          completionFuture.catchError((error, stackTrace) {
+            _markFailed('Streaming session failed: $error');
+            return TTSAudioEvent(
+              audioBytes: Uint8List(0),
+              alignment: null,
+              sampleRate: 24000,
+              audioFormat: 'wav',
+            );
+          }),
+        );
+      }
 
       if (!muted) {
         _pcmPlayer = PcmStreamPlayer(sampleRate: _sampleRate);
